@@ -1,0 +1,4 @@
+# cd desktop && time cargo build -p grandmath --locked
+# First debug build with dependencies already downloaded, 4-core cloud machine with 15 GB
+# memory, Ubuntu 24.04, rustc 1.100.0, 1 January 2027.
+real	4m40.577s

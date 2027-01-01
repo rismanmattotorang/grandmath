@@ -7,18 +7,22 @@ first scene where the two evaluators print different bytes.
 """
 import json, pathlib, random, subprocess, sys, tempfile
 
+from check_scene import RANGES
+
 PROPS = ["x", "y", "w", "h", "r", "rotate", "scale", "opacity", "draw", "strokeWidth"]
 LOW, HIGH = -2**31, 2**31 - 1
 
 def scene(rng, number):
     duration = rng.choice([1, 7, 1000, 60_000, HIGH])
-    def value(): return rng.choice([LOW, HIGH, 0, -1, 1, rng.randint(LOW, HIGH), rng.randint(-1000, 1000)])
-    def key(t):
-        k = {"t": t, "v": value()}
+    def value(prop):
+        low, high = RANGES.get(prop, (LOW, HIGH))
+        return rng.choice([low, high, max(low, -1), 0, 1, rng.randint(low, high), rng.randint(max(low, -1000), 1000)])
+    def key(prop, t):
+        k = {"t": t, "v": value(prop)}
         ease = rng.choice([None, "hold", "linear", "smooth"])
         return k | ({"ease": ease} if ease else {})
     nodes = [{"id": f"n{i}", "kind": "rect"} for i in range(6)]
-    tracks = [{"node": n["id"], "prop": p, "keys": [key(t) for t in sorted({rng.randint(0, duration) for _ in range(rng.randint(1, 6))})]}
+    tracks = [{"node": n["id"], "prop": p, "keys": [key(p, t) for t in sorted({rng.randint(0, duration) for _ in range(rng.randint(1, 6))})]}
               for n in nodes for p in PROPS]
     times = sorted({k["t"] for track in tracks for k in track["keys"]})
     near = [t + d for t in rng.sample(times, min(12, len(times))) for d in (-1, 0, 1) if 0 <= t + d <= duration]

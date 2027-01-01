@@ -1,0 +1,59 @@
+name: desktop
+on:
+  pull_request:
+    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+  push:
+    branches: [main]
+    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake lld libasound2-dev libfontconfig-dev libglib2.0-dev libsqlite3-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev mesa-vulkan-drivers libvulkan1 xvfb xdotool imagemagick
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - run: cargo fmt --all --check
+      - if: runner.os == 'Linux'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --locked
+      - name: Open a window (gate G0)
+        run: python3 check_window.py target/debug/grandmath --picture window.png
+      - name: Play the lessons (gate G1)
+        if: runner.os == 'Linux'
+        run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: lessons
+          path: desktop/lessons
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-${{ matrix.os }}
+          path: desktop/window.png
+          if-no-files-found: ignore

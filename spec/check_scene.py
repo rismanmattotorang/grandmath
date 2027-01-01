@@ -21,6 +21,13 @@ def value(keys, t):
             return (a["v"] * (1000 - e) + b["v"] * e) // 1000
     return keys[-1]["v"]
 
+# Tweened values stay between their keys (theorem lerp_bounds), so checking the keys is enough.
+RANGES = dict.fromkeys(("opacity", "draw"), (0, 1000)) | dict.fromkeys(("w", "h", "r", "strokeWidth"), (0, 2**31 - 1))
+
+def outside(prop, v):
+    low, high = RANGES.get(prop, (v, v))
+    return not low <= v <= high
+
 def check(s):
     err, ids = [], [n["id"] for n in s["nodes"]]
     if s["format"] != "grandmath.scene" or s["version"] != 1: err.append("unknown format or version")
@@ -32,12 +39,14 @@ def check(s):
         seen, p = set(), n["id"]
         while p in parent and p not in seen: seen.add(p); p = parent[p]
         if p in seen: err.append(f"{n['id']}: parent cycle")
+        err += [f"{n['id']}.{k}: {n[k]} is out of range" for k in RANGES if k in n and outside(k, n[k])]
     pairs = [(k["node"], k["prop"]) for k in s["tracks"]]
     if len(pairs) != len(set(pairs)): err.append("two tracks animate the same property")
     for k in s["tracks"]:
         ts = [x["t"] for x in k["keys"]]
         if k["node"] not in parent: err.append(f"track: no node {k['node']}")
         if any(a >= b for a, b in zip(ts, ts[1:])): err.append(f"track {k['node']}.{k['prop']}: keys not increasing")
+        err += [f"track {k['node']}.{k['prop']}: {x['v']} is out of range" for x in k["keys"] if outside(k["prop"], x["v"])]
         if ts[-1] > s["duration"]: err.append(f"track {k['node']}.{k['prop']}: key after the end")
     st = [x["t"] for x in s["steps"]]
     if st[0] != 0 or any(a >= b for a, b in zip(st, st[1:])) or st[-1] > s["duration"]: err.append("steps must start at 0 and increase")

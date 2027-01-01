@@ -47,6 +47,20 @@ fn golden_files_match() {
     assert!(compared > 0, "no golden files were found");
 }
 
+/// The reference refuses the same files; the `design` workflow checks that.
+#[test]
+fn refused_examples_are_refused() {
+    let mut refused = 0;
+    for entry in std::fs::read_dir(examples().join("refused")).unwrap() {
+        let scene = entry.unwrap().path();
+        let output = cli(&["scene", "check", scene.to_str().unwrap()]);
+        assert_eq!(output.status.code(), Some(1), "{}", scene.display());
+        assert!(!output.stderr.is_empty());
+        refused += 1;
+    }
+    assert!(refused > 0, "no refused examples were found");
+}
+
 #[test]
 fn a_bad_scene_fails_with_the_path_of_the_fault() {
     let schema = examples().join("../scene.schema.json");

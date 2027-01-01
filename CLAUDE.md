@@ -1,6 +1,6 @@
 # Working on GrandMath
 
-GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
+GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract and `ROADMAP.md` is the order of work. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
 
 ## Commands
 
@@ -10,15 +10,25 @@ cd proofs && lake build && lake env lean Axioms.lean
 
 # Scenes
 python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000
+python3 spec/make_riemann_scene.py spec/examples/riemann-squeeze.scene.json   # needs mpmath
 
 # Paper
 cd paper && latexmk -pdf grandmath.tex
 
-# Rust, once the workspace exists (phase 0)
+# Rust core
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
+cargo build -p gm_cli && python3 spec/differential.py target/debug/grandmath-cli
+
+# Desktop app. The first build took 5 minutes on 4 cores and needs about 13 GB; Linux packages are in
+# .github/workflows/desktop.yml
+cd desktop && cargo run
+cd desktop && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+cd desktop && python3 check_window.py target/debug/grandmath
+cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
+cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 
 # React, once it exists (phase 3)
 npm ci && npm run typecheck && npm test
@@ -30,7 +40,9 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 
 | Path | Content |
 |---|---|
-| `crates/grandmath`, `crates/gm_panel` | The only crates that may link Zed's GPL crates |
+| `desktop/grandmath`, `desktop/gm_panel` | The app, a Cargo workspace of its own. The only crates that may link Zed's GPL crates |
+| `desktop/gm_native` | Paints scenes with GPUI. No Zed crate |
+| `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |
 | `lean/gate` | The part of the proof gate that runs in Lean |
@@ -73,4 +85,4 @@ Branch from `main`, one topic per request. State what changed, why, and how it w
 
 ## When the specification is wrong
 
-It was written before the application existed, so some of it will be. Gather evidence, change `SPECS.md` in the same pull request and add a row to the decision table. The first thing to test is D1 through gate G0, because no one has built the overlay yet.
+It was written before the application existed, so some of it will be. Gather evidence, change `SPECS.md` in the same pull request and add a row to the decision table.
