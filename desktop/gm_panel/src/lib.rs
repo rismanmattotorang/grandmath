@@ -1,6 +1,7 @@
 //! GrandMath's panels and tabs for the Zed workspace.
 
 mod anchor;
+mod assistant;
 mod atlas;
 mod catalog;
 mod declaration;
@@ -13,6 +14,7 @@ mod playhead;
 mod stage;
 mod study;
 
+pub use assistant::Assistant;
 pub use atlas::Atlas;
 pub use catalog::Catalog;
 pub use map::MapView;
@@ -39,6 +41,8 @@ actions!(
         AttachFolder,
         /// Shows or hides the Lens.
         ToggleLens,
+        /// Shows or hides the assistant.
+        ToggleAssistant,
         /// Builds the files that this Lean file imports, after a question.
         BuildImports,
         /// Plays or pauses the scene.
@@ -69,6 +73,9 @@ pub fn init(cx: &mut App) {
         });
         workspace.register_action(|workspace, _: &ToggleLens, window, cx| {
             workspace.toggle_panel_focus::<lean::Lens>(window, cx);
+        });
+        workspace.register_action(|workspace, _: &ToggleAssistant, window, cx| {
+            workspace.toggle_panel_focus::<Assistant>(window, cx);
         });
         workspace.register_action(|workspace, _: &BuildImports, window, cx| {
             if let Some(lens) = workspace.panel::<lean::Lens>(cx) {

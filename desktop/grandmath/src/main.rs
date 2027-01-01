@@ -16,7 +16,7 @@ use arguments::{Arguments, USAGE};
 use assets::Assets;
 use client::{Client, UserStore};
 use fs::{Fs, RealFs};
-use gm_panel::{Atlas, lean::Lens};
+use gm_panel::{Assistant, Atlas, lean::Lens};
 use gpui::{
     App, AppContext as _, AsyncApp, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
     TitlebarOptions, WindowBounds, WindowOptions, px, size,
@@ -242,6 +242,7 @@ fn set_menus(cx: &mut App) {
         Menu::new("View").items([
             MenuItem::action("Atlas", gm_panel::ToggleAtlas),
             MenuItem::action("Lens", gm_panel::ToggleLens),
+            MenuItem::action("Assistant", gm_panel::ToggleAssistant),
             MenuItem::action("Stage", gm_panel::OpenStage),
             MenuItem::separator(),
             MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
@@ -314,6 +315,10 @@ fn prepare_windows(cx: &mut App) {
             });
             let lens = cx.new(|cx| Lens::new(&workspace, window, cx));
             workspace.update(cx, |workspace, cx| workspace.add_panel(lens, window, cx));
+            let assistant = cx.new(|cx| Assistant::new(&workspace, window, cx));
+            workspace.update(cx, |workspace, cx| {
+                workspace.add_panel(assistant, window, cx);
+            });
         });
     })
     .detach();

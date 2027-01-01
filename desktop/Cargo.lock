@@ -3560,6 +3560,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gm_desk"
+version = "0.1.0"
+dependencies = [
+ "gm_ai",
+ "gm_author",
+ "gm_compute",
+ "gm_explore",
+ "gm_index",
+ "gm_scene",
+ "serde_json",
+]
+
+[[package]]
 name = "gm_explore"
 version = "0.1.0"
 dependencies = [
@@ -3642,6 +3655,7 @@ dependencies = [
  "gm_ai",
  "gm_author",
  "gm_compute",
+ "gm_desk",
  "gm_explore",
  "gm_extract",
  "gm_index",

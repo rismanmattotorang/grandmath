@@ -23,6 +23,7 @@ gm_lean = { path = "../crates/gm_lean" }
 gm_extract = { path = "../crates/gm_extract" }
 gm_repos = { path = "../crates/gm_repos" }
 gm_ai = { path = "../crates/gm_ai" }
+gm_desk = { path = "../crates/gm_desk" }
 gm_compute = { path = "../crates/gm_compute" }
 gm_explore = { path = "../crates/gm_explore" }
 gm_learn = { path = "../crates/gm_learn" }

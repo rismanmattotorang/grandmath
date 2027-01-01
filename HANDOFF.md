@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 15:25 UTC. The app compiles again; paths and sliders work in a real window.*
+*Last update: 1 January 2027, 15:45 UTC. The assistant has a panel in the app; its window check is half written.*
 
 ## Start here
 
@@ -41,11 +41,17 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## In progress
 
-The assistant in the app (item 1 below), starting with the crate that fills `gm_ai::Desk` from `gm_index` and `gm_author`.
+The assistant in the app, `desktop/gm_panel/src/assistant/`:
+
+- Written and compiling: the panel with nine jobs (`mod.rs`, `view.rs`), the work behind them on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`). In a lesson: a hint for the learner's attempt, and "explain it in your own words" (`study.rs`).
+- Looked at in a window: the form, and that the notice comes before the first request. **Not yet tried in a window:** saving a key, an answer with links, stop, a proof put into the file with one undo, an animation and a change to it, hints in a lesson. `desktop/check_assistant.py` is where these belong. It reads a provider's answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only), so it needs no key. It is not in `.github/workflows/desktop.yml` yet.
+- Missing: "what changed" (A13) in the app, a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`.
+
+Done before it: the crate `gm_desk` gives the assistant an index to look things up in and templates to draw with; `grandmath-cli ai draw` uses it.
 
 ## Left to do
 
-1. **The assistant in the app.** A panel: provider, model, key in the keychain, the notice before the first request, jobs with their steps, usage and a stop button. A crate that fills `gm_ai::Desk` from `gm_index` and `gm_author` (the library and the author; neither is implemented, so `ai draw` has no command), used by the command line too. Exercises get live hints through `gm_ai::cases::Tutor`.
+1. Finish the assistant in the app, as above.
 2. **`desktop/gm_web_host`:** the React stage inside the app with `wry`, closed to the network. Linux may open Studio in the browser instead.
 3. **`apps/studio/src-tauri`:** Studio as a small app (Tauri 2).
 4. **`gm_rust2lean`:** Rust through Charon and Aeneas at fixed commits (`GM-R2L-1` to `4`). Report unsupported Rust first.

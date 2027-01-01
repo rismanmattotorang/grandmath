@@ -17,7 +17,7 @@ use ui_input::InputField;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{OpenPathPromptMode, Workspace};
 
-use crate::catalog::State;
+use crate::catalog::{Shelf, State};
 use crate::learner::Learner;
 use crate::library::{LibraryView, Wish};
 use crate::study::Subject;
@@ -100,6 +100,12 @@ impl Atlas {
     }
 
     /// Shows a field for the address of a repository (`GM-REPO-6`).
+    /// The library that is open in the Atlas.
+    pub(crate) fn shelf(&self, cx: &App) -> Option<Arc<Shelf>> {
+        let (view, _) = self.library.as_ref()?;
+        Some(view.read(cx).shelf().clone())
+    }
+
     pub(crate) fn ask_for_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.library = None;
         let field = cx.new(|cx| InputField::new(window, cx, "https://github.com/…"));

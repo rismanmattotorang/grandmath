@@ -14,4 +14,4 @@ mod paint;
 pub use code::Piece;
 pub use frame::{Align, Drawing, Face, Frame, NotDrawn, Placed};
 pub use geometry::{Affine, Outline, Segment, Vector};
-pub use paint::{Fonts, Palette, on_screen, paint};
+pub use paint::{Fonts, Palette, inline_formula, on_screen, paint};

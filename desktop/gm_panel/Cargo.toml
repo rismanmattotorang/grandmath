@@ -16,6 +16,7 @@ futures.workspace = true
 gm_ai.workspace = true
 gm_author.workspace = true
 gm_compute.workspace = true
+gm_desk.workspace = true
 gm_explore.workspace = true
 gm_extract.workspace = true
 gm_index.workspace = true

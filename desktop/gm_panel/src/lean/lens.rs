@@ -132,6 +132,11 @@ impl Lens {
         }
     }
 
+    /// Folders whose code the learner allowed to run.
+    pub(crate) fn allowed(&self) -> &HashSet<PathBuf> {
+        &self.allowed
+    }
+
     /// Watches the editor in front, if it shows Lean. Another tab, such as a stage, leaves
     /// the last one in place.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {

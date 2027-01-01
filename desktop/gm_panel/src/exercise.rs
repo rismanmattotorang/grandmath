@@ -110,12 +110,21 @@ pub(crate) async fn lean(project: Project) -> Result<Lean, String> {
     Ok(Lean::new(project, sandbox, Limits::default()))
 }
 
+/// The folder of the exercises as a Lean project, which has Lean's own library.
+pub(crate) fn project() -> Result<Project, String> {
+    let folder = folder();
+    std::fs::create_dir_all(&folder)
+        .and_then(|()| std::fs::write(folder.join("lean-toolchain"), TOOLCHAIN))
+        .map_err(|error| error.to_string())?;
+    Project::open(&folder).map_err(|error| {
+        format!("{error}. Run this in a terminal: elan toolchain install {TOOLCHAIN}")
+    })
+}
+
 /// Runs the gate (`GM-VER-1`). It takes seconds, so call it in the background.
 pub(crate) fn check(topic: &Topic, attempt: &str) -> Outcome {
     let run = async {
-        let project = Project::open(&folder()).map_err(|error| {
-            format!("{error}. Run this in a terminal: elan toolchain install {TOOLCHAIN}")
-        });
+        let project = project();
         let lean = match project {
             Ok(project) => lean(project).await,
             Err(why) => Err(why),

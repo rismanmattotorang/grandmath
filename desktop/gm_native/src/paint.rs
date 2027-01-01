@@ -2,12 +2,13 @@
 
 use gm_scene::{Canvas, Role};
 use gpui::{
-    App, BorderStyle, Bounds, ContentMask, FillOptions, FillRule, Font, Hsla, LineCap, LineJoin,
-    PathBuilder, PathStyle, Pixels, Point, StrokeOptions, TextAlign, TextRun, Window, point, px,
-    quad, rgb, size,
+    App, BorderStyle, Bounds, ContentMask, FillOptions, FillRule, Font, Hsla, IntoElement, LineCap,
+    LineJoin, PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Styled as _, TextAlign,
+    TextRun, Window, canvas, point, px, quad, rgb, size,
 };
 
 use crate::composite::TEXT_LINE;
+use crate::formula::Formula;
 use crate::frame::{Align, Face, Frame, Placed};
 use crate::geometry::{Outline, Segment, Vector};
 
@@ -281,6 +282,29 @@ fn paint_one(
             }
         }
     }
+}
+
+/// A formula between words, as wide and high as it needs. The error says what TeX does not
+/// understand.
+pub fn inline_formula(
+    tex: &str,
+    size: Pixels,
+    colour: Hsla,
+) -> Result<impl IntoElement + use<>, String> {
+    let formula = Formula::new(tex)?;
+    let (width, height) = (size * formula.width, size * formula.height);
+    let drawn = canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let fit = Fit {
+                scale: f32::from(size),
+                origin: bounds.origin,
+            };
+            let style = PathStyle::Fill(FillOptions::default());
+            paint_outline(&formula.outline, style, Some(colour), fit, window);
+        },
+    );
+    Ok(drawn.w(width).h(height).flex_none())
 }
 
 fn paint_outline(

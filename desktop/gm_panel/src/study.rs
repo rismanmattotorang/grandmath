@@ -11,13 +11,15 @@ use gm_explore::{Exploration, ExploreError, Setting};
 use gm_learn::{Grade, Topic};
 use gm_scene::Scene;
 use gpui::{
-    AnyElement, Bounds, Context, DispatchPhase, EventEmitter, IntoElement, MouseButton,
+    AnyElement, Bounds, Context, DispatchPhase, Entity, EventEmitter, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollHandle, SharedString,
     Subscription, Task, WeakEntity, Window, canvas, fill, point, px, size,
 };
 use ui::{Divider, Tooltip, prelude::*};
+use ui_input::InputField;
 use workspace::Workspace;
 
+use crate::assistant::{self, Ask, News, Part, Place, prose};
 use crate::exercise::{self, Outcome};
 use crate::learner::Learner;
 
@@ -58,6 +60,13 @@ enum Check {
     Done(Outcome),
 }
 
+/// The assistant at work for this lesson. It starts only when the learner asks.
+struct Help {
+    step: SharedString,
+    stop: Option<Arc<dyn Fn() + Send + Sync>>,
+    _listening: Task<()>,
+}
+
 pub(crate) struct Study {
     subject: Subject,
     chosen: BTreeMap<String, i32>,
@@ -70,6 +79,12 @@ pub(crate) struct Study {
     tutor: Option<Tutor>,
     hints: Vec<Hint>,
     solution: bool,
+    /// Made when the learner first asks for it.
+    own_words: Option<Entity<InputField>>,
+    /// What the assistant says about them.
+    feedback: Vec<Part>,
+    help: Option<Help>,
+    help_problem: Option<SharedString>,
     /// The exercise is in the editor.
     opened: bool,
     check: Check,
@@ -104,6 +119,10 @@ impl Study {
             graded: None,
             hints: Vec::new(),
             solution: false,
+            own_words: None,
+            feedback: Vec::new(),
+            help: None,
+            help_problem: None,
             opened: false,
             check: Check::NotAsked,
             checking: Task::ready(()),
@@ -174,6 +193,165 @@ impl Study {
             self.hints.push(tutor.written_hint());
             cx.notify();
         }
+    }
+
+    /// The next hint, for what the learner has written so far (`GM-AGT-32`).
+    fn hint_for_attempt(&mut self, cx: &mut Context<Self>) {
+        let (Some(topic), Some(tutor)) = (self.subject.topic, self.tutor.clone()) else {
+            return;
+        };
+        let attempt = self
+            .workspace
+            .read_with(cx, |workspace, cx| exercise::attempt(workspace, topic, cx));
+        let attempt = attempt.ok().flatten();
+        let lean_says = match &self.check {
+            Check::Done(Outcome::NotYet(why)) => why.clone(),
+            _ => String::new(),
+        };
+        let ask = Ask::Hint {
+            tutor: Box::new(tutor),
+            attempt: attempt.unwrap_or_else(|| topic.file.clone()),
+            lean_says,
+        };
+        self.ask(ask, cx);
+    }
+
+    /// What the learner's own explanation has, and the next thing to think about (A6).
+    fn explain_back(&mut self, cx: &mut Context<Self>) {
+        let (Some(topic), Some(field)) = (self.subject.topic, &self.own_words) else {
+            return;
+        };
+        let words = field.read(cx).text(cx).trim().to_owned();
+        if words.is_empty() {
+            self.help_problem = Some("Write a sentence first.".into());
+            return cx.notify();
+        }
+        let ask = Ask::ExplainBack {
+            topic: topic.id.replace('-', " "),
+            points: vec![topic.idea.clone(), topic.answer.clone()],
+            words,
+        };
+        self.ask(ask, cx);
+    }
+
+    fn ask(&mut self, ask: Ask, cx: &mut Context<Self>) {
+        self.help_problem = None;
+        let readying = assistant::ready(|_| {}, cx);
+        let listening = cx.spawn(async move |this, cx| {
+            let assistant = match readying.await {
+                Ok(assistant) => assistant,
+                Err(problem) => {
+                    this.update(cx, |this, cx| {
+                        this.help = None;
+                        this.help_problem =
+                            Some(format!("Set up the assistant in its panel: {problem}.").into());
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
+            };
+            let mut news = assistant::start(assistant, ask, Place::Nothing, false);
+            while let Some(news) = futures::StreamExt::next(&mut news).await {
+                if this.update(cx, |this, cx| this.hear(news, cx)).is_err() {
+                    return;
+                }
+            }
+        });
+        self.help = Some(Help {
+            step: "The assistant starts…".into(),
+            stop: None,
+            _listening: listening,
+        });
+        cx.notify();
+    }
+
+    fn hear(&mut self, news: News, cx: &mut Context<Self>) {
+        match news {
+            News::Stop(stop) => {
+                if let Some(help) = &mut self.help {
+                    help.stop = Some(stop);
+                }
+            }
+            News::Event(event) => {
+                if let (Some(help), Some(step)) = (&mut self.help, assistant::said(&event)) {
+                    help.step = step.into();
+                }
+            }
+            News::Done(result, _) => {
+                self.help = None;
+                match *result {
+                    Ok(answer) => {
+                        if let Some((hint, tutor)) = answer.hint {
+                            log::debug!("the tutor gives hint {}", self.hints.len() + 1);
+                            self.hints.push(hint);
+                            self.tutor = Some(tutor);
+                        } else {
+                            log::debug!("the assistant has read the explanation");
+                            self.feedback = answer.parts;
+                        }
+                    }
+                    Err(ending) => self.help_problem = Some(ending.why.into()),
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The assistant's current step with a way to stop it, or what went wrong.
+    fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some(help) = &self.help {
+            let row = h_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(quiet(help.step.clone()).truncate()),
+                )
+                .children(help.stop.clone().map(|stop| {
+                    button("stop-help", "Stop").on_click(cx.listener(move |_, _, _, _| stop()))
+                }));
+            return Some(row.into_any_element());
+        }
+        let problem = self.help_problem.clone()?;
+        let problem = Label::new(problem)
+            .size(LabelSize::Small)
+            .color(Color::Warning);
+        Some(problem.into_any_element())
+    }
+
+    fn in_own_words(&self, cx: &mut Context<Self>) -> AnyElement {
+        let part = part("Explain it in your own words");
+        let Some(field) = &self.own_words else {
+            return part
+                .child(
+                    h_flex().child(button("own-words", "Write").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            let field =
+                                cx.new(|cx| InputField::new(window, cx, "It works because…"));
+                            field.read(cx).editor().focus_handle(cx).focus(window, cx);
+                            this.own_words = Some(field);
+                            cx.notify();
+                        },
+                    ))),
+                )
+                .into_any_element();
+        };
+        part.child(field.clone())
+            .child(
+                h_flex().child(
+                    button("read-words", "Ask the assistant")
+                        .disabled(self.help.is_some())
+                        .on_click(cx.listener(|this, _, _, cx| this.explain_back(cx))),
+                ),
+            )
+            .children(self.feedback.iter().filter_map(|said| match said {
+                Part::Text(text) => Some(prose(text, cx)),
+                Part::Careful(text) => Some(quiet(text.clone()).into_any_element()),
+                _ => None,
+            }))
+            .into_any_element()
     }
 
     fn show_solution(&mut self, cx: &mut Context<Self>) {
@@ -417,6 +595,14 @@ impl Study {
                             )
                             .on_click(cx.listener(|this, _, _, cx| this.hint(cx))),
                         )
+                        .child(
+                            button("hint-for-attempt", "Hint for my attempt")
+                                .disabled(self.help.is_some())
+                                .tooltip(Tooltip::text(
+                                    "The assistant reads your attempt and gives the next hint",
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| this.hint_for_attempt(cx))),
+                        )
                     })
                     .when(!self.solution, |row| {
                         row.child(
@@ -428,9 +614,12 @@ impl Study {
             .children(
                 outcome.map(|(color, text)| Label::new(text).size(LabelSize::Small).color(color)),
             )
-            .children(self.hints.iter().enumerate().map(|(at, hint)| {
-                Label::new(format!("Hint {}. {}", at + 1, hint.text)).size(LabelSize::Small)
-            }))
+            .children(
+                self.hints
+                    .iter()
+                    .enumerate()
+                    .map(|(at, hint)| prose(&format!("Hint {}. {}", at + 1, hint.text), cx)),
+            )
             .when(self.solution, |part| {
                 part.child(code(topic.solution.trim(), cx)).child(quiet(
                     "Solved like this it counts as seen, and comes back tomorrow.",
@@ -498,6 +687,8 @@ impl Render for Study {
         let topic = self.subject.topic;
         let question = topic.map(|topic| self.question(topic, cx));
         let exercise = topic.map(|topic| self.exercise(topic, cx));
+        let own_words = topic.map(|_| self.in_own_words(cx));
+        let help = self.help(cx);
         let (above, below) = if self.opened {
             (exercise, None)
         } else {
@@ -534,7 +725,9 @@ impl Render for Study {
                     .or(trouble)
                     .map(|problem| Label::new(problem).color(Color::Error)),
             )
+            .children(help)
             .children(question)
+            .children(own_words)
             .children(topic.map(|topic| {
                 v_flex()
                     .gap_4()

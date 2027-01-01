@@ -18,7 +18,7 @@ use gpui::{App, AppContext as _, Context, Entity, Global, SharedString, Task};
 pub struct Shelf {
     pub id: String,
     pub title: String,
-    pub library: Library,
+    pub library: Arc<Library>,
     /// The folders of its modules.
     pub clusters: Clusters,
     /// The theorems that the repository itself puts forward.
@@ -467,7 +467,7 @@ fn shelf(
                 root => root.to_owned(),
             },
         },
-        library,
+        library: Arc::new(library),
     })
 }
 
