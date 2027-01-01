@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GrandMath, the film</title>
+<style>
+@font-face{font-family:Lexend;src:url(/brand/fonts/Lexend-Regular.ttf);font-weight:400}
+@font-face{font-family:Lexend;src:url(/brand/fonts/Lexend-Medium.ttf);font-weight:500}
+@font-face{font-family:Lexend;src:url(/brand/fonts/Lexend-SemiBold.ttf);font-weight:600}
+*{box-sizing:border-box}html,body{margin:0;background:#0e3b34;overflow:hidden}
+#film{position:relative;width:1920px;height:1080px;overflow:hidden;background:#0e3b34;color:#f4f7f2;font-family:Lexend}
+.shot{position:absolute;inset:0;opacity:0}
+.light{background:#f4f7f2;color:#0e3b34}
+.words{position:absolute;left:120px;right:120px;bottom:92px}
+h1{margin:0;font-size:78px;line-height:1.1;font-weight:600;letter-spacing:-1.5px}
+p{margin:18px 0 0;font-size:34px;line-height:1.4;opacity:.82;font-weight:400;max-width:1640px}
+.stage{position:absolute;left:260px;top:40px;width:1400px;height:700px;border:0;background:transparent}
+.middle{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.app{position:absolute;border-radius:18px;box-shadow:0 40px 120px #0007;transform-origin:0 0;background:#f4f7f2}
+.frame{position:absolute;overflow:hidden;border-radius:20px;box-shadow:0 40px 110px #0008}
+.frame img{position:absolute;transform-origin:0 0;left:0;top:0}
+.side{position:absolute;left:110px;top:0;bottom:0;width:640px;display:flex;flex-direction:column;justify-content:center}
+.side h1{font-size:68px}.side p{font-size:30px}
+.tags{display:flex;gap:16px;margin-top:38px;flex-wrap:wrap}.tags span{border:2px solid #ffb627;color:#ffb627;border-radius:999px;padding:10px 24px;font-size:26px}
+</style></head><body><div id="film">
+<div class="shot middle" id="open"><svg id="mark" width="300" height="300" viewBox="-1.25 -1.25 2.5 2.5"></svg><h1 style="margin-top:50px">What if mathematics moved?</h1></div>
+<div class="shot" id="zeta"><iframe class="stage" data-scene="zeta" data-dark="1"></iframe><div class="words"><h1>Not a page of symbols.</h1><p>A path you can follow, from the first idea to the formal statement.</p></div></div>
+<div class="shot light" id="clock"><iframe class="stage" data-scene="clock5"></iframe><div class="words"><h1>Change a number. See what follows.</h1><p>Every lesson has something to move, a question to answer first, and a proof to try.</p></div></div>
+<div class="shot light" id="seven"><iframe class="stage" data-scene="seven"></iframe><div class="words"><h1>From school arithmetic to open questions.</h1><p>Three learning paths: reciprocity, the colours of the plane, the Riemann hypothesis.</p></div></div>
+<div class="shot" id="code"><div class="side"><h1>The code is right beside it.</h1><p>Definitions are written in Lean, a language exact enough for a computer to check. Open one, and watch what it says.</p></div><div class="frame" style="left:800px;top:150px;width:1040px;height:780px"><img src="/shots/atlas/calls.png"></div></div>
+<div class="shot" id="local"><div class="side"><h1>An assistant that lives on your computer.</h1><p>It explains, finds theorems, draws and helps with proofs.</p><div class="tags"><span>No key</span><span>No cost</span><span>Nothing is sent</span></div></div><div class="frame" style="left:880px;top:110px;width:900px;height:860px"><img src="/shots/local/local-models.png"></div></div>
+<div class="shot" id="cloud"><div class="side"><h1>Or a cloud model, when you choose it.</h1><p>Claude, OpenAI, DeepSeek or OpenRouter, with your own key, and only after you have read what is sent.</p></div><div class="frame" style="left:880px;top:110px;width:900px;height:860px"><img src="/shots/assistant/setup.png"></div></div>
+<div class="shot" id="proof"><div class="side"><h1>AI may suggest. Lean decides.</h1><p>A proof counts only after the kernel of Lean has checked it on your computer.</p></div><div class="frame" style="left:880px;top:110px;width:900px;height:860px"><img src="/shots/assistant/proof.png"></div></div>
+<div class="shot" id="waves"><iframe class="stage" data-scene="waves100" data-dark="1"></iframe><div class="words"><h1>For learning it again. For seeing further.</h1><p>Libraries with hundreds of thousands of Lean files, drawn as maps you can walk through.</p></div></div>
+<div class="shot middle" id="end"><svg id="mark2" width="260" height="260" viewBox="-1.25 -1.25 2.5 2.5"></svg><h1 style="margin-top:46px;font-size:110px">GrandMath</h1><p>Relearn mathematics by watching it move.</p><p style="font-size:26px;margin-top:60px;color:#ffb627;opacity:1">Free and open source &nbsp;·&nbsp; github.com/rismanmattotorang/grandmath &nbsp;·&nbsp; Gaussian.id</p></div>
+</div><script>
+// Every frame is a function of its time, as in GrandMath itself. Nothing here runs on a clock.
+// Each shot: start and end in seconds, then what moves in it.
+const SHOTS=[["open",0,5.5],["zeta",5,15.5],["clock",15,25.5],["seven",25,34],["code",33.5,42.5],["local",42,52.5],["cloud",52,59],["proof",58.5,67.5],["waves",67,76],["end",75.5,82]];
+window.LENGTH=82;
+const PLAY={zeta:[0,3500,14500],clock:[0,1500,11400],seven:[0,500,15000],waves:[0,500,17000]};
+// Part of the picture shown at the start and at the end: left, top, width, in points of the window.
+const LOOK={code:[[0,0,1066],[302,0,655]],local:[[640,0,640],[915,0,365]],cloud:[[640,0,640],[915,0,365]],proof:[[560,0,720],[915,0,365]]};
+const el=id=>document.getElementById(id);
+const clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x)}, mix=(a,b,x)=>a+(b-a)*x;
+const mark=(svg,turn,drawn)=>{const a=Math.PI/4+turn;const c=i=>{const t=Math.PI/2+i*1.5*Math.PI/60;return`${Math.cos(t).toFixed(4)},${(-Math.sin(t)).toFixed(4)}`};const n=Math.round(60*drawn);svg.innerHTML=`<polyline points="${Array.from({length:n+1},(_,i)=>c(i)).join(" ")}" fill="none" stroke="#f4f7f2" stroke-width=".2" stroke-linejoin="round"/>${drawn>.98?'<line x1="0.1" x2="1.1" y1="0" y2="0" stroke="#f4f7f2" stroke-width=".2"/>':""}<circle cx="${Math.cos(a)}" cy="${-Math.sin(a)}" r=".16" fill="#ffb627"/>`};
+window.load=async()=>{await document.fonts.ready;
+ for(const f of document.querySelectorAll("iframe")){const scene=await(await fetch(`/film/scenes/${f.dataset.scene}.json`)).json();
+  await new Promise(r=>{f.onload=r;f.src="/apps/studio/dist/stage.html"});const w=f.contentWindow;
+  while(!w.grandmath)await new Promise(r=>setTimeout(r,20));
+  const s=w.document.createElement("style");s.textContent=`.gm-controls,.gm-explanation,.gm-footer,.gm-cover{display:none!important}.gm-stage{padding:0!important;background:${f.dataset.dark?"#0e3b34":"#f4f7f2"}!important}body,html{background:${f.dataset.dark?"#0e3b34":"#f4f7f2"}!important}`;w.document.head.append(s);
+  w.grandmath.receive({type:"theme",dark:!!f.dataset.dark,roles:{}});w.grandmath.receive({type:"load",scene,parameters:[]});f.w=w}
+ await Promise.all([...document.images].map(i=>i.decode()))};
+window.frameAt=async t=>{for(const[id,a,b]of SHOTS){const s=el(id),on=t>=a&&t<=b;s.style.visibility=on?"visible":"hidden";if(!on)continue;
+  const last=id=="end";s.style.opacity=id=="open"?ease(1-(t-b+.5)/.5):Math.min(ease((t-a)/.5),last?1:ease((b-t)/.5+.001));const x=(t-a)/(b-a);
+  for(const w of s.querySelectorAll(".words,.side")){const k=ease((t-a-.3)/.9);w.style.transform=`translateY(${(1-k)*26}px)`;w.style.opacity=k}
+  if(id=="open"){mark(el("mark"),2*Math.PI*ease((t-.3)/3.2),ease(t/2.2));s.querySelector("h1").style.opacity=ease((t-1.6)/1)}
+  if(id=="end"){mark(el("mark2"),2*Math.PI*ease((t-a)/2.4),1);[...s.querySelectorAll("h1,p")].forEach((w,i)=>w.style.opacity=ease((t-a-.5-.4*i)/.8))}
+  const f=s.querySelector("iframe");if(f){const[,from,to]=PLAY[id];f.w.grandmath.receive({type:"seek",tick:Math.round(mix(from,to,clamp((t-a)/(b-a-1))))})}
+  const i=s.querySelector("img");if(i){const[p,q]=LOOK[id],k=ease((t-a-1.2)/(Math.min(4,b-a-3)));const v=p.map((n,j)=>mix(n,q[j],k)),box=i.parentElement.clientWidth,z=box/v[2];i.style.width="1280px";i.style.transform=`translate(${-v[0]*z}px,${-v[1]*z}px) scale(${z})`}}
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))};
+</script></body></html>
