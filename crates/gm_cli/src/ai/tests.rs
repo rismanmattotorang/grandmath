@@ -64,6 +64,7 @@ fn here(answer: Value) -> Here {
         world: World {
             settings: Some(folder.path().join("config/ai.json")),
             records: Some(folder.path().join("records")),
+            memory: Some(folder.path().join("proofs.jsonl")),
             keys: Box::new(Keys::default()),
             transport: Box::new(move |_| Ok(transport.clone())),
         },
@@ -81,6 +82,7 @@ impl Here {
     }
 
     fn set_up(&self) {
+        self.say(&["ai", "use", "claude"], "").unwrap();
         self.say(&["ai", "accept", "claude", "--yes"], "").unwrap();
         self.say(&["ai", "key", "set", "claude"], "sk-very-secret\n")
             .unwrap();
@@ -114,6 +116,7 @@ fn explanation() -> Value {
 #[test]
 fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     let here = here(explanation());
+    here.say(&["ai", "use", "claude"], "").unwrap();
     let why = explained(&here).unwrap_err();
     assert!(why.contains("ai accept claude"), "{why}");
     let notice = here.say(&["ai", "accept", "claude"], "").unwrap();
@@ -141,6 +144,33 @@ fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     ];
     let why = here.say(&arguments, "").unwrap_err();
     assert!(why.contains("Similar names: double"), "{why}");
+}
+
+/// Who never opened the settings has Local AI (`GM-LOC-1`).
+#[test]
+fn local_ai_is_there_from_the_start() {
+    let here = here(Value::Null);
+    let status = here.say(&["ai", "status"], "").unwrap();
+    assert!(status.contains("* Local AI"), "{status}");
+    assert!(status.contains("sends nothing") && status.contains("tactics are tried"));
+    here.say(&["ai", "tactics", "off"], "").unwrap();
+    let status = here.say(&["ai", "status"], "").unwrap();
+    assert!(status.contains("A model is asked at once"), "{status}");
+    assert!(here.say(&["ai", "tactics", "maybe"], "").is_err());
+}
+
+#[test]
+fn what_is_remembered_can_be_read_and_forgotten() {
+    let here = here(Value::Null);
+    let path = here.world.memory.clone().unwrap();
+    Memory::at(&path).remember("⊢ 1 = 1", "rfl").unwrap();
+    assert!(
+        here.say(&["ai", "memory"], "")
+            .unwrap()
+            .contains("⊢ 1 = 1\nrfl")
+    );
+    here.say(&["ai", "memory", "forget"], "").unwrap();
+    assert!(!path.exists());
 }
 
 #[test]

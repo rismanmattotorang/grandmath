@@ -182,6 +182,8 @@ pub struct Settings {
     pub effort: Effort,
     pub limits: Limits,
     pub local: LocalSettings,
+    /// Whether code tries Lean's usual tactics before a model is asked (`GM-LOC-10`).
+    pub tactics_first: bool,
     /// Prices by model name that replace those GrandMath knows, which go out of date.
     pub prices: BTreeMap<String, Price>,
     /// Whether OpenRouter may pick hosts that keep or train on what is sent.
@@ -198,6 +200,7 @@ impl Default for Settings {
             effort: Effort::Medium,
             limits: Limits::default(),
             local: LocalSettings::default(),
+            tactics_first: true,
             prices: BTreeMap::new(),
             openrouter_allow_data_collection: false,
             accepted: BTreeSet::new(),

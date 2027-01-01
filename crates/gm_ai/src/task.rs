@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio_util::sync::CancellationToken;
 
+use crate::memory::Memory;
 use crate::record::Record;
 use crate::tools::{Output, Tools};
 use crate::{
@@ -43,6 +44,7 @@ pub struct Assistant {
     transport: Arc<dyn Transport>,
     /// Where the record of each task goes.
     records: Option<PathBuf>,
+    memory: Option<Memory>,
 }
 
 /// Why no task can start.
@@ -111,7 +113,15 @@ impl Assistant {
             },
             transport,
             records,
+            memory: None,
         })
+    }
+
+    /// Lets tasks remember the proofs that were accepted, and begin with them.
+    #[must_use]
+    pub fn with_memory(mut self, memory: Memory) -> Self {
+        self.memory = Some(memory);
+        self
     }
 
     /// Starts a task. `events` is called from the thread the task runs on.
@@ -284,6 +294,19 @@ impl Task {
         let limits = self.assistant.settings.limits;
         self.requests >= limits.requests
             || limits.output_tokens.saturating_sub(self.usage.output) < LEAST_REPLY
+    }
+
+    pub(crate) fn memory(&self) -> Option<&Memory> {
+        self.assistant.memory.as_ref()
+    }
+
+    /// Whether the model runs on this computer, so that it may see what nobody else should.
+    pub(crate) fn is_local(&self) -> bool {
+        self.assistant.provider.is_local()
+    }
+
+    pub(crate) fn settings(&self) -> &Settings {
+        &self.assistant.settings
     }
 
     pub fn note(&mut self, text: impl Into<String>) {

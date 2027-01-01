@@ -12,6 +12,7 @@ mod desk;
 mod keys;
 pub mod library;
 pub mod mcp;
+mod memory;
 mod message;
 mod provider;
 mod quick;
@@ -26,6 +27,7 @@ mod transport;
 
 pub use desk::{Checker, Desk, LocalFuture};
 pub use keys::{KeyError, KeyStore, Secret, SystemKeys};
+pub use memory::{Memory, Remembered};
 pub use message::{Item, Reply, Request, Stop, ToolCall, ToolResult, ToolSpec, Usage};
 pub use provider::Notice;
 pub use settings::{

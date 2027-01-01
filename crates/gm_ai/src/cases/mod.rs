@@ -8,6 +8,7 @@
 //! task.run(async |task| cases::find(task, &desk, "commuting a sum").await).await
 //! ```
 
+mod by_code;
 mod changes;
 mod draw;
 mod explain;

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use gm_ai::library::{Folder, Library};
 use gm_ai::{
-    Assistant, Desk, Ending, Event, KeyStore, Settings, StartError, SystemKeys, Transport,
+    Assistant, Desk, Ending, Event, KeyStore, Memory, Settings, StartError, SystemKeys, Transport,
     block_on, mcp,
 };
 use gm_author::Provenance;
@@ -34,6 +34,8 @@ Set up:
   ai key set <provider>              read a key from standard input into the system keychain
   ai key remove <provider>
   ai effort low|medium|high
+  ai tactics on|off                  whether Lean's own tactics are tried before a model is asked
+  ai memory [forget]                 the accepted proofs that are remembered on this computer
 
 Ask:
   ai explain <declaration>           --level new|familiar|expert  --question <words>
@@ -54,6 +56,7 @@ Ask:
   ai explain-back <topic>            --points <file, one on each line> --file <explanation>
   ai path <goal>                     [--known <words>]
   ai eval <folder>                   run the task set; costs money   [--only <kind>] [--write <file>]
+                                     [--first <number of each kind>] [--model-only]
 
 Every question takes --in <folder> for the library (the current folder otherwise) and --json.
 No command changes a file of yours. --write only ever creates a new file.";
@@ -62,6 +65,7 @@ No command changes a file of yours. --write only ever creates a new file.";
 pub struct World {
     pub settings: Option<PathBuf>,
     pub records: Option<PathBuf>,
+    pub memory: Option<PathBuf>,
     pub keys: Box<dyn KeyStore>,
     pub transport: Box<dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>>,
 }
@@ -81,7 +85,8 @@ impl World {
         };
         Self {
             settings: folder.as_ref().map(|folder| folder.join("ai.json")),
-            records: folder.map(|folder| folder.join("ai-records")),
+            records: folder.as_ref().map(|folder| folder.join("ai-records")),
+            memory: folder.map(|folder| folder.join("accepted-proofs.jsonl")),
             keys: Box::new(SystemKeys),
             transport: Box::new(|settings| {
                 let launch = Launch::this_program().map_err(|error| error.to_string())?;
@@ -101,7 +106,16 @@ impl World {
         Settings::load(self.settings_file()?).map_err(Problem::other)
     }
 
+    /// The assistant as a learner has it, with what it remembers.
     fn assistant(&self, settings: &Settings) -> Result<Assistant, Problem> {
+        let assistant = self.fresh_assistant(settings)?;
+        Ok(match &self.memory {
+            Some(memory) => assistant.with_memory(Memory::at(memory)),
+            None => assistant,
+        })
+    }
+
+    fn fresh_assistant(&self, settings: &Settings) -> Result<Assistant, Problem> {
         let transport = (self.transport)(settings).map_err(Problem::other)?;
         Assistant::ready(
             settings,
@@ -197,6 +211,8 @@ fn run_with(
         ["ai", "accept", rest @ ..] => setup::accept(world, rest, output),
         ["ai", "key", rest @ ..] => setup::key(world, rest, input, output),
         ["ai", "effort", level] => setup::effort(world, level, output),
+        ["ai", "tactics", answer] => setup::tactics(world, answer, output),
+        ["ai", "memory", rest @ ..] => setup::memory(world, rest, output),
         ["ai", "eval", rest @ ..] => eval::run(world, Options::parse(rest)?, output),
         ["ai", case, rest @ ..] => ask::run(world, case, Options::parse(rest)?, output),
         _ => Err(Problem::usage("This command is not known.")),
@@ -283,6 +299,7 @@ fn spent(used: gm_ai::Usage) -> String {
     let input = used.input + used.cache_read + used.cache_write;
     let tokens = format!("{input} tokens in, {} out", used.output);
     match used.cost_micros {
+        Some(0) => tokens,
         Some(micros) => format!("{tokens}, about {}", dollars(micros)),
         None => format!("{tokens}, price not known"),
     }

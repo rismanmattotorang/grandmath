@@ -159,6 +159,7 @@ pub async fn goal(task: &mut Task, desk: &Desk, goal: &Goal) -> Result<Outcome, 
         .file()
         .map_err(|_| broken("the goal is not a statement"))?;
     Ok(match cases::finish(task, desk, &file, 0, None).await {
+        Ok(found) if found.by_code => Outcome::new("proved by code", true, found.proof),
         Ok(found) => Outcome::new("proved", true, found.proof),
         Err(ending) => ended(ending)?,
     })
@@ -310,12 +311,16 @@ pub fn run(
     let budget = options.number("budget", BUDGET)?;
     let write = options.take("write");
     let yes = options.is_on("yes");
+    let model_only = options.is_on("model-only");
+    let first = options.number("first", usize::MAX)?;
     options.done()?;
     if only.is_some_and(|only| !KINDS.contains(&only)) {
         return Err(Problem::usage(format!("--only is one of {KINDS:?}.")));
     }
-    let settings = world.load()?;
-    let assistant = world.assistant(&settings)?;
+    let mut settings = world.load()?;
+    // To see what the model adds, and what code does without it.
+    settings.tactics_first &= !model_only;
+    let assistant = world.fresh_assistant(&settings)?;
     let model = settings.model().to_owned();
     let project = Project::open(&root).map_err(Problem::other)?;
     let library = Arc::new(searched(&project)?);
@@ -340,7 +345,7 @@ pub fn run(
         .as_secs();
     let header = json!({
         "provider": settings.provider, "model": model, "effort": settings.effort,
-        "limits": settings.limits, "toolchain": toolchain.trim(), "startedAtUnix": started,
+        "limits": settings.task_limits(), "tacticsFirst": settings.tactics_first, "toolchain": toolchain.trim(), "startedAtUnix": started,
         "grandmath": env!("CARGO_PKG_VERSION"),
     });
     writeln!(log, "{header}")?;
@@ -355,6 +360,7 @@ pub fn run(
         log,
         budget: budget.saturating_mul(1_000_000),
         spent: 0,
+        first,
     };
     for kind in KINDS {
         if only.is_some_and(|only| only != kind) {
@@ -428,6 +434,8 @@ struct Session {
     log: File,
     budget: u64,
     spent: u64,
+    /// How many items of each kind.
+    first: usize,
 }
 
 impl Session {
@@ -439,10 +447,10 @@ impl Session {
         work: impl AsyncFn(&mut Task, &T) -> Result<Outcome, Ending>,
     ) -> Result<Tally, Problem> {
         let mut tally = Tally {
-            all: items.len(),
+            all: items.len().min(self.first),
             ..Tally::default()
         };
-        for item in items {
+        for item in items.iter().take(self.first) {
             if self.spent >= self.budget {
                 break;
             }

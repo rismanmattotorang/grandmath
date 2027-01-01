@@ -10,7 +10,7 @@ use gm_verify::text::{Hole, Signature};
 use gm_verify::{Report, VerifyError};
 
 use crate::desk::{Desk, LocalFuture};
-use crate::library::not_here;
+use crate::library::{Library, hints, not_here};
 use crate::{ToolSpec, quick, schema};
 
 const LONGEST_RESULT: usize = 20_000;
@@ -212,10 +212,10 @@ impl<'a> Tools<'a> {
         let Some(lean) = desk.lean.clone() else {
             return self;
         };
-        let checker = lean.clone();
+        let (checker, library) = (lean.clone(), desk.library.clone());
         self.add("check_lean", "Compiles a complete Lean file and gives back what Lean says. Compiling is not the same as being accepted as a proof.", move |input: Code| {
-            let lean = checker.clone();
-            Box::pin(async move { compiled(lean.compile(&input.source).await) })
+            let (lean, library) = (checker.clone(), library.clone());
+            Box::pin(async move { compiled(library.as_ref(), lean.compile(&input.source).await) })
         });
         self.add("find_counterexample", "Asks Lean whether a closed proposition is false, by deciding it. Works for statements that Lean can evaluate, such as bounded ones about numbers, and general ones that fail at 0, 1, 2 or 3.", move |input: Proposition| {
             let lean = lean.clone();
@@ -244,9 +244,11 @@ impl<'a> Tools<'a> {
             return self;
         };
         let (checker, text, place) = (lean.clone(), source.to_owned(), hole.clone());
+        let library = desk.library.clone();
         self.add("try_proof", "Puts a proof in place of the `sorry` and compiles the whole file. Gives back errors and open goals.", move |input: Proof| {
             let (lean, candidate) = (checker.clone(), place.fill(&text, &input.proof));
-            Box::pin(async move { compiled(lean.compile(&candidate).await) })
+            let library = library.clone();
+            Box::pin(async move { compiled(library.as_ref(), lean.compile(&candidate).await) })
         });
         let (text, place) = (source.to_owned(), hole.clone());
         self.add("try_tactics", "Tries up to 8 short proofs in place of the `sorry`, one after the other, and says which ones compile.", move |input: Candidates| {
@@ -267,15 +269,22 @@ impl<'a> Tools<'a> {
     }
 }
 
-fn compiled(result: Result<Report, VerifyError>) -> Output {
+fn compiled(library: &dyn Library, result: Result<Report, VerifyError>) -> Output {
     match result {
-        Ok(report) => Output {
-            mistake: report
-                .errors()
-                .next()
-                .map(|message| message.text.lines().next().unwrap_or_default().to_owned()),
-            ..Output::ok(&json!({ "compiles": report.compiles(), "messages": report.messages }))
-        },
+        Ok(report) => {
+            let said: Vec<&str> = report.errors().map(|error| error.text.as_str()).collect();
+            let hints = hints(library, &said.join("\n"));
+            let mut value = json!({ "compiles": report.compiles(), "messages": report.messages });
+            if !hints.is_empty() {
+                value["hint"] = hints.into();
+            }
+            Output {
+                mistake: said
+                    .first()
+                    .map(|text| text.lines().next().unwrap_or_default().to_owned()),
+                ..Output::ok(&value)
+            }
+        }
         Err(error) => Output::error(error.to_string()),
     }
 }

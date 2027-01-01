@@ -45,6 +45,10 @@ pub trait Library: Send + Sync {
     fn origin(&self) -> Origin;
     /// The best matches first.
     fn search(&self, text: &str, limit: usize) -> Vec<Declaration>;
+    /// Theorems that could help to prove a goal, written in Lean.
+    fn for_goal(&self, goal: &str, limit: usize) -> Vec<Declaration> {
+        self.search(goal, limit)
+    }
     fn declaration(&self, name: &str) -> Option<Declaration>;
     fn dependencies(&self, name: &str) -> Option<Dependencies>;
     /// Lines of a file of this library, from 1, both ends included. Nothing outside of it.
@@ -62,6 +66,37 @@ pub fn not_here(library: &dyn Library, name: &str) -> String {
         .collect();
     if !similar.is_empty() {
         text.push_str(&format!(" Similar names: {}.", similar.join(", ")));
+    }
+    text
+}
+
+/// Names that the library has, for the unknown ones in what Lean says. A model often nearly
+/// remembers a name, and searching for it costs a small one a whole turn.
+pub(crate) fn hints(library: &dyn Library, said: &str) -> String {
+    let mut asked: Vec<&str> = Vec::new();
+    for rest in said.split("nknown ").skip(1) {
+        let mut quoted = rest.split('`');
+        let what = quoted.next().unwrap_or_default();
+        if let Some(name) = quoted.next()
+            && (what.starts_with("identifier") || what.starts_with("constant"))
+            && !asked.contains(&name)
+        {
+            asked.push(name);
+        }
+    }
+    let mut text = String::new();
+    for name in asked.into_iter().take(3) {
+        let similar: Vec<String> = library
+            .search(name, 4)
+            .into_iter()
+            .map(|found| found.name)
+            .collect();
+        if !similar.is_empty() {
+            text += &format!(
+                "There is no `{name}`. The library has {}.\n",
+                similar.join(", ")
+            );
+        }
     }
     text
 }
@@ -427,6 +462,14 @@ theorem last : Shop.double 1 = 2 := Shop.double_eq 1
             folder.declaration("Shop.double").unwrap().doc.as_deref(),
             Some("Twice a number.")
         );
+    }
+
+    #[test]
+    fn unknown_names_bring_similar_ones() {
+        let said = "unknown identifier `Shop.doubleEq`\nUnknown constant `zzz`\nunknown option `x`";
+        let hints = hints(&folder(), &said.replace("doubleEq", "double"));
+        assert!(hints.contains("double_eq"), "{hints}");
+        assert!(!hints.contains("zzz") && !hints.contains('x'), "{hints}");
     }
 
     #[test]

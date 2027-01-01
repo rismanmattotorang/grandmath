@@ -315,7 +315,10 @@ fn nothing_starts_before_notice_model_and_key() {
             .unwrap()
     };
     assert!(matches!(
-        start(&Settings::default()),
+        start(&Settings {
+            provider: ProviderId::Claude,
+            ..Settings::default()
+        }),
         StartError::NoticeNotAccepted(_)
     ));
     assert!(matches!(
@@ -323,12 +326,56 @@ fn nothing_starts_before_notice_model_and_key() {
         StartError::NoKey(ProviderId::Claude)
     ));
     let mut without_model = settings(ProviderId::OpenAi);
-    without_model.models.clear();
+    without_model
+        .models
+        .insert(ProviderId::OpenAi, String::new());
     assert!(matches!(
         start(&without_model),
         StartError::NoModel(ProviderId::OpenAi)
     ));
+    // Local AI, which a new learner begins with, needs none of them (`GM-LOC-1`).
+    assert_eq!(Settings::default().provider, ProviderId::Local);
+    assert!(Assistant::ready(&Settings::default(), &NoKeys, script.clone(), None).is_ok());
     assert!(script.requests().is_empty());
+}
+
+/// A small model gets a short, fresh exchange with what it found, and not its whole past
+/// (`GM-LOC-7`).
+#[tokio::test]
+async fn a_local_model_starts_afresh_after_a_mistake() {
+    let empty = Say::Answer(json!({ "unable": null, "sentences": [] }));
+    let script = Script::new(
+        ProviderId::Local,
+        vec![
+            Say::Tool("read_declaration", json!({ "name": "double_eq" })),
+            empty,
+            Say::CutOff,
+            explanation(&["double"]),
+        ],
+    );
+    explain(script.clone()).await.unwrap();
+    let requests = script.requests();
+    let messages = |at: usize| requests[at]["messages"].as_array().unwrap().len();
+    assert_eq!((messages(0), messages(1)), (2, 4));
+    assert_eq!((messages(2), messages(3)), (2, 2));
+    let second = requests[2].to_string();
+    assert!(second.contains("something you looked up") && second.contains("2 * n"));
+    assert!(requests[3].to_string().contains("too long and was cut off"));
+}
+
+#[tokio::test]
+async fn asking_the_same_again_is_noticed() {
+    let look = || Say::Tool("search_library", json!({ "query": "double", "limit": 1 }));
+    let script = Script::new(
+        ProviderId::Claude,
+        vec![look(), look(), explanation(&["double"])],
+    );
+    explain(script.clone()).await.unwrap();
+    assert!(
+        script.requests()[2]
+            .to_string()
+            .contains("asked exactly this before")
+    );
 }
 
 #[tokio::test]

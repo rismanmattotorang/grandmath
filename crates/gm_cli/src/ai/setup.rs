@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, Write};
 
-use gm_ai::{Effort, ProviderId, Secret};
+use gm_ai::{Effort, Memory, ProviderId, Secret};
 
 use super::options::Options;
 use super::{Problem, World, clean};
@@ -56,6 +56,19 @@ pub fn status(world: &World, output: &mut impl Write) -> Result<(), Problem> {
         limits.output_tokens,
         limits.requests,
         limits.minutes
+    )?;
+    let tactics = if settings.tactics_first {
+        "Lean's own tactics are tried before a model is asked."
+    } else {
+        "A model is asked at once, without trying Lean's own tactics first."
+    };
+    let remembered = world
+        .memory
+        .as_ref()
+        .map_or(0, |path| Memory::at(path).all().len());
+    writeln!(
+        output,
+        "{tactics} {remembered} accepted proofs are remembered here."
     )?;
     Ok(writeln!(
         output,
@@ -199,4 +212,40 @@ pub fn effort(world: &World, level: &str, output: &mut impl Write) -> Result<(),
         .save(world.settings_file()?)
         .map_err(Problem::other)?;
     Ok(writeln!(output, "Effort {level}")?)
+}
+
+/// Whether code tries the usual tactics before a model is asked.
+pub fn tactics(world: &World, answer: &str, output: &mut impl Write) -> Result<(), Problem> {
+    let mut settings = world.load()?;
+    settings.tactics_first = match answer {
+        "on" => true,
+        "off" => false,
+        _ => return Err(Problem::usage("Use `ai tactics on` or `ai tactics off`.")),
+    };
+    settings
+        .save(world.settings_file()?)
+        .map_err(Problem::other)?;
+    Ok(writeln!(output, "Trying tactics first is {answer}")?)
+}
+
+/// What the assistant remembers, which is for the learner to read and to delete.
+pub fn memory(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
+    let path = world
+        .memory
+        .as_ref()
+        .ok_or_else(|| Problem::other("there is no home folder to keep a memory in"))?;
+    let memory = Memory::at(path);
+    match rest {
+        [] => {
+            for known in memory.all() {
+                writeln!(output, "{}\n{}\n", clean(&known.goal), clean(&known.proof))?;
+            }
+            Ok(writeln!(output, "Kept in {}", path.display())?)
+        }
+        ["forget"] => {
+            memory.forget()?;
+            Ok(writeln!(output, "Forgotten.")?)
+        }
+        _ => Err(Problem::usage("Use `ai memory` or `ai memory forget`.")),
+    }
 }

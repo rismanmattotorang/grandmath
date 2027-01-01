@@ -14,7 +14,7 @@ use gm_ai::cases::{
 };
 use gm_ai::library::{Folder, Origin};
 use gm_ai::storyboard::{Author, Storyboard, TemplateInfo};
-use gm_ai::{Desk, ProviderId, State};
+use gm_ai::{Desk, Memory, ProviderId, State};
 use gm_scene::{Scene, Status};
 use gm_verify::text::Signature;
 use serde_json::{Value, json};
@@ -768,4 +768,58 @@ async fn a_plan_that_fails_makes_room_for_another() {
             .to_string()
             .contains("I do not see how.")
     );
+}
+
+/// Code tries the usual ways before a model is asked, and what was accepted is remembered
+/// (`GM-LOC-9`, `GM-LOC-10`).
+#[tokio::test]
+async fn easy_goals_need_no_model_and_old_ones_come_back() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let memory = Memory::at(folder.path().join("proofs.jsonl"));
+    let nobody = |provider| Script::new(provider, vec![]);
+    let easy = |provider| {
+        assistant_with(nobody(provider), |settings| settings.tactics_first = true)
+            .with_memory(memory.clone())
+    };
+    let sum = "def sumTo : Nat → Nat\n  | 0 => 0\n  | n + 1 => sumTo n + (n + 1)\n";
+    let source = format!("{sum}theorem t (n : Nat) : 2 * sumTo n = n * (n + 1) := by\n  sorry\n");
+    let (mut task, _) = watch(&easy(ProviderId::Local));
+    let done = task
+        .run(async |task| cases::finish(task, &desk, &source, 0, None).await)
+        .await
+        .unwrap();
+    assert!(done.by_code && done.verdict.accepted);
+    assert!(done.proof.starts_with("induction n"), "{}", done.proof);
+
+    // Without the tactics, the memory alone is enough for the same goal.
+    assert_eq!(memory.all().len(), 1);
+    let remembers = assistant_with(nobody(ProviderId::Claude), |_| {}).with_memory(memory.clone());
+    let (mut task, _) = watch(&remembers);
+    let again = task
+        .run(async |task| cases::finish(task, &desk, &source, 0, None).await)
+        .await
+        .unwrap();
+    assert_eq!(again.proof, done.proof);
+
+    // A goal like it shows the old proof to a local model, and never to a cloud provider.
+    let alike = source.replace("2 * sumTo n = n * (n + 1)", "sumTo n * 2 = n * (n + 1)");
+    for (provider, sees) in [(ProviderId::Local, true), (ProviderId::Claude, false)] {
+        let script = Script::new(
+            provider,
+            vec![Say::Answer(
+                json!({ "unable": "no", "proof": "", "idea": "" }),
+            )],
+        );
+        let assistant = assistant_with(script.clone(), |_| {}).with_memory(memory.clone());
+        let (mut task, _) = watch(&assistant);
+        let _ = task
+            .run(async |task| cases::finish(task, &desk, &alike, 0, None).await)
+            .await;
+        let sent = script.requests()[0].to_string();
+        assert_eq!(sent.contains("proved before"), sees);
+        assert_eq!(sent.contains("induction n"), sees);
+    }
 }

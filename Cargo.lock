@@ -950,6 +950,7 @@ dependencies = [
  "gm_author",
  "gm_compute",
  "gm_explore",
+ "gm_graph",
  "gm_index",
  "gm_scene",
  "serde_json",

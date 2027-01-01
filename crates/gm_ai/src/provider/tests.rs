@@ -185,8 +185,8 @@ fn endings_are_told_apart() {
 fn every_notice_says_where_the_text_goes() {
     for provider in ProviderId::ALL {
         let notice = provider.notice(&Settings::default());
-        assert!(notice.address.starts_with("https://"));
-        assert!(notice.facts.len() >= 4);
+        assert_eq!(notice.address.starts_with("https://"), !provider.is_local());
+        assert!(notice.facts.len() >= if provider.is_local() { 2 } else { 4 });
     }
     assert!(
         ProviderId::Claude
