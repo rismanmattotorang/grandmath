@@ -3,7 +3,7 @@
 use gpui::{AnyElement, ClipboardItem, Context, IntoElement, Render, Window};
 use ui::{Divider, Tooltip, prelude::*};
 
-use super::ask::{Answer, Link, Offer, Part};
+use super::ask::{Answer, Ask, Link, Offer, Part};
 use super::prose::prose;
 use super::{Assistant, Job, Work, spent};
 use crate::reach::{self, Label};
@@ -77,7 +77,7 @@ impl Assistant {
     }
 
     fn work(&self, work: &Work, cx: &mut Context<Self>) -> impl IntoElement {
-        let running = work.result.is_none();
+        let (running, free) = (work.result.is_none(), work.is_free());
         let time = work
             .took
             .unwrap_or_else(|| work.started.elapsed())
@@ -109,19 +109,21 @@ impl Assistant {
                                         .icon_size(IconSize::Small)
                                         .on_click(cx.listener(|this, _, _, cx| this.copy(cx))),
                                 )
-                                .child(
-                                    reach::icon_button(
-                                        "record",
-                                        IconName::FileTextOutlined,
-                                        "Read the whole exchange",
+                                .when(!free, |row| {
+                                    row.child(
+                                        reach::icon_button(
+                                            "record",
+                                            IconName::FileTextOutlined,
+                                            "Read the whole exchange",
+                                        )
+                                        .icon_size(IconSize::Small)
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
+                                                this.open_record(window, cx);
+                                            }),
+                                        ),
                                     )
-                                    .icon_size(IconSize::Small)
-                                    .on_click(cx.listener(
-                                        |this, _, window, cx| {
-                                            this.open_record(window, cx);
-                                        },
-                                    )),
-                                ),
+                                }),
                         )
                     }),
             )
@@ -134,7 +136,7 @@ impl Assistant {
                     Label::new(ending.why.clone()).color(Color::Warning),
                 ),
             }))
-            .child(quiet(used))
+            .when(!free, |work| work.child(quiet(used)))
     }
 
     fn answer(&self, answer: &Answer, work: &Work, cx: &mut Context<Self>) -> AnyElement {
@@ -242,6 +244,9 @@ impl Assistant {
                 .child(quiet("Opens it as a new file."))
                 .into_any_element(),
             Offer::File { .. } => row.child(take("Open as a new file")).into_any_element(),
+            Offer::GoOn(ask) if matches!(**ask, Ask::Changes { .. }) => {
+                row.child(take("Say what it means")).into_any_element()
+            }
             Offer::GoOn(_) => row.child(take("Go on")).into_any_element(),
         }
     }

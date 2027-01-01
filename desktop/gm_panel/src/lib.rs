@@ -4,6 +4,7 @@ mod anchor;
 mod assistant;
 mod atlas;
 mod catalog;
+mod changes;
 mod declaration;
 mod exercise;
 pub mod lean;

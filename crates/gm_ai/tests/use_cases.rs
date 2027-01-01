@@ -159,6 +159,12 @@ async fn a_guess_has_three_answers() {
         guess(": ∀ n : Nat, n < 9 → n * n < 50", vec![]).await,
         Guess::False { .. }
     ));
+    // The learner sees the case, and not every case that was tried.
+    let Guess::False { idea, proof, .. } = guess("(n : Nat) : n * n = n", vec![]).await else {
+        panic!("this is false");
+    };
+    assert!(idea.contains("fails at 2"), "{idea}");
+    assert!(!proof.contains('|'), "{proof}");
 
     let side = |side: &str, proof: &str| {
         Say::Answer(json!({ "unable": null, "side": side, "proof": proof, "idea": "i" }))

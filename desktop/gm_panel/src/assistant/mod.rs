@@ -11,7 +11,7 @@ pub(crate) use ask::{Ask, News, Part, Place, start};
 pub(crate) use prose::prose;
 pub(crate) use setup::ready;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -35,6 +35,7 @@ use ui_input::InputField;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{OpenOptions, OpenVisible, Workspace};
 
+use crate::changes::Changes;
 use crate::lean::{LEAN, Lens};
 use crate::{Atlas, Catalog, Opening, Stage, ToggleAssistant, exercise};
 
@@ -55,6 +56,8 @@ enum Job {
     State,
     Claim,
     Path,
+    /// Asked for where a library was updated, so it is not among the buttons.
+    Changes,
 }
 
 impl Job {
@@ -81,6 +84,7 @@ impl Job {
             Self::State => "Write in Lean",
             Self::Claim => "Read a claim",
             Self::Path => "Plan a path",
+            Self::Changes => "What changed",
         }
     }
 
@@ -101,6 +105,7 @@ impl Job {
                 "Lays out what a theorem says, what the repository says, and what was checked."
             }
             Self::Path => "Plans the topics from what you know to what you want to understand.",
+            Self::Changes => "Compares a library with its last version.",
         }
     }
 
@@ -112,8 +117,9 @@ impl Job {
             Self::Finish | Self::Long => "An idea for the proof, if you have one",
             Self::Guess => "(n : Nat) : n ≤ n * n",
             Self::State => "Your claim, in your own words",
-            Self::Claim => "The full name of the theorem, if it is not at the cursor",
+            Self::Claim => "The full name of another theorem",
             Self::Path => "What do you want to understand?",
+            Self::Changes => "",
         }
     }
 
@@ -137,6 +143,30 @@ impl Here {
     fn in_exercise(&self) -> bool {
         let file = self.file.as_ref();
         file.is_some_and(|file| file.starts_with(exercise::folder()))
+    }
+}
+
+impl Work {
+    fn new(job: Job, listening: Task<()>) -> Self {
+        Self {
+            job,
+            steps: VecDeque::new(),
+            used: Usage::none(),
+            started: Instant::now(),
+            took: None,
+            stop: None,
+            result: None,
+            folder: None,
+            buffer: None,
+            read_only: false,
+            taken: Vec::new(),
+            _listening: listening,
+        }
+    }
+
+    /// Nothing was sent to a model.
+    fn is_free(&self) -> bool {
+        self.result.is_some() && self.used == Usage::none()
     }
 }
 
@@ -347,6 +377,7 @@ impl Assistant {
                     .or(at_cursor)
                     .ok_or("Put the cursor on a theorem, or write its full name.")?,
             },
+            Job::Changes => return Err("Press What changed at a library in the Atlas."),
             Job::Path => Ask::Path {
                 goal: some(words).ok_or("Say what you want to understand.")?,
             },
@@ -373,7 +404,11 @@ impl Assistant {
     /// Starts a task. Nothing else in the app does (`GM-AGT-5`).
     fn begin(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
         self.refusal = None;
-        let placing = self.place(cx);
+        let (job, about) = match &ask {
+            Ask::Changes { repository, .. } => (Job::Changes, Some(repository.clone())),
+            _ => (self.job, None),
+        };
+        let placing = self.place(about, cx);
         let here = self.here.as_ref();
         let buffer = here.map(|here| here.buffer.clone());
         let read_only = here
@@ -412,31 +447,65 @@ impl Assistant {
         });
         log::debug!("the assistant starts: {case}");
         self.work = Some(Work {
-            job: self.job,
-            steps: VecDeque::new(),
-            used: Usage::none(),
-            started: Instant::now(),
-            took: None,
-            stop: None,
-            result: None,
-            folder: None,
             buffer,
             read_only,
-            taken: Vec::new(),
-            _listening: listening,
+            ..Work::new(job, listening)
         });
         cx.notify();
     }
 
-    /// The library that the question is about: that of the file, or the one in the Atlas.
-    fn place(&self, cx: &mut Context<Self>) -> Task<(Place, Option<PathBuf>, bool)> {
+    /// Shows what the last update of a repository changed (A13). No model is asked, so this
+    /// needs no key (`GM-AGT-6`).
+    pub(crate) fn what_changed(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.is_working() {
+            self.refusal = Some("Stop the task first, or wait for it.".into());
+            return cx.notify();
+        }
+        let catalog = Catalog::global(cx);
+        let Some(file) = catalog.read(cx).changes(id) else {
+            return;
+        };
+        let opening = catalog.update(cx, |catalog, cx| catalog.open(id, cx));
+        let id = id.to_owned();
+        let listening = cx.spawn(async move |this, cx| {
+            let goals = opening.await.map(|shelf| {
+                let names = shelf.goals.iter().map(|goal| goal.name.clone());
+                names.collect::<BTreeSet<String>>()
+            });
+            let goals = goals.unwrap_or_default();
+            let read = cx.background_spawn(async move {
+                let changes = Changes::open(&file)?;
+                Ok::<_, String>(Answer::changed(id, &changes, &goals))
+            });
+            let result = read.await.map_err(|why| Ending {
+                state: State::Failed,
+                why,
+            });
+            this.update(cx, |this, cx| {
+                this.hear(News::Done(Box::new(result), Usage::none()), cx);
+            })
+            .ok();
+        });
+        (self.setup, self.refusal) = (None, None);
+        self.work = Some(Work::new(Job::Changes, listening));
+        cx.notify();
+    }
+
+    /// The library that the question is about: the one it names, that of the file, or the one
+    /// in the Atlas.
+    fn place(
+        &self,
+        about: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Task<(Place, Option<PathBuf>, bool)> {
         let here = self.here.clone();
         let file = here.as_ref().and_then(|here| here.file.clone());
         let catalog = Catalog::global(cx);
         let owner = file
             .as_deref()
             .and_then(|file| catalog.read(cx).owner(file));
-        let opening = owner.map(|(id, _)| catalog.update(cx, |catalog, cx| catalog.open(&id, cx)));
+        let id = about.or(owner.map(|(id, _)| id));
+        let opening = id.map(|id| catalog.update(cx, |catalog, cx| catalog.open(&id, cx)));
         let workspace = self.workspace.upgrade();
         let workspace = workspace.as_ref().map(|workspace| workspace.read(cx));
         let shown = workspace

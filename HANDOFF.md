@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 21:00 UTC. The accessibility audit is in; long proofs and what changed are next.*
+*Last update: 1 January 2027, 21:25 UTC. What changed and long proofs are in the app; the PJRT experiment and moving the Zed version are next.*
 
 ## Start here
 
@@ -43,18 +43,18 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## In progress
 
-Phase 5. Packages for three systems (`packages.yml`, `desktop/package.py`), our own updater (`gm_update`) and the accessibility audit are pushed; their first runs on GitHub have to be read. Next: long proofs and "what changed" in the app.
+Phase 5. Packages for three systems (`packages.yml`, `desktop/package.py`), our own updater (`gm_update`) and the accessibility audit are pushed; their first runs on GitHub have to be read. 
 
 Of the window, a screen reader still finds six buttons without a name in the tab bar. They are Zed's. No person who uses a screen reader has tried the app.
 
 ## Left to do
 
-1. "What changed" (A13) in the app, and a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`. Of the assistant's answers, find, long proof, test a guess, write in Lean, read a claim and plan a path were not looked at in a window.
+1. **The assistant.** Every kind of answer was looked at in a window, in light or dark, with scripted answers. "What changed" (`gm_panel/src/changes.rs`, a button on a library that was updated) works without a key; the step "Say what it means" was not played in a window. `SPECS.md` must still say that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`, and that they are shown as a list.
 2. **`desktop/gm_web_host`** is built and used (`gm_panel/src/web_stage.rs`). On Linux it was played in a window and in Chromium. On macOS a job plays a lesson in a webview; nobody has looked at that tab yet. On Windows it only passes the type check.
 3. **`apps/studio/src-tauri`** is built: Studio in a window of its own, with a scene named at the start and a command to save a scene. `check_app.py` looks at it on Linux.
 4. **`crates/gm_rust2lean`** is built, with `desktop/gm_panel/src/rust.rs`, `grandmath-cli rust` and `spec/rust_to_lean.py`. The real Charon and Aeneas were run here on Linux. That Lean accepts the translation is checked only in the job `rust-to-lean`, because Mathlib's files cannot be downloaded in every sandbox. Open: running a translated function on sample numbers (`T-recursion`).
 5. **The scene editor** is built (`apps/studio/src/Editor.tsx`, `edit.ts`), with unit tests and `test/editor.e2e.mjs` in a real browser.
-6. **Phase 5:** long proofs and "what changed" in the app, the PJRT experiment, `xtask zed-bump`.
+6. **Phase 5:** the PJRT experiment, `xtask zed-bump`.
 7. **Documents:** `SPECS.md` (surfaces, `wgpu` instead of CubeCL as a decision row, `gm_explore`, `gm_learn`, `gm_wasm`, and path B, whose proof has no finite checks), the boxes of `ROADMAP.md`, the map in `CLAUDE.md`, `LICENSING.md`, `deny.toml` for the new dependencies, and a CI job that runs the graphics tests with lavapipe.
 8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then ask the owner to merge.
 
