@@ -2,6 +2,7 @@
 //! building it. Imports are exact. Declarations are found by their form, so results are
 //! labelled "from source text" and never prove anything (`GM-IDX-2`).
 
+mod claims;
 mod files;
 mod library;
 mod scan;

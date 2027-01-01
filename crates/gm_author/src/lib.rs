@@ -5,6 +5,7 @@
 mod library;
 mod listing;
 mod look;
+mod map;
 mod measure;
 mod picture;
 mod proof;
@@ -13,8 +14,9 @@ mod recursion;
 mod statement;
 mod storyboard;
 
-pub use library::{Provenance, declaration_scene, subject};
+pub use library::{Provenance, declaration_scene, subject, text_scene};
 pub use look::{Problem, Trouble, check_layout};
+pub use map::{Map, Place, clusters, library_map, start};
 pub use picture::{Moment, Picture};
 pub use proof::{Dependencies, Dependency, proof};
 pub use reading::{Given, Reading, read};

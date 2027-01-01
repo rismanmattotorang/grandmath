@@ -11,7 +11,8 @@ pub const GROUP: Group = Group {
     name: "index",
     usage: "  grandmath-cli index build <folder> <index>  read a Lean library, or only what changed in it
   grandmath-cli index search <index> <word>...  find declarations by their name
-  grandmath-cli index show <index> <name> [<module>]  print a declaration and what it names",
+  grandmath-cli index show <index> <name> [<module>]  print a declaration and what it names
+  grandmath-cli index claims <index> <folder> <map>...  list the theorems that a repository puts forward",
     run,
 };
 
@@ -70,6 +71,14 @@ fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
                 for found in found {
                     line(&library, found, output)?;
                 }
+            }
+            Ok(())
+        }
+        ["claims", file, folder, maps @ ..] if !maps.is_empty() => {
+            let library = Library::open(Path::new(file))?;
+            let maps: Vec<String> = maps.iter().map(ToString::to_string).collect();
+            for found in library.claims(Path::new(folder), &maps) {
+                line(&library, &found, output)?;
             }
             Ok(())
         }

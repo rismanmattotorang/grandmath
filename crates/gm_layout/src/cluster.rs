@@ -101,6 +101,14 @@ impl Clusters {
         &self.clusters[cluster.0]
     }
 
+    /// The folder with this full name.
+    pub fn named(&self, name: &str) -> Option<ClusterId> {
+        self.clusters
+            .iter()
+            .position(|cluster| cluster.leaf.is_none() && cluster.name == name)
+            .map(ClusterId)
+    }
+
     /// The leaf of a given name, by its position.
     pub fn leaf(&self, position: usize) -> ClusterId {
         self.leaves[position]

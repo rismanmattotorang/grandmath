@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use gm_author::{Provenance, check_layout, declaration_scene};
+use gm_author::{Provenance, check_layout, clusters, declaration_scene, library_map, start};
 use gm_index::Library;
 
 use crate::index::only;
@@ -13,6 +13,7 @@ pub const GROUP: Group = Group {
     name: "author",
     usage:
         "  grandmath-cli author scene <index> <name> [<module>]  print the scene of a declaration
+  grandmath-cli author map <index> <title> [<folder>]  print the map of a library or of one folder
   grandmath-cli author sample <index> <count>  make scenes of declarations from all over the library
   grandmath-cli author look <file>            check that a scene's texts can be read",
     run,
@@ -26,6 +27,22 @@ fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
             let scene = declaration_scene(&library, &found, &Provenance::default())
                 .map_err(|error| Failure::Problem(error.to_string()))?;
             let text = serde_json::to_string(&scene)
+                .map_err(|error| Failure::Problem(error.to_string()))?;
+            Ok(writeln!(output, "{text}")?)
+        }
+        ["map", file, title, folder @ ..] if folder.len() < 2 => {
+            let library = Library::open(Path::new(file))?;
+            let clusters = clusters(&library);
+            let root = match folder.first() {
+                Some(name) => clusters
+                    .named(name)
+                    .ok_or_else(|| Failure::Problem(format!("there is no folder {name}")))?,
+                None => start(&clusters),
+            };
+            let from = Provenance::default();
+            let map = library_map(title, &library, &clusters, root, &[], &from)
+                .map_err(|error| Failure::Problem(error.to_string()))?;
+            let text = serde_json::to_string(&map.scene)
                 .map_err(|error| Failure::Problem(error.to_string()))?;
             Ok(writeln!(output, "{text}")?)
         }

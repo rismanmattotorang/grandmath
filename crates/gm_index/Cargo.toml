@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 memchr.workspace = true
 rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 
 [lints]

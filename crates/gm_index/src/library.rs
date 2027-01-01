@@ -294,6 +294,26 @@ impl Library {
             .collect()
     }
 
+    /// The same for many names, in one pass over the library.
+    pub fn declarations_of(&self, names: &[&str]) -> Vec<Vec<Declaration>> {
+        let found = self.names.find_all(&names.iter().copied().collect());
+        names
+            .iter()
+            .map(|name| {
+                let places = found.get(name).into_iter().flatten();
+                places.map(|at| self.declaration_at(*at)).collect()
+            })
+            .collect()
+    }
+
+    /// The module in a file, by its path below [`Library::folder`].
+    pub fn module_at(&self, path: &str) -> Option<ModuleId> {
+        self.paths
+            .iter()
+            .position(|known| known == path)
+            .map(module_id)
+    }
+
     pub fn declaration(&self, name: &str, module: ModuleId) -> Option<Declaration> {
         self.declarations(module).find(|found| found.name == name)
     }

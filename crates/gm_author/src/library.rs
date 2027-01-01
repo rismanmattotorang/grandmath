@@ -45,6 +45,35 @@ pub fn declaration_scene(
     scene(&subject, statement(&subject)?)
 }
 
+/// The scene of the declaration at a line of a text that belongs to no library. Nothing if
+/// there is none.
+pub fn text_scene(text: &str, path: &str, line: u32) -> Option<Result<Scene, AuthorError>> {
+    let scanned = gm_index::scan(text);
+    let found = scanned
+        .declarations
+        .iter()
+        .take_while(|found| found.line <= line)
+        .last()?;
+    let excerpt = gm_index::excerpt(text, found.line)?;
+    let about = Subject {
+        name: found.name.clone(),
+        word: found.kind.word().to_owned(),
+        language: Language::Lean,
+        module: path.trim_end_matches(".lean").replace('/', "."),
+        path: path.to_owned(),
+        line: found.line,
+        doc: excerpt.doc,
+        source: (!found.kind.is_theorem()).then_some(excerpt.source),
+        statement: excerpt.statement,
+        repo: None,
+        rev: None,
+        toolchain: None,
+        status: Status::Illustration,
+        axioms: None,
+    };
+    Some(statement(&about).and_then(|picture| scene(&about, picture)))
+}
+
 /// What the index knows about a declaration. Its status is at most "claimed by the
 /// repository": the index has read text and proved nothing (`GM-IDX-2`).
 pub fn subject(

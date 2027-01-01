@@ -218,8 +218,8 @@ mod tests {
         let find = |name| names.find(name).collect::<Vec<_>>();
         assert_eq!(find("b"), [1]);
         assert_eq!(find("α.β"), [3]);
-        assert_eq!(find("a"), []);
-        assert_eq!(find(""), []);
+        assert!(find("a").is_empty());
+        assert!(find("").is_empty());
     }
 
     #[test]
