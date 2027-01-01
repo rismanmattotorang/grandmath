@@ -219,7 +219,9 @@ The host and a stage exchange JSON objects with a `type`. The host sends `load {
 
 Paints in GPUI with `paint_quad`, `paint_path`, `paint_glyph` and `paint_svg`, and asks for frames with `request_animation_frame` only while playing. Draws the core profile on macOS, Windows and Linux. This is the default stage.
 
-In phase 1 it draws `group`, `rect`, `circle`, `path`, `text`, `math` and `arrow`. `code`, `graph`, `matrix` and `chart` follow in phase 2. Until then the stage says which part of a picture is missing.
+It draws every core kind. When it cannot draw a part, such as a heatmap, the stage says which one. `cargo run -p gm_native --example show -- <scene> <tick>` shows one frame without the IDE, and `spec/examples/every-kind.scene.json` has all composite kinds in one picture.
+
+For composite kinds `draw` means: the share of the characters of `code` that is written, the share of each edge of a `graph`, the share of each line and the height of each bar of a `chart`. A `graph` box has a border in its role's colour and a label in ink. The box `w` by `h` of a `chart` is the area between its axes; its texts stand outside. A `matrix` is set as a TeX `bmatrix`.
 
 `GM-STAGE-1` Playback waits at the end of a step that asks a question, until the learner goes on.
 `GM-STAGE-2` Space plays and pauses, the left and right arrows move one step, and Enter opens the source of the step. The mouse can do all of this too.

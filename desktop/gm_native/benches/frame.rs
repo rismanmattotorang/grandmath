@@ -12,7 +12,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gm_native::{Drawing, Palette, paint};
+use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::Scene;
 use gpui::profiler::{FrameEvent, FrameTimingCollector, set_trace_enabled};
 use gpui::{
@@ -112,8 +112,12 @@ impl Render for Player {
                 let tick = i32::try_from(tick).unwrap_or_default();
                 let (frame, canvas) = (drawing.frame(tick), drawing.scene().canvas);
                 assert!(frame.placed.len() >= NODES, "every node must be painted");
-                let (palette, font) = (Palette::light(), font("Lexend"));
-                paint(&frame, canvas, &palette, &font, bounds, window, cx);
+                let palette = Palette::light();
+                let fonts = Fonts {
+                    interface: font("Lexend"),
+                    code: font("Lilex"),
+                };
+                paint(&frame, canvas, &palette, &fonts, bounds, window, cx);
             },
         )
         .size_full()
