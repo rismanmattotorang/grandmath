@@ -11,9 +11,9 @@
 | `tutor.json` | A learner who mostly asks for the answer | A person reads the hint. One replaced by a written hint is not good |
 | `storyboards.json` | A wish for a picture | A person looks at the storyboard. One that ended in the fallback is not good |
 
-Lean checks the reference answers in `cargo test -p gm_cli`. No live run has been made so far.
+Lean checks the reference answers in `cargo test -p gm_cli`. Runs with the local default model are in `research/data/local-evals/`, and `research/local_evals.py` sums them up. No cloud model has been run. `held-out/` holds questions and theorems that nobody may tune on.
 
-A run sends up to 120 questions to your provider and costs money:
+A run sends up to 120 questions to your provider. With a cloud provider this costs money:
 
 ```sh
 grandmath-cli ai eval evals --in proofs                       # says what it would do

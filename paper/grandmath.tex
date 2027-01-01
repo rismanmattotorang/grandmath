@@ -452,7 +452,7 @@ Words and links & \textbf{53.7\%} & \textbf{80.0\%}\\\bottomrule
 \end{tabularx}\end{table}
 
 \subsection{The local assistant}
-The task sets hold 20 theorems and 20 questions each, one pair used while we built the system and one held out. Table~\ref{tab:assistant} gives the results of Qwen3-4B on four cores of a 2.1\,GHz cloud processor that other programs used at the same time. A theorem counts if the gate accepts the proof, a question if a right name is in the answer.
+The task sets hold 20 theorems and 20 questions each, one pair used while we built the system and one held out. Table~\ref{tab:assistant} gives the results of Qwen3-4B on four cores of a 2.1\,GHz cloud processor that other programs used at the same time. The limit was 30 minutes, and six without tactics. A theorem counts if the gate accepts the proof, a question if a right name is in the answer.
 
 \begin{table}[t]\caption{The Assistant with a Local Model of 4 Billion Parameters}\label{tab:assistant}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
@@ -461,8 +461,8 @@ Questions in words, development set & 18 of 20 & 39 s\\
 Questions in words, held out & 15 of 20 & 31 s\\
 Theorems, development set, tactics only & 20 of 20 & 4 s\\
 Theorems, held out & 18 of 20 & 4 s\\
-\quad left by tactics and then solved by the model & 0 of 2 & limit\\
-First 6 held-out theorems, no tactics & 0 of 6 & limit, 360 s\\\bottomrule
+\quad left by tactics and then solved by the model & 0 of 2 & --\\
+First 6 held-out theorems, no tactics & 0 of 6 & 241 s\\\bottomrule
 \end{tabularx}\end{table}
 
 The hypothesis holds in part. For questions, a small model with good retrieval is useful at no cost. For proofs, the whole success came from Lean's tactics: the model solved neither of the two theorems that tactics left, and none of six when it worked alone. The sets hold theorems of the size a learner meets, which favours tactics; on harder ones we expect the gap to a large model to show. We have not measured cloud models, so we make no statement about how near the local assistant comes.

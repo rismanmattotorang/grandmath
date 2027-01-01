@@ -105,8 +105,8 @@ Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specif
 - [x] Local AI is the default; DeepSeek beside Claude, OpenAI and OpenRouter
 - [x] Short lists of models that are strong at mathematics
 - [x] `grandmath-cli ai` and `local` cover every setting
-- [ ] One settings area in the app, with download, test and removal
-- [ ] **Gate G7**: a window check goes from a fresh start to an answer, for Local and for Cloud with a recorded model
+- [x] One settings area in the app, with download, test and removal
+- [x] **Gate G7**: a window check goes from a fresh start to an answer, for Local (`check_local.py`, with a real model) and for Cloud with a recorded model (`check_assistant.py`)
 
 ## Phase 8: knowledge
 
@@ -114,21 +114,22 @@ Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specif
 - [x] Search for questions and for goals, measured on held-out questions
 - [x] Memory of accepted proofs
 - [x] Search by meaning with a small embedding model: tried, and left out (`research/search_by_meaning.py`)
-- [ ] **Gate G8**: `research/data/graph-search.json` shows the gain, and the assistant uses it
+- [x] **Gate G8**: `research/data/graph-search.json` shows the gain, and the assistant uses it
 
 ## Phase 9: the local agent
 
 - [x] Looking up before asking, tactics before models, hints for unknown names
 - [x] A fresh exchange after a mistake
-- [ ] The whole task set with the default model
+- [x] Theorems and questions of both task sets with the default model (`research/data/local-evals.txt`)
+- [ ] Guesses, storyboards, statements and hints with the default model; the last two need a person who reads them
 - [ ] Local against Cloud on the same tasks. Needs the owner's keys
 - [ ] **Gate G9** and the sweep
 
 ## Phase 10: graphics cards
 
 - [x] `llama-server` as a second engine, with the card's memory and the program's version checked
-- [ ] Fall back to the processor, and say so
-- [ ] **Gate G10**: the same tasks with and without a card
+- [x] Fall back to the processor, and say so
+- [ ] **Gate G10**: the same tasks with and without a card. Needs a computer with a graphics card
 
 ## After the last phase
 

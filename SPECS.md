@@ -393,7 +393,7 @@ A candidate is accepted only if all of these hold:
 
 ### 8.4 Agents: how they work here
 
-An agent is a loop: a model asks for a tool, GrandMath runs it, the model reads the result, until the task is done or a limit is reached. The sources behind this part, with what each one showed and how closely we read it, are in `research/agentic-ai.md`. Nothing here has been measured on GrandMath yet.
+An agent is a loop: a model asks for a tool, GrandMath runs it, the model reads the result, until the task is done or a limit is reached. The sources behind this part, with what each one showed and how closely we read it, are in `research/agentic-ai.md`. Section 15.6 has the first measurements.
 
 Three ideas carry the design.
 
@@ -792,4 +792,14 @@ Keys, consent and prices follow section 8.1. The assistant says with each answer
 
 ### 15.6 Measured
 
-RESULTS
+With Qwen3 4B on a shared 4-core processor, tactics first (`research/local_evals.py`, `research/data/local-evals.txt`). A theorem counts when the gate accepts the proof, a question when a right name is in the answer.
+
+| Task | Good | Median |
+|---|---|---|
+| Questions in words, used while building | 18 of 20 | 39 s |
+| Questions in words, held out | 15 of 20 | 30 s |
+| Theorems, used while building, by tactics alone | 20 of 20 | 4 s |
+| Theorems, held out | 18 of 20, all by tactics | 4 s |
+| First 6 held-out theorems, model alone | 0 of 6 | 241 s |
+
+Retrieval is in `research/data/graph-search.json`. A second model that searches by meaning raised 40 questions from 32 to 35 right in the first ten, for about 20 seconds each on a processor, and was left out (`research/search_by_meaning.py`). Not measured: cloud models, which need keys, a graphics card, and the speed of each model on a quiet computer.

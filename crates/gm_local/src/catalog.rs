@@ -163,8 +163,8 @@ impl Model {
             on_card: false,
             context,
             memory: memory_for(context),
-            // Writing a token reads the whole model once. Measured: about six tenths of the
-            // speed of the memory arrive (research/data/local-speed.json).
+            // Writing a token reads the whole model once. On the one
+            // machine where we measured it, about six tenths of the memory's speed arrived.
             tokens_a_second: speed / 10 * 6 / self.bytes.max(1),
         })
     }

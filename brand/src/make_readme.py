@@ -136,87 +136,16 @@ def routes_narrow(c):
     save(f"routes-narrow-{c['name']}", W, y - 36, b, "Two routes to an animation. Lean definitions become a JSON scene, which Rust draws natively and React draws for the web. Rust code reaches Lean first, through Charon and Aeneas.")
 
 
-# ---------------------------------------------------------------- interface concept
-SUB, DIM, KEY, VAL = "#9DB8B0", "#6F8F86", "#7ED0C6", "#FF9C78"
-
-
-def plane(cx, cy, u):
-    """The grid on 0 <= Re z <= 1, -1 <= Im z <= 1, and its image under z -> z^2."""
-    def line(f, colour, sw):
-        pts = [f(i / 40) for i in range(41)]
-        return f'<path d="M{"L".join(f"{cx + u * z.real:.1f} {cy - u * z.imag:.1f}" for z in pts)}" fill="none" stroke="{colour}" stroke-width="{sw}"/>'
-    b = ""
-    for k in range(6):
-        b += line(lambda t: complex(k / 5, 2 * t - 1), "#3D6A60", 1.5)
-    for k in range(-5, 6):
-        b += line(lambda t: complex(t, k / 5), "#3D6A60", 1.5)
-    for k in range(6):
-        b += line(lambda t: complex(k / 5, 2 * t - 1) ** 2, CHALK, 2.5)
-    for k in range(-5, 6):
-        b += line(lambda t: complex(t, k / 5) ** 2, KEY, 2)
-    z = complex(.8, .6)
-    for p, r in ((z, 7), (z * z, 11)):
-        b += f'<circle cx="{cx + u * p.real:.1f}" cy="{cy - u * p.imag:.1f}" r="{r}" fill="{MARIGOLD}"/>'
-    lx, ly = cx + u * (z * z).real, cy - u * (z * z).imag
-    halo = f'stroke="{DEEP}" stroke-width="9" stroke-linejoin="round" paint-order="stroke"'
-    return (b + text("z²", lx - 18, ly + 4, 32, CHALK, "math", anchor="end", extra=halo)
-            + text("z", cx + u * z.real + 15, cy - u * z.imag + 9, 32, CHALK, "math", extra=halo))
-
-
-CODE = [[("noncomputable section", KEY)], [], [("/-- Squaring, as a map of the plane. -/", DIM)], [("def ", KEY), ("square (z : ℂ) : ℂ := ", CHALK), ("z ^ 2", VAL)], [],
-        [("/-- z and -z land on the same point. -/", DIM)], [("theorem ", KEY), ("square_neg (z : ℂ) :", CHALK)], [("    square (-z) = square z := ", CHALK), ("by", KEY)],
-        [("  unfold ", VAL), ("square", CHALK)], [("  ring", VAL)]]
-
-
-def code(x, y, fs, lh):
-    b = f'<rect x="{x - 14}" y="{y + 3 * lh - fs * 1.15:.1f}" width="{fs * 25:.0f}" height="{lh}" rx="5" fill="{CHALK}" fill-opacity=".07"/>'
-    for i, row in enumerate(CODE):
-        b += text(str(i + 1), x + fs * 1.2, y + i * lh, fs, DIM, "code", anchor="end") + rich(row, x + fs * 2.2, y + i * lh, fs)
-    return b
-
-
-def scrub(x, y, w, at):
-    return (f'<path d="M{x} {y - 9}V{y + 9}L{x + 15} {y}Z" fill="{CHALK}"/><path d="M{x + 34} {y}H{x + w}" stroke="#3D6A60" stroke-width="4" stroke-linecap="round"/>'
-            f'<path d="M{x + 34} {y}H{x + 34 + (w - 34) * at}" stroke="{MARIGOLD}" stroke-width="4" stroke-linecap="round"/><circle cx="{x + 34 + (w - 34) * at}" cy="{y}" r="9" fill="{MARIGOLD}"/>')
-
-
-def shell(w, h, body):
-    return (f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{DEEP}" stroke="#2B5148" stroke-width="2"/>'
-            + mark(36, 30, 11, CHALK, MARIGOLD) + text("GrandMath", 60, 37, 19, CHALK, weight=500)
-            + text("Design concept, not a screenshot", w - 24, 37, 18, MARIGOLD, anchor="end") + f'<path d="M1 60H{w - 1}" stroke="#2B5148" stroke-width="2"/>' + body)
-
-
-LABEL = "Design concept of the GrandMath window: a Lean definition of squaring in the editor, beside a picture of the plane being squared."
-b = f'<path d="M256 60V699M748 60V699" stroke="#2B5148" stroke-width="2"/>'
-b += text("Repositories", 24, 98, 18, SUB, weight=500)
-for i, (t, s) in enumerate((("openai/math", "Lean and papers"), ("constantterm/gln", "Lean"))):
-    b += text(t, 24, 142 + i * 64, 18, CHALK, weight=500) + text(s, 24, 166 + i * 64, 16, SUB)
-b += text("+ Add a repository", 24, 274, 18, MARIGOLD)
-b += text("Lessons", 24, 346, 18, SUB, weight=500)
-for i, t in enumerate(("Unit circle", "Squaring the plane", "Primes and residues")):
-    if i == 1:
-        b += f'<rect x="12" y="{360 + i * 38}" width="232" height="36" rx="8" fill="{CHALK}" fill-opacity=".1"/>'
-    b += text(t, 24, 384 + i * 38, 18, CHALK if i == 1 else SUB)
-b += text("Squaring.lean", 282, 98, 18, CHALK, weight=500) + code(282, 150, 17, 31)
-b += f'<path d="M257 494H747" stroke="#2B5148" stroke-width="2"/>' + text("Ask", 282, 534, 18, SUB, weight=500)
-b += text("Show what squaring does to the grid,", 282, 576, 19, CHALK) + text("and why two points land together.", 282, 604, 19, CHALK)
-b += f'<rect x="282" y="634" width="440" height="42" rx="10" fill="none" stroke="#3D6A60" stroke-width="2"/>' + text("Claude, OpenAI or OpenRouter", 300, 661, 17, SUB)
-b += text("Animation", 774, 98, 18, CHALK, weight=500) + plane(968, 372, 138) + scrub(782, 666, 386, 1.0)
-save("concept", 1200, 700, shell(1200, 700, b), LABEL)
-b = text("Squaring.lean", 28, 104, 24, CHALK, weight=500) + code(28, 156, 21, 38)
-b += '<path d="M1 540H639" stroke="#2B5148" stroke-width="2"/>' + text("Animation", 28, 584, 24, CHALK, weight=500) + plane(320, 850, 124) + scrub(36, 1146, 568, 1.0)
-save("concept-narrow", 640, 1190, shell(640, 1190, b), LABEL)
-
 # ---------------------------------------------------------------- architecture, from SPECS.md section 3
 APP = ("Desktop app", "linked with Zed, GPL", (("GrandMath", "grandmath"), ("Panels", "gm_panel"), ("Zed's editor", "pinned crates")))
 LAYERS = (
-    ("Views", "draw a scene", (("Native view", "gm_native"), ("Web view", "gm_web_host"), ("Studio, browser", "run without the editor"))),
+    ("Views", "draw a scene", (("Native view", "gm_native"), ("Web view", "gm_web_host"), ("Studio", "apps/studio"))),
     ("Scene, version 1", "One file. Every view computes the same frame from it.", None),
-    ("Authoring", "makes scenes", (("Scene author", "gm_author"), ("Layout", "gm_layout"), ("AI drafting", "gm_ai"), ("Proof gate", "gm_verify"))),
+    ("Making", "scenes, answers", (("Scene author", "gm_author"), ("Lessons", "gm_explore"), ("Assistant", "gm_ai"), ("Proof gate", "gm_verify"), ("Local models", "gm_local"), ("Engine", "smiley_core"), ("Graph and ideas", "gm_graph"), ("Waves", "gm_compute"))),
     ("Reading", "understands code", (("Library index", "gm_index"), ("Lean extractor", "gm_extract"), ("Rust to Lean", "gm_rust2lean"), ("Repositories", "gm_repos"))),
     ("Libraries", "any Git repository", (("openai/math", "Lean"), ("constantterm/gln", "Lean"), ("Your own", "Lean or Rust"))),
 )
-ARCH = ("Architecture in layers. Libraries are read by the index, the Lean extractor and the Rust to Lean translator. Authoring turns them into scenes. "
+ARCH = ("Architecture in layers. Libraries are read by the index, the Lean extractor and the Rust to Lean translator. Lessons, templates and the assistant turn them into scenes, with local models and a proof gate. "
         "One scene file feeds the native view, the web view and Studio. The desktop app, built on Zed, holds the native and web views.")
 
 
@@ -256,51 +185,40 @@ def architecture(c, narrow):
     save(f"architecture-{'narrow-' if narrow else ''}{c['name']}", W, y + 2, b, ARCH)
 
 
-# ---------------------------------------------------------------- roadmap, from SPECS.md section 13
-PHASES = (
-    ("Design", "Specification, proofs of the design and this brand", "Under way"),
-    ("0  Foundation", "Workspace, scene core, first link to Zed", "A GrandMath window opens on Zed's editor"),
-    ("1  First stage", "Native player with a timeline", "Euclid's algorithm plays, scrubs and opens its code"),
-    ("2  Lean route", "Lean support, repositories, library map", "A declaration from each first library opens as a scene"),
-    ("3  React, AI, devices", "Web view, charts, AI drafting, GPU", "Both views match the same reference frames"),
-    ("4  Rust and learning", "Charon and Aeneas, lesson paths, reviews", "A Rust function becomes a proof and a scene"),
-    ("5  Release", "Windows and Linux, signed builds, accessibility", "Every required feature has a passing test"),
-)
+# ---------------------------------------------------------------- what happens to a question
+ROUTE = (("You ask", "in your words, or at a gap in a proof"), ("Code looks it up", "in a graph of the library and of ideas"),
+         ("Tactics try", "many proofs need no model at all"), ("Model answers", "on your computer, or in the cloud"),
+         ("Lean checks", "no gaps, no new axioms, same statement"))
 
 
-def roadmap(c, narrow):
+def assistant(c, narrow):
     W = 640 if narrow else 1200
-    step = 172 if narrow else 88
-    y0 = 40 if narrow else 84
-    b = "" if narrow else text("What gets built", 372, 30, 18, c["soft"]) + text("It ends when", 790, 30, 18, c["soft"])
-    last = y0 + step * (len(PHASES) - 1)
-    b += f'<path d="M24 {y0}V{last}" stroke="{c["line"]}" stroke-width="3"/>'
-    for i, (name, what, gate) in enumerate(PHASES):
-        y = y0 + i * step
-        b += (f'<circle cx="24" cy="{y}" r="14" fill="{MARIGOLD}"/>' if i == 0 else
-              f'<circle cx="24" cy="{y}" r="10" fill="{c["paper"]}" stroke="{c["line"]}" stroke-width="3"/>')
-        if narrow:
-            b += text(name, 62, y + 10, 29, c["ink"], weight=600)
-            b += text(what, 62, y + 48, 22, c["soft"]) + para(f"Done when: {gate[0].lower() + gate[1:] if gate[:5] != 'Eucli' else gate}" if i else gate, 62, y + 80, W - 70, 22, c["accent"], 1.25)[0]
-        else:
-            b += text(name, 62, y + 8, 24, c["ink"], weight=600)
-            for s_, x, lim, col in ((what, 372, 390, c["soft"]), (gate, 790, 405, c["ink"])):
-                n = len(wrap(s_, lim, 20))
-                b += para(s_, x, y + 7 - (n - 1) * 13, lim, 20, col, 1.3)[0]
-            if i:
-                b += f'<path d="M62 {y - step / 2}H{W}" stroke="{c["line"]}" stroke-width="1" stroke-opacity=".6"/>'
-    save(f"roadmap-{'narrow-' if narrow else ''}{c['name']}", W, last + (126 if narrow else 40), b,
-         "Roadmap. Design is under way. Then: " + "; ".join(f"{n.replace('  ', ' ')}, done when: {g}" for n, _, g in PHASES[1:]) + ".")
+    b, n = "", len(ROUTE)
+    gap = 34 if narrow else 30
+    bw, bh = (W - 2, 108) if narrow else ((W - gap * (n - 1)) / n, 178)
+    for i, (name, what) in enumerate(ROUTE):
+        x, y = (1, 2 + i * (bh + gap)) if narrow else (i * (bw + gap), 2)
+        last = i == n - 1
+        ink, soft = (BOARD, BOARD) if last else (c["ink"], c["soft"])
+        b += f'<rect x="{x + 1:.1f}" y="{y}" width="{bw - 2:.1f}" height="{bh}" rx="14" fill="{MARIGOLD if last else c["panel"]}" stroke="{MARIGOLD if last else c["line"]}" stroke-width="2"/>'
+        b += text(name, x + 20, y + 46, 29 if narrow else 22, ink, weight=600)
+        b += para(what, x + 20, y + (82 if narrow else 84), bw - 36, 22 if narrow else 18, soft, 1.35)[0]
+        if i and narrow:
+            b += arrow(f"M{W / 2} {y - gap + 4}V{y - 8}", c["accent"], (W / 2, y - 7), 90)
+        elif i:
+            b += arrow(f"M{x - gap + 3:.1f} {y + bh / 2}H{x - 8:.1f}", c["accent"], (x - 7, y + bh / 2), 0)
+    save(f"assistant-{'narrow-' if narrow else ''}{c['name']}", W, n * (bh + gap) - gap + 4 if narrow else bh + 4, b,
+         "What happens to a question, in order. " + ". ".join(f"{name}: {what}" for name, what in ROUTE) + ".")
 
 
 for theme in (LIGHT, DARK):
     for narrow in (False, True):
         architecture(theme, narrow)
-        roadmap(theme, narrow)
+        assistant(theme, narrow)
     routes(theme)
     routes_narrow(theme)
 
 # The picture GitHub shows when the repository is linked elsewhere (Settings > Social preview)
 import subprocess  # noqa: E402
 
-subprocess.run(["node", str(ROOT / "brand/src/render.js"), "1", f"{OUT / 'hero.svg'},{OUT / 'social-preview.png'},1280,640"], check=True)
+subprocess.run(["node", str(ROOT / "brand/src/render.cjs"), "1", f"{OUT / 'hero.svg'},{OUT / 'social-preview.png'},1280,640"], check=True)

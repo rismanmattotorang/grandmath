@@ -1,4 +1,4 @@
-// node render.js scale in.svg,out.(png|pdf),width,height ...   (needs Playwright)
+// node render.cjs scale in.svg,out.(png|pdf),width,height ...   (needs Playwright)
 const fs = require('fs');
 const { chromium } = require('playwright');
 (async () => {
