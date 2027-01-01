@@ -1,0 +1,635 @@
+{
+ "format": "grandmath.scene",
+ "version": 1,
+ "id": "every-kind",
+ "title": "Every composite kind",
+ "summary": "A picture for testing renderers: code, a matrix, a graph and charts.",
+ "profile": "core",
+ "canvas": {
+  "w": 1600000,
+  "h": 900000
+ },
+ "duration": 6000,
+ "source": {
+  "origin": "hand",
+  "status": "illustration"
+ },
+ "nodes": [
+  {
+   "id": "code",
+   "kind": "code",
+   "x": 60000,
+   "y": 60000,
+   "w": 640000,
+   "size": 26000,
+   "lang": "lean",
+   "text": "/-- Adding zero changes nothing. -/\ntheorem add_zero (n : Nat) :\n    n + 0 = n := by\n  rfl",
+   "data": {
+    "highlight": [
+     [
+      2,
+      3
+     ]
+    ]
+   },
+   "alt": "A theorem in Lean"
+  },
+  {
+   "id": "matrix",
+   "kind": "matrix",
+   "x": 860000,
+   "y": 60000,
+   "size": 40000,
+   "data": {
+    "rows": [
+     [
+      "\\cos\\theta",
+      "-\\sin\\theta"
+     ],
+     [
+      "\\sin\\theta",
+      "\\cos\\theta"
+     ]
+    ]
+   },
+   "alt": "A rotation matrix"
+  },
+  {
+   "id": "graph",
+   "kind": "graph",
+   "x": 60000,
+   "y": 320000,
+   "size": 22000,
+   "data": {
+    "vertices": [
+     {
+      "id": "Nat",
+      "label": "Nat",
+      "role": "teal",
+      "x": 180000,
+      "y": 0,
+      "w": 120000,
+      "h": 48000
+     },
+     {
+      "id": "Nat.add",
+      "label": "Nat.add",
+      "x": 40000,
+      "y": 120000,
+      "w": 160000,
+      "h": 48000
+     },
+     {
+      "id": "Nat.rec",
+      "label": "Nat.rec",
+      "x": 280000,
+      "y": 120000,
+      "w": 160000,
+      "h": 48000
+     },
+     {
+      "id": "add_zero",
+      "label": "add_zero",
+      "role": "accent",
+      "x": 150000,
+      "y": 240000,
+      "w": 180000,
+      "h": 48000
+     }
+    ],
+    "edges": [
+     {
+      "from": "Nat",
+      "to": "Nat.add",
+      "points": [
+       [
+        240000,
+        48000
+       ],
+       [
+        120000,
+        120000
+       ]
+      ]
+     },
+     {
+      "from": "Nat",
+      "to": "Nat.rec",
+      "points": [
+       [
+        240000,
+        48000
+       ],
+       [
+        360000,
+        120000
+       ]
+      ]
+     },
+     {
+      "from": "Nat.add",
+      "to": "add_zero",
+      "points": [
+       [
+        120000,
+        168000
+       ],
+       [
+        240000,
+        240000
+       ]
+      ]
+     },
+     {
+      "from": "Nat.rec",
+      "to": "add_zero",
+      "points": [
+       [
+        360000,
+        168000
+       ],
+       [
+        240000,
+        240000
+       ]
+      ],
+      "role": "rust"
+     }
+    ]
+   },
+   "alt": "What add_zero uses"
+  },
+  {
+   "id": "line",
+   "kind": "chart",
+   "x": 700000,
+   "y": 330000,
+   "w": 360000,
+   "h": 220000,
+   "size": 18000,
+   "strokeWidth": 4000,
+   "data": {
+    "type": "line",
+    "x": {
+     "label": "n",
+     "min": 0,
+     "max": 6,
+     "ticks": [
+      {
+       "at": 0,
+       "text": "0"
+      },
+      {
+       "at": 2,
+       "text": "2"
+      },
+      {
+       "at": 4,
+       "text": "4"
+      },
+      {
+       "at": 6,
+       "text": "6"
+      }
+     ]
+    },
+    "y": {
+     "label": "Steps",
+     "min": 0,
+     "max": 40,
+     "ticks": [
+      {
+       "at": 0,
+       "text": "0"
+      },
+      {
+       "at": 20,
+       "text": "20"
+      },
+      {
+       "at": 40,
+       "text": "40"
+      }
+     ]
+    },
+    "series": [
+     {
+      "name": "n²",
+      "role": "teal",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        3,
+        9
+       ],
+       [
+        4,
+        16
+       ],
+       [
+        5,
+        25
+       ],
+       [
+        6,
+        36
+       ]
+      ]
+     },
+     {
+      "name": "6n",
+      "role": "rust",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        2,
+        12
+       ],
+       [
+        3,
+        18
+       ],
+       [
+        4,
+        24
+       ],
+       [
+        5,
+        30
+       ],
+       [
+        6,
+        36
+       ]
+      ]
+     }
+    ]
+   },
+   "alt": "n squared and 6n meet at n = 6"
+  },
+  {
+   "id": "bar",
+   "kind": "chart",
+   "x": 1260000,
+   "y": 330000,
+   "w": 260000,
+   "h": 220000,
+   "size": 18000,
+   "data": {
+    "type": "bar",
+    "x": {
+     "min": 0,
+     "max": 5,
+     "ticks": [
+      {
+       "at": 1,
+       "text": "A"
+      },
+      {
+       "at": 2,
+       "text": "B"
+      },
+      {
+       "at": 3,
+       "text": "C"
+      },
+      {
+       "at": 4,
+       "text": "D"
+      }
+     ]
+    },
+    "y": {
+     "label": "Change",
+     "min": -10,
+     "max": 20,
+     "ticks": [
+      {
+       "at": -10,
+       "text": "−10"
+      },
+      {
+       "at": 0,
+       "text": "0"
+      },
+      {
+       "at": 10,
+       "text": "10"
+      },
+      {
+       "at": 20,
+       "text": "20"
+      }
+     ]
+    },
+    "series": [
+     {
+      "name": "change",
+      "role": "teal",
+      "points": [
+       [
+        1,
+        12
+       ],
+       [
+        2,
+        -6
+       ],
+       [
+        3,
+        18
+       ],
+       [
+        4,
+        5
+       ]
+      ]
+     }
+    ]
+   },
+   "alt": "Four changes, one below zero"
+  },
+  {
+   "id": "dots",
+   "kind": "chart",
+   "x": 700000,
+   "y": 690000,
+   "w": 360000,
+   "h": 140000,
+   "size": 18000,
+   "strokeWidth": 3000,
+   "data": {
+    "type": "scatter",
+    "x": {
+     "min": 0,
+     "max": 100
+    },
+    "y": {
+     "min": 0,
+     "max": 100
+    },
+    "series": [
+     {
+      "name": "dots",
+      "role": "ink",
+      "points": [
+       [
+        13,
+        37
+       ],
+       [
+        26,
+        74
+       ],
+       [
+        39,
+        10
+       ],
+       [
+        52,
+        47
+       ],
+       [
+        65,
+        84
+       ],
+       [
+        78,
+        20
+       ],
+       [
+        91,
+        57
+       ],
+       [
+        3,
+        94
+       ],
+       [
+        16,
+        30
+       ],
+       [
+        29,
+        67
+       ],
+       [
+        42,
+        3
+       ],
+       [
+        55,
+        40
+       ],
+       [
+        68,
+        77
+       ],
+       [
+        81,
+        13
+       ],
+       [
+        94,
+        50
+       ],
+       [
+        6,
+        87
+       ],
+       [
+        19,
+        23
+       ],
+       [
+        32,
+        60
+       ],
+       [
+        45,
+        97
+       ],
+       [
+        58,
+        33
+       ],
+       [
+        71,
+        70
+       ],
+       [
+        84,
+        6
+       ],
+       [
+        97,
+        43
+       ],
+       [
+        9,
+        80
+       ],
+       [
+        22,
+        16
+       ],
+       [
+        35,
+        53
+       ],
+       [
+        48,
+        90
+       ],
+       [
+        61,
+        26
+       ],
+       [
+        74,
+        63
+       ]
+      ]
+     }
+    ]
+   },
+   "alt": "Scattered dots"
+  }
+ ],
+ "tracks": [
+  {
+   "node": "code",
+   "prop": "draw",
+   "keys": [
+    {
+     "t": 0,
+     "v": 0,
+     "ease": "linear"
+    },
+    {
+     "t": 1500,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "matrix",
+   "prop": "opacity",
+   "keys": [
+    {
+     "t": 1500,
+     "v": 0
+    },
+    {
+     "t": 1900,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "graph",
+   "prop": "draw",
+   "keys": [
+    {
+     "t": 2000,
+     "v": 0,
+     "ease": "linear"
+    },
+    {
+     "t": 2800,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "line",
+   "prop": "draw",
+   "keys": [
+    {
+     "t": 3000,
+     "v": 0,
+     "ease": "linear"
+    },
+    {
+     "t": 4000,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "bar",
+   "prop": "draw",
+   "keys": [
+    {
+     "t": 4000,
+     "v": 0,
+     "ease": "linear"
+    },
+    {
+     "t": 5000,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "dots",
+   "prop": "opacity",
+   "keys": [
+    {
+     "t": 5000,
+     "v": 0
+    },
+    {
+     "t": 5400,
+     "v": 1000
+    }
+   ]
+  },
+  {
+   "node": "matrix",
+   "prop": "scale",
+   "keys": [
+    {
+     "t": 1500,
+     "v": 800
+    },
+    {
+     "t": 1900,
+     "v": 1000
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "t": 0,
+   "title": "Code and a matrix"
+  },
+  {
+   "t": 2000,
+   "title": "A graph"
+  },
+  {
+   "t": 3000,
+   "title": "Charts"
+  }
+ ]
+}

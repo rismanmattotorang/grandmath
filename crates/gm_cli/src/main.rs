@@ -1,39 +1,84 @@
 //! `grandmath-cli`: GrandMath's functions without a window.
 
 mod ai;
+mod author;
+mod index;
+mod repo;
+mod scene;
 
 use std::fmt;
 use std::io::{self, Write};
-use std::path::Path;
 use std::process::ExitCode;
 
-use gm_scene::{Scene, SceneError};
+/// A group of commands. Adding one means a source file of its own and a line in [`GROUPS`].
+struct Group {
+    /// The first argument.
+    name: &'static str,
+    usage: &'static str,
+    /// Gets the arguments after the name.
+    run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
+}
 
-const USAGE: &str = "\
-Usage:
-  grandmath-cli scene check <file>            check a scene
-  grandmath-cli scene eval <file> <tick>...   print the animated values at each tick
-  grandmath-cli ai                            the assistant: its commands and settings
-  grandmath-cli mcp [--in <folder>]           serve the library and Lean to a local agent";
+const GROUPS: [Group; 6] = [
+    scene::GROUP,
+    repo::GROUP,
+    index::GROUP,
+    author::GROUP,
+    Group {
+        name: "ai",
+        usage: "  grandmath-cli ai                            the assistant: its commands and settings",
+        run: |rest, output| assistant("ai", rest, output),
+    },
+    Group {
+        name: "mcp",
+        usage: "  grandmath-cli mcp [--in <folder>]           serve the library and Lean to a local agent",
+        run: |rest, output| assistant("mcp", rest, output),
+    },
+];
+
+fn assistant(name: &str, rest: &[&str], mut output: &mut dyn Write) -> Result<(), Failure> {
+    let arguments: Vec<&str> = std::iter::once(name).chain(rest.iter().copied()).collect();
+    ai::run(&arguments, &ai::World::real(), &mut output).map_err(|problem| match problem {
+        ai::Problem::Write(error) => Failure::Write(error),
+        problem => Failure::Ai(problem),
+    })
+}
 
 enum Failure {
     Usage(String),
-    Read(String, io::Error),
-    Scene(String, SceneError),
+    /// Something the user can read and act on.
+    Problem(String),
     Write(io::Error),
     Ai(ai::Problem),
+}
+
+impl Failure {
+    /// For commands that exist, with arguments that do not.
+    fn unknown() -> Self {
+        Self::Usage("This command is not known.".into())
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Self::Write(error)
+    }
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(problem) => write!(formatter, "{problem}\n\n{USAGE}"),
-            Self::Read(path, error) => write!(formatter, "cannot read {path}: {error}"),
-            Self::Scene(path, error) => write!(formatter, "{path} is not a valid scene\n{error}"),
+            Self::Usage(problem) => write!(formatter, "{problem}\n\n{}", usage()),
+            Self::Problem(problem) => formatter.write_str(problem),
             Self::Write(error) => write!(formatter, "cannot write the result: {error}"),
             Self::Ai(problem) => problem.fmt(formatter),
         }
     }
+}
+
+fn usage() -> String {
+    let groups: Vec<&str> = GROUPS.iter().map(|group| group.usage).collect();
+    format!("Usage:\n{}", groups.join("\n"))
 }
 
 fn main() -> ExitCode {
@@ -58,66 +103,18 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(arguments: &[&str], output: &mut impl Write) -> Result<(), Failure> {
+fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
     match arguments {
-        ["-h" | "--help" | "help"] => writeln!(output, "{USAGE}").map_err(Failure::Write),
-        ["-V" | "--version"] => {
-            writeln!(output, "grandmath-cli {}", env!("CARGO_PKG_VERSION")).map_err(Failure::Write)
-        }
-        ["scene", "check", file] => {
-            let scene = load(file)?;
-            writeln!(
-                output,
-                "ok: {} nodes={} tracks={} steps={}",
-                scene.id,
-                scene.nodes.len(),
-                scene.tracks.len(),
-                scene.steps.len()
-            )
-            .map_err(Failure::Write)
-        }
-        ["scene", "eval", file, ticks @ ..] if !ticks.is_empty() => {
-            let ticks: Vec<i32> = ticks
-                .iter()
-                .map(|tick| {
-                    tick.parse()
-                        .map_err(|_| Failure::Usage(format!("{tick:?} is not a tick")))
-                })
-                .collect::<Result<_, _>>()?;
-            let scene = load(file)?;
-            for tick in ticks {
-                print_values(&scene, tick, output).map_err(Failure::Write)?;
-            }
-            Ok(())
-        }
-        ["ai" | "mcp", ..] => match ai::run(arguments, &ai::World::real(), output) {
-            Ok(()) => Ok(()),
-            Err(ai::Problem::Write(error)) => Err(Failure::Write(error)),
-            Err(problem) => Err(Failure::Ai(problem)),
-        },
-        [] => Err(Failure::Usage("No command given.".into())),
-        _ => Err(Failure::Usage("This command is not known.".into())),
-    }
-}
-
-fn load(file: &str) -> Result<Scene, Failure> {
-    let bytes =
-        std::fs::read(Path::new(file)).map_err(|error| Failure::Read(file.into(), error))?;
-    Scene::from_json(&bytes).map_err(|error| Failure::Scene(file.into(), error))
-}
-
-/// One JSON object per line, as `spec/check_scene.py` prints it. Identifiers in a valid
-/// scene need no escaping.
-fn print_values(scene: &Scene, tick: i32, output: &mut impl Write) -> io::Result<()> {
-    write!(output, "{{\"t\":{tick},\"values\":{{")?;
-    for (index, (track, value)) in scene.values_at(tick).enumerate() {
-        let separator = if index == 0 { "" } else { "," };
-        write!(
+        ["-h" | "--help" | "help"] => Ok(writeln!(output, "{}", usage())?),
+        ["-V" | "--version"] => Ok(writeln!(
             output,
-            "{separator}\"{}.{}\":{value}",
-            track.node,
-            track.prop.name()
-        )?;
+            "grandmath-cli {}",
+            env!("CARGO_PKG_VERSION")
+        )?),
+        [] => Err(Failure::Usage("No command given.".into())),
+        [name, rest @ ..] => GROUPS.iter().find(|group| group.name == *name).map_or_else(
+            || Err(Failure::unknown()),
+            |group| (group.run)(rest, output),
+        ),
     }
-    writeln!(output, "}}}}")
 }

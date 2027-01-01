@@ -16,7 +16,14 @@ publish = false
 gm_native = { path = "gm_native" }
 gm_panel = { path = "gm_panel" }
 gm_scene = { path = "../crates/gm_scene" }
+gm_author = { path = "../crates/gm_author" }
+gm_index = { path = "../crates/gm_index" }
+gm_layout = { path = "../crates/gm_layout" }
+gm_lean = { path = "../crates/gm_lean" }
+gm_extract = { path = "../crates/gm_extract" }
+gm_repos = { path = "../crates/gm_repos" }
 anyhow = "1"
+async-trait = "0.1"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
@@ -26,6 +33,9 @@ ratex-katex-fonts = "=0.1.16"
 ratex-layout = { version = "=0.1.16", default-features = false }
 ratex-parser = { version = "=0.1.16", default-features = false }
 ratex-types = "=0.1.16"
+serde = { version = "1", features = ["derive"] }
+# Checks nothing by itself: gives colours to Lean before its server answers. MIT.
+tree-sitter-lean = { git = "https://github.com/Julian/tree-sitter-lean", rev = "c7642ea8d749a4b03c836afeb339601426c9ab0b" }
 ttf-parser = "0.25"
 uuid = { version = "1", features = ["v4"] }
 
@@ -35,6 +45,9 @@ client = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba
 db = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 editor = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 fs = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+menu = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+languages = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b", features = ["load-grammars"] }
+lsp = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 language = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 open_path_prompt = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 paths = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
@@ -46,8 +59,10 @@ settings = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2
 theme = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 theme_settings = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 ui = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+ui_prompt = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 # Without debug-embed a debug build looks for Zed's assets in the folder it runs from.
 util = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b", features = ["debug-embed"] }
+ui_input = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 workspace = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 zed_actions = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 zlog = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
@@ -79,6 +94,12 @@ paths = { path = "patches/zed/paths" }
 
 [profile.dev]
 debug = "line-tables-only"
+
+# These read hundreds of thousands of files, which takes minutes without optimisation.
+[profile.dev.package]
+gm_author = { opt-level = 3 }
+gm_index = { opt-level = 3 }
+gm_layout = { opt-level = 3 }
 
 [profile.dev.build-override]
 debug = false

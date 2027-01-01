@@ -28,6 +28,30 @@ def outside(prop, v):
     low, high = RANGES.get(prop, (v, v))
     return not low <= v <= high
 
+def check_data(n):
+    """What a schema cannot say about `data`."""
+    kind, d, err = n["kind"], n.get("data"), []
+    if kind == "code":
+        err += [f"data.highlight[{i}]" for i, (a, b) in enumerate((d or {}).get("highlight", [])) if a > b]
+    elif kind == "graph":
+        ids = [v["id"] for v in d["vertices"]]
+        err += [f"data.vertices[{i}].id" for i, v in enumerate(ids) if v in ids[:i]]
+        err += [f"data.edges[{i}].{k}" for i, e in enumerate(d["edges"]) for k in ("from", "to") if e[k] not in ids]
+    elif kind == "matrix":
+        err += [f"data.rows[{i}]" for i, row in enumerate(d["rows"]) if len(row) != len(d["rows"][0])]
+    elif kind == "chart":
+        for k in ("x", "y"):
+            low, high = d[k]["min"], d[k]["max"]
+            if low >= high: err.append(f"data.{k}.max")
+            err += [f"data.{k}.ticks[{i}].at" for i, t in enumerate(d[k].get("ticks", [])) if not low <= t["at"] <= high]
+        for i, series in enumerate(d["series"]):
+            before = None
+            for j, p in enumerate(series["points"]):
+                inside = len(p) == (3 if d["type"] == "heatmap" else 2) and all(d[k]["min"] <= v <= d[k]["max"] for k, v in zip("xy", p))
+                if not inside or (d["type"] in ("line", "bar") and before is not None and before >= p[0]): err.append(f"data.series[{i}].points[{j}]")
+                if inside: before = p[0]
+    return err
+
 def check(s):
     err, ids = [], [n["id"] for n in s["nodes"]]
     if s["format"] != "grandmath.scene" or s["version"] != 1: err.append("unknown format or version")
@@ -40,6 +64,7 @@ def check(s):
         while p in parent and p not in seen: seen.add(p); p = parent[p]
         if p in seen: err.append(f"{n['id']}: parent cycle")
         err += [f"{n['id']}.{k}: {n[k]} is out of range" for k in RANGES if k in n and outside(k, n[k])]
+        err += [f"{n['id']}.{path}: not allowed here" for path in check_data(n)]
     pairs = [(k["node"], k["prop"]) for k in s["tracks"]]
     if len(pairs) != len(set(pairs)): err.append("two tracks animate the same property")
     for k in s["tracks"]:

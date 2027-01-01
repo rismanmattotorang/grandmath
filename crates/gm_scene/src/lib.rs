@@ -5,10 +5,12 @@
 //! `GM-SCENE-2`). The format is described in `SPECS.md`, section 5.
 
 mod check;
+mod data;
 mod evaluate;
 mod model;
 
 pub use check::{Limits, SceneError, Violation, load};
+pub use data::*;
 pub use evaluate::{ease, sample};
 pub use model::*;
 
@@ -23,6 +25,11 @@ impl Scene {
     /// Reads and validates a scene with the default [`Limits`].
     pub fn from_json(bytes: &[u8]) -> Result<Self, SceneError> {
         load(bytes, &Limits::default())
+    }
+
+    /// The checks of [`Scene::from_json`] for a scene that was made in code.
+    pub fn check(&self) -> Result<(), SceneError> {
+        check::check(self, &Limits::default())
     }
 
     /// Every animated property at `tick`, in the order of `tracks`.

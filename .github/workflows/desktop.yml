@@ -45,6 +45,17 @@ jobs:
       - name: Play the lessons (gate G1)
         if: runner.os == 'Linux'
         run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - name: Install Lean
+        if: runner.os == 'Linux'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.34.1
+          echo "$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin" >> "$GITHUB_PATH"
+      - name: Use a library, a map and Lean (gate G2)
+        if: runner.os == 'Linux'
+        run: python3 check_atlas.py target/debug/grandmath --pictures lessons
+        env:
+          GRANDMATH_NEEDS_LEAN: 1
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Linux'
         with:

@@ -4,12 +4,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gm_scene::{Kind, Node, Prop, Role, Scene, Track};
+use gm_scene::{Chart, Data, Form, Graph, Kind, Node, Prop, Role, Scene, Track};
 
+use crate::code::Piece;
+use crate::composite::{self, Listing};
 use crate::formula::Formula;
 use crate::geometry::{Affine, Outline, Vector, leave};
 
-const DEFAULT_STROKE_WIDTH: i32 = 2_000;
+pub(crate) const DEFAULT_STROKE_WIDTH: i32 = 2_000;
 const DEFAULT_TEXT_SIZE: i32 = 24_000;
 /// An arrow's head is this many stroke widths long, and never smaller than the minimum.
 const HEAD_WIDTHS: f32 = 5.;
@@ -24,8 +26,16 @@ pub struct Drawing {
     /// Node positions with every parent before its children.
     parents_first: Vec<usize>,
     ends: Vec<(Option<usize>, Option<usize>)>,
-    formulas: HashMap<usize, Formula>,
+    parts: HashMap<usize, Parts>,
     not_drawn: Vec<NotDrawn>,
+}
+
+/// What a node needs besides its fields, worked out once.
+enum Parts {
+    Formula(Formula),
+    Listing(Listing),
+    Graph(Graph),
+    Chart(Chart),
 }
 
 /// A node that this renderer cannot draw. The stage says so instead of hiding it.
@@ -57,6 +67,8 @@ pub enum Placed {
     Fill {
         outline: Outline,
         role: Role,
+        /// A formula and not a shape.
+        letters: bool,
         opacity: f32,
     },
     Stroke {
@@ -65,13 +77,56 @@ pub enum Placed {
         width: f32,
         opacity: f32,
     },
-    /// Text stays upright: GPUI shapes it and has no turned text.
+    /// Text stays upright: GPUI shapes it and has no turned text. `at` is the top of the
+    /// text, at its left edge, middle or right edge.
     Text {
         text: String,
         at: Vector,
         size: f32,
-        role: Role,
+        align: Align,
+        face: Face,
+        /// The colours from the start of each line.
+        colours: Vec<Piece>,
         opacity: f32,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Centre,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Interface,
+    /// Every character has the same width.
+    Code,
+}
+
+/// A shape of a node that has several, around the node's origin.
+pub(crate) enum Mark {
+    Box {
+        at: Vector,
+        size: Vector,
+        corner: f32,
+        fill: Option<(Role, f32)>,
+        stroke: Option<(Role, f32)>,
+    },
+    Line {
+        outline: Outline,
+        role: Role,
+        width: f32,
+        opacity: f32,
+    },
+    Text {
+        text: String,
+        at: Vector,
+        size: f32,
+        align: Align,
+        face: Face,
+        colours: Vec<Piece>,
     },
 }
 
@@ -97,29 +152,18 @@ impl Drawing {
             .iter()
             .map(|node| (find(&node.from), find(&node.to)))
             .collect();
-        let mut formulas = HashMap::new();
+        let mut prepared = HashMap::new();
         let mut not_drawn = Vec::new();
         for (index, node) in scene.nodes.iter().enumerate() {
-            let problem = match node.kind {
-                Kind::Math => match Formula::new(node.text.as_deref().unwrap_or_default()) {
-                    Ok(formula) => {
-                        formulas.insert(index, formula);
-                        None
-                    }
-                    Err(error) => Some(format!("the formula has a mistake: {error}")),
-                },
-                Kind::Code | Kind::Graph | Kind::Matrix | Kind::Chart | Kind::Surface3d => Some(
-                    format!("GrandMath cannot draw a {} here yet", kind_name(node.kind)),
-                ),
-                Kind::Group | Kind::Rect | Kind::Circle | Kind::Path | Kind::Text | Kind::Arrow => {
-                    None
+            match parts(node) {
+                Ok(Some(found)) => {
+                    prepared.insert(index, found);
                 }
-            };
-            if let Some(reason) = problem {
-                not_drawn.push(NotDrawn {
+                Ok(None) => {}
+                Err(reason) => not_drawn.push(NotDrawn {
                     node: node.id.clone(),
                     reason,
-                });
+                }),
             }
         }
         Self {
@@ -127,7 +171,7 @@ impl Drawing {
             tracks,
             parents,
             ends,
-            formulas,
+            parts: prepared,
             not_drawn,
             scene,
         }
@@ -240,19 +284,39 @@ impl Drawing {
                 text: node.text.clone().unwrap_or_default(),
                 at: place.apply(Vector::default()),
                 size: text_size(node) * place.scale(),
-                role: node.fill.unwrap_or(Role::Ink),
+                align: Align::Left,
+                face: Face::Interface,
+                colours: whole(node.text.as_deref(), node.fill.unwrap_or(Role::Ink)),
                 opacity,
             }),
-            Kind::Math => {
+            Kind::Math | Kind::Matrix => {
                 let outline = self.outline(index, state).transformed(&place);
-                frame.fill(outline, node.fill.unwrap_or(Role::Ink), opacity);
+                if !outline.0.is_empty() {
+                    frame.placed.push(Placed::Fill {
+                        outline,
+                        role: node.fill.unwrap_or(Role::Ink),
+                        letters: true,
+                        opacity,
+                    });
+                }
             }
-            Kind::Group
-            | Kind::Code
-            | Kind::Graph
-            | Kind::Matrix
-            | Kind::Chart
-            | Kind::Surface3d => {}
+            Kind::Code | Kind::Graph | Kind::Chart => {
+                let size = text_size(node);
+                let marks = match self.parts.get(&index) {
+                    Some(Parts::Listing(listing)) => listing.marks(state.size.x, size, state.draw),
+                    Some(Parts::Graph(graph)) => {
+                        composite::graph(graph, size, state.stroke_width, state.draw)
+                    }
+                    Some(Parts::Chart(chart)) => {
+                        composite::chart(chart, state.size, size, state.stroke_width, state.draw)
+                    }
+                    Some(Parts::Formula(_)) | None => Vec::new(),
+                };
+                for mark in marks {
+                    frame.mark(mark, &place, opacity);
+                }
+            }
+            Kind::Group | Kind::Surface3d => {}
         }
     }
 
@@ -271,14 +335,21 @@ impl Drawing {
                     .collect();
                 Outline::polyline(&points, node.closed.unwrap_or(false))
             }
-            Kind::Math => self
-                .formulas
-                .get(&index)
-                .map_or_else(Outline::default, |formula| {
-                    let grow = Affine::place(Vector::default(), 0., text_size(node));
-                    formula.outline.transformed(&grow)
-                }),
+            Kind::Math | Kind::Matrix => {
+                self.formula(index)
+                    .map_or_else(Outline::default, |formula| {
+                        let grow = Affine::place(Vector::default(), 0., text_size(node));
+                        formula.outline.transformed(&grow)
+                    })
+            }
             _ => Outline::default(),
+        }
+    }
+
+    fn formula(&self, index: usize) -> Option<&Formula> {
+        match self.parts.get(&index) {
+            Some(Parts::Formula(formula)) => Some(formula),
+            _ => None,
         }
     }
 
@@ -286,24 +357,84 @@ impl Drawing {
         let node = &self.scene.nodes[index];
         match node.kind {
             Kind::Rect => Vector::new(state.size.x / 2., state.size.y / 2.),
-            Kind::Math => self
-                .formulas
-                .get(&index)
-                .map_or_else(Vector::default, |formula| {
+            Kind::Math | Kind::Matrix => {
+                self.formula(index).map_or_else(Vector::default, |formula| {
                     let size = text_size(node);
                     Vector::new(formula.width * size / 2., formula.height * size / 2.)
-                }),
+                })
+            }
             _ => Vector::default(),
         }
     }
 }
 
 impl Frame {
+    fn mark(&mut self, mark: Mark, place: &Affine, opacity: f32) {
+        let scale = place.scale();
+        match mark {
+            Mark::Box {
+                at,
+                size,
+                corner,
+                fill,
+                stroke,
+            } => {
+                let (fill, share) = fill.unwrap_or((Role::None, 1.));
+                let (stroke, width) = stroke.unwrap_or((Role::None, 0.));
+                if place.is_turned() {
+                    let outline = Outline::rectangle(size.x, size.y)
+                        .transformed(&Affine::place(at, 0., 1.))
+                        .transformed(place);
+                    self.fill(outline.clone(), fill, opacity * share);
+                    self.stroke(outline, stroke, width * scale, opacity);
+                } else {
+                    self.placed.push(Placed::Rectangle {
+                        at: place.apply(at),
+                        size: Vector::new(size.x * scale, size.y * scale),
+                        corner: corner * scale,
+                        fill,
+                        stroke,
+                        stroke_width: width * scale,
+                        opacity: opacity * share,
+                    });
+                }
+            }
+            Mark::Line {
+                outline,
+                role,
+                width,
+                opacity: share,
+            } => self.stroke(
+                outline.transformed(place),
+                role,
+                width * scale,
+                opacity * share,
+            ),
+            Mark::Text {
+                text,
+                at,
+                size,
+                align,
+                face,
+                colours,
+            } => self.placed.push(Placed::Text {
+                text,
+                at: place.apply(at),
+                size: size * scale,
+                align,
+                face,
+                colours,
+                opacity,
+            }),
+        }
+    }
+
     fn fill(&mut self, outline: Outline, role: Role, opacity: f32) {
         if role != Role::None && !outline.0.is_empty() {
             self.placed.push(Placed::Fill {
                 outline,
                 role,
+                letters: false,
                 opacity,
             });
         }
@@ -398,7 +529,51 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Matrix => "matrix",
         Kind::Chart => "chart",
         Kind::Surface3d => "3D surface",
+        Kind::Math => "formula",
         _ => "shape",
+    }
+}
+
+/// One colour for every line of a text.
+fn whole(text: Option<&str>, role: Role) -> Vec<Piece> {
+    let length = text
+        .unwrap_or_default()
+        .lines()
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    vec![Piece { length, role }]
+}
+
+/// What does not change with time, or why the node cannot be drawn.
+fn parts(node: &Node) -> Result<Option<Parts>, String> {
+    let name = kind_name(node.kind);
+    let formula = |tex: &str| {
+        Formula::new(tex)
+            .map(|formula| Some(Parts::Formula(formula)))
+            .map_err(|error| format!("the {name} has a mistake: {error}"))
+    };
+    let text = node.text.as_deref().unwrap_or_default();
+    if node.kind == Kind::Math {
+        return formula(text);
+    }
+    let here = || format!("GrandMath cannot draw this {name} here yet");
+    match node.typed_data() {
+        Ok(Data::Code(code)) => Ok(Some(Parts::Listing(Listing::new(
+            text,
+            node.lang.as_deref().unwrap_or_default(),
+            code,
+        )))),
+        Ok(Data::Graph(graph)) => Ok(Some(Parts::Graph(graph))),
+        Ok(Data::Matrix(matrix)) => formula(&matrix.tex()),
+        Ok(Data::Chart(chart)) if chart.form == Form::Heatmap => Err(here()),
+        Ok(Data::Chart(chart)) => Ok(Some(Parts::Chart(chart))),
+        Ok(Data::Other) if node.kind == Kind::Surface3d => Err(here()),
+        Ok(Data::Other) => Ok(None),
+        // Validation has refused such a scene before.
+        Err(faults) => Err(faults
+            .first()
+            .map_or_else(here, |fault| format!("the {name} is refused: {fault}"))),
     }
 }
 
@@ -483,7 +658,7 @@ mod tests {
     #[test]
     fn says_what_it_cannot_draw() {
         let drawing = drawing(
-            r#"{"id":"m","kind":"matrix"},{"id":"f","kind":"math","text":"\\frac{"}"#,
+            r#"{"id":"m","kind":"surface3d"},{"id":"f","kind":"math","text":"\\frac{"}"#,
             "",
         );
         let nodes: Vec<&str> = drawing
@@ -512,5 +687,80 @@ mod tests {
         let first = drawing.frame(7450).placed;
         drawing.frame(11_000);
         assert_eq!(drawing.frame(7450).placed, first);
+    }
+
+    #[test]
+    fn code_is_written_from_left_to_right_and_marks_its_lines() {
+        let drawing = drawing(
+            r#"{"id":"c","kind":"code","lang":"lean","w":9000,"size":1000,"draw":500,
+                "text":"def a\n  := 12","data":{"highlight":[[2,2]]}}"#,
+            "",
+        );
+        let placed = drawing.frame(0).placed;
+        let texts: Vec<&str> = placed
+            .iter()
+            .filter_map(|placed| match placed {
+                Placed::Text { text, colours, .. } => {
+                    let length: usize = colours.iter().map(|piece| piece.length).sum();
+                    assert_eq!(length, text.len());
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["def a", " "]);
+        assert!(matches!(placed[0], Placed::Rectangle { at, .. } if at.y == 1500.));
+    }
+
+    #[test]
+    fn a_matrix_is_as_wide_as_its_columns() {
+        let width = |rows: &str| {
+            let data = format!(r#"{{"id":"m","kind":"matrix","data":{{"rows":{rows}}}}}"#);
+            let drawing = drawing(&data, "");
+            assert!(drawing.not_drawn().is_empty(), "{:?}", drawing.not_drawn());
+            drawing.formula(0).unwrap().width
+        };
+        assert!(width(r#"[["1","\\frac{1}{2}"],["0","1"]]"#) > width(r#"[["1"],["0"]]"#));
+    }
+
+    #[test]
+    fn a_chart_puts_values_in_its_box_and_bars_grow_from_zero() {
+        let drawing = drawing(
+            r#"{"id":"c","kind":"chart","w":100,"h":100,"draw":500,"data":{"type":"bar",
+                "x":{"min":0,"max":10},"y":{"min":-10,"max":10},
+                "series":[{"name":"a","role":"teal","points":[[2,10],[4,-10]]}]}}"#,
+            "",
+        );
+        let bars: Vec<(Vector, Vector)> = drawing
+            .frame(0)
+            .placed
+            .iter()
+            .filter_map(|placed| match placed {
+                Placed::Rectangle { at, size, .. } => Some((*at, *size)),
+                _ => None,
+            })
+            .collect();
+        let bar = Vector::new(16., 25.);
+        assert_eq!(
+            bars,
+            [(Vector::new(12., 25.), bar), (Vector::new(32., 50.), bar)]
+        );
+    }
+
+    #[test]
+    fn a_graph_draws_boxes_above_its_edges() {
+        let drawing = drawing(
+            r#"{"id":"g","kind":"graph","x":5,"data":{"vertices":[
+                {"id":"a","label":"A","x":0,"y":0,"w":10,"h":4},
+                {"id":"b","label":"B","role":"teal","x":0,"y":8,"w":10,"h":4}],
+                "edges":[{"from":"a","to":"b","points":[[5,4],[5,8]]}]}}"#,
+            "",
+        );
+        let placed = drawing.frame(0).placed;
+        assert!(matches!(placed[0], Placed::Stroke { .. }));
+        assert!(
+            matches!(&placed[2], Placed::Text { text, at, align: Align::Centre, .. }
+            if text == "A" && at.x == 10.)
+        );
     }
 }

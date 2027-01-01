@@ -4,18 +4,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use editor::Editor;
-use gm_native::{Drawing, Palette, paint};
+use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::{Scene, Step};
 use gpui::{
-    AnyElement, App, Bounds, Context, DispatchPhase, EventEmitter, FocusHandle, Focusable, Font,
+    AnyElement, App, Bounds, Context, DispatchPhase, EventEmitter, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Render,
     SharedString, WeakEntity, Window, canvas, fill, point, px, relative, size,
 };
+use settings::Settings as _;
+use theme_settings::ThemeSettings;
 use ui::{IconButtonShape, Tooltip, prelude::*};
 use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
-use crate::{OpenSource, StepBack, StepForward, TogglePlay, anchor};
+use crate::{Catalog, OpenSource, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
 
@@ -26,6 +28,15 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("left", StepBack, Some(CONTEXT)),
         KeyBinding::new("enter", OpenSource, Some(CONTEXT)),
     ]);
+}
+
+/// Where a scene opens, and whether it starts by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    Still,
+    Playing,
+    /// Playing, next to the code it is about.
+    Beside,
 }
 
 pub struct Stage {
@@ -54,12 +65,11 @@ impl Stage {
         }
     }
 
-    /// Shows `scene` in the active pane, in the tab it already has if there is one, and plays
-    /// it if `play` is set.
+    /// Shows `scene`, in the tab it already has if there is one.
     pub fn open(
         workspace: &mut Workspace,
         scene: Arc<Scene>,
-        play: bool,
+        how: Opening,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) {
@@ -68,19 +78,36 @@ impl Stage {
             .find(|stage| stage.read(cx).scene().id == scene.id);
         let stage = if let Some(stage) = open {
             workspace.activate_item(&stage, true, true, window, cx);
+            stage.update(cx, |stage, cx| stage.replace(scene, cx));
             stage
         } else {
             let handle = cx.entity().downgrade();
             let stage = cx.new(|cx| Self::new(scene, handle, cx));
-            workspace.add_item_to_active_pane(Box::new(stage.clone()), None, true, window, cx);
+            let pane = if how == Opening::Beside {
+                workspace.adjacent_pane(window, cx)
+            } else {
+                workspace.active_pane().clone()
+            };
+            let item = Box::new(stage.clone());
+            workspace.add_item(pane, item, None, true, true, window, cx);
             stage
         };
-        if play {
+        if how != Opening::Still {
             stage.update(cx, |stage, cx| {
                 if !stage.playhead.is_playing() {
                     stage.toggle_play(&TogglePlay, window, cx);
                 }
             });
+        }
+    }
+
+    /// The source may have changed since this scene was made.
+    fn replace(&mut self, scene: Arc<Scene>, cx: &mut Context<Self>) {
+        if *self.scene() != scene {
+            self.playhead = Playhead::new(&scene);
+            self.drawing = Arc::new(Drawing::new(scene));
+            self.notice = None;
+            cx.notify();
         }
     }
 
@@ -136,11 +163,15 @@ impl Stage {
             return;
         };
         let scene = self.scene().clone();
+        // The copy that the scene was made from comes first: its lines are the right ones.
+        let catalog = Catalog::global(cx);
+        let copy = scene.source.repo.as_deref();
+        let copy = copy.and_then(|source| catalog.read(cx).files_of(source));
         let found = self.workspace.update(cx, |workspace, cx| {
-            let projects: Vec<_> = workspace
+            let open = workspace
                 .visible_worktrees(cx)
-                .map(|tree| tree.read(cx).abs_path().to_path_buf())
-                .collect();
+                .map(|tree| tree.read(cx).abs_path().to_path_buf());
+            let projects: Vec<_> = copy.into_iter().chain(open).collect();
             let file = anchor::find(&anchor, &scene, &projects, paths::home_dir())?;
             // The file is usually outside the project, which should not change.
             let options = OpenOptions {
@@ -153,7 +184,7 @@ impl Stage {
             self.notice = Some(
                 match (&scene.source.repo, &scene.source.toolchain) {
                     (Some(repo), _) => {
-                        format!("Open a copy of {repo} to see {}.", anchor.path)
+                        format!("Get {repo} in the Atlas to see {}.", anchor.path)
                     }
                     (None, Some(toolchain)) => format!(
                         "{} is not on this computer. It comes with Lean: elan toolchain install {toolchain}",
@@ -194,7 +225,7 @@ impl Stage {
         .detach();
     }
 
-    fn picture(&self, palette: Palette, font: Font) -> impl IntoElement {
+    fn picture(&self, palette: Palette, fonts: Fonts) -> impl IntoElement {
         let drawing = self.drawing.clone();
         let tick = self.playhead.tick();
         canvas(
@@ -202,7 +233,7 @@ impl Stage {
             move |bounds, _, window, cx| {
                 let frame = drawing.frame(tick);
                 let scene = drawing.scene();
-                paint(&frame, scene.canvas, &palette, &font, bounds, window, cx);
+                paint(&frame, scene.canvas, &palette, &fonts, bounds, window, cx);
             },
         )
         .size_full()
@@ -496,7 +527,10 @@ impl Render for Stage {
         } else {
             Palette::dark()
         };
-        let font = window.text_style().font();
+        let fonts = Fonts {
+            interface: window.text_style().font(),
+            code: ThemeSettings::get_global(cx).buffer_font.clone(),
+        };
         let missing = self.drawing.not_drawn().first().map(|missing| {
             let others = self.drawing.not_drawn().len() - 1;
             let more = if others > 0 {
@@ -524,7 +558,7 @@ impl Render for Stage {
                     .w_full()
                     .max_h(relative(1.))
                     .relative()
-                    .child(self.picture(palette, font))
+                    .child(self.picture(palette, fonts))
                     .children(self.cover(palette, cx)),
             )
             .children(missing.map(|text| Label::new(text).color(Color::Warning)))

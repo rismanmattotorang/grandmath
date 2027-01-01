@@ -4,11 +4,14 @@
 //! formulas. [`Drawing::frame`] then says where everything is at a tick, from `(scene,
 //! tick)` alone (`GM-SCENE-2`), and [`paint`] puts that frame on the screen.
 
+mod code;
+mod composite;
 mod formula;
 mod frame;
 mod geometry;
 mod paint;
 
-pub use frame::{Drawing, Frame, NotDrawn, Placed};
+pub use code::Piece;
+pub use frame::{Align, Drawing, Face, Frame, NotDrawn, Placed};
 pub use geometry::{Affine, Outline, Segment, Vector};
-pub use paint::{Palette, paint};
+pub use paint::{Fonts, Palette, on_screen, paint};

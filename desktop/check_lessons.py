@@ -10,7 +10,7 @@ import argparse, os, pathlib, re, subprocess, sys, tempfile, time
 GCD = ".elan/toolchains/leanprover--lean4---v4.34.1/src/lean/Init/Data/Nat/Gcd.lean"
 
 class App:
-    def __init__(self, binary, home, pictures):
+    def __init__(self, binary, home, pictures, arguments=()):
         self.home, self.pictures, self.seen = home, pictures, 0
         reader, writer = os.pipe()
         self.display = subprocess.Popen(["Xvfb", "-displayfd", str(writer), "-screen", "0", "1280x800x24"], pass_fds=[writer], stderr=subprocess.DEVNULL)
@@ -18,8 +18,8 @@ class App:
         runtime = home / "runtime"; runtime.mkdir(mode=0o700)
         self.environment = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k != "WAYLAND_DISPLAY"} | {
             "HOME": str(home), "DISPLAY": ":" + os.read(reader, 16).decode().strip(),
-            "XDG_RUNTIME_DIR": str(runtime), "ZED_LOG": "info,gm_panel=debug"}
-        self.process = subprocess.Popen([binary], env=self.environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            "XDG_RUNTIME_DIR": str(runtime), "ZED_LOG": os.environ.get("GM_LOG", "info,gm_panel=debug")}
+        self.process = subprocess.Popen([binary, *arguments], env=self.environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def log(self):
         file = next(self.home.rglob("GrandMath.log"), None)
@@ -35,6 +35,13 @@ class App:
             time.sleep(0.05)
         sys.exit(f"failed: {what}\n{self.log()[-3000:]}")
 
+    def opened(self, what):
+        """Waits for the window and gives it the keyboard, which a window manager would do.
+        Without that GPUI counts the window as inactive, and no pane learns that it is used."""
+        self.expect("the first window is open", what); time.sleep(1)
+        found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "."], env=self.environment, capture_output=True, text=True).stdout.split()
+        self.do("windowfocus", "--sync", found[-1]); time.sleep(0.5)
+
     def do(self, *arguments): subprocess.run(["xdotool", *map(str, arguments)], env=self.environment, check=True)
 
     def picture(self, name):
@@ -44,8 +51,7 @@ class App:
         self.process.terminate(); self.process.wait(10); self.display.terminate()
 
 def check(app):
-    app.expect("the first window is open", "the window opens")
-    time.sleep(1.5); app.picture("start")
+    app.opened("the window opens"); app.picture("start")
     app.do("mousemove", 790, 200, "click", 1)
     app.expect(r"euclid-gcd-48-18 stopped at 1999", "a click starts the lesson, and it waits at the question")
     app.picture("question")
@@ -95,4 +101,4 @@ def main():
         finally: app.close()
     print("ok: every lesson check passed")
 
-main()
+if __name__ == "__main__": main()

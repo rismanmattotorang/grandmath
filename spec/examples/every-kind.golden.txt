@@ -1,0 +1,6 @@
+ok: every-kind nodes=6 tracks=7 steps=3
+{"t":0,"values":{"code.draw":0,"matrix.opacity":0,"graph.draw":0,"line.draw":0,"bar.draw":0,"dots.opacity":0,"matrix.scale":800}}
+{"t":700,"values":{"code.draw":466,"matrix.opacity":0,"graph.draw":0,"line.draw":0,"bar.draw":0,"dots.opacity":0,"matrix.scale":800}}
+{"t":1700,"values":{"code.draw":1000,"matrix.opacity":500,"graph.draw":0,"line.draw":0,"bar.draw":0,"dots.opacity":0,"matrix.scale":900}}
+{"t":3500,"values":{"code.draw":1000,"matrix.opacity":1000,"graph.draw":1000,"line.draw":500,"bar.draw":0,"dots.opacity":0,"matrix.scale":1000}}
+{"t":6000,"values":{"code.draw":1000,"matrix.opacity":1000,"graph.draw":1000,"line.draw":1000,"bar.draw":1000,"dots.opacity":1000,"matrix.scale":1000}}

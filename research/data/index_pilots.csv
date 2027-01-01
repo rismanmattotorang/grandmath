@@ -1,0 +1,24 @@
+# research/index_pilots.py, 1 January 2027, 4-core cloud machine, other programs running; commits as in SPECS.md section 9
+library,measure,value
+riemann-hypothesis,first_scan_s,0.1
+riemann-hypothesis,second_scan_s,0.0
+riemann-hypothesis,open_and_search_s,0.00
+riemann-hypothesis,index_mb,1
+# riemann-hypothesis: modules=826 imports=3606 declarations=24594 lines=480471 read=826
+# riemann-hypothesis: modules=826 imports=3606 declarations=24594 lines=480471 read=0
+# riemann-hypothesis: scenes=824 with problems=0
+gln,first_scan_s,10.0
+gln,second_scan_s,1.2
+gln,open_and_search_s,0.18
+gln,index_mb,118
+# gln: modules=129497 imports=344046 declarations=1552814 lines=18331644 read=129497
+# gln: modules=129497 imports=344046 declarations=1552814 lines=18331644 read=0
+# gln: scenes=804 with problems=0
+openai-math,first_scan_s,26.5
+openai-math,second_scan_s,3.5
+openai-math,open_and_search_s,0.62
+openai-math,index_mb,551
+# openai-math: modules=350086 imports=1014724 declarations=7354743 lines=66106294 read=350086
+# openai-math: modules=350086 imports=1014724 declarations=7354743 lines=66106294 read=0
+# openai-math: scenes=797 with problems=0
+all,peak_memory_mb,1962

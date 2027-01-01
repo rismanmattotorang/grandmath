@@ -2,16 +2,23 @@
 
 mod anchor;
 mod atlas;
+mod catalog;
+mod declaration;
+pub mod lean;
+mod library;
+mod map;
 mod playhead;
 mod stage;
 
 pub use atlas::Atlas;
-pub use stage::Stage;
+pub use catalog::Catalog;
+pub use map::MapView;
+pub use stage::{Opening, Stage};
 
 use std::sync::Arc;
 
 use gm_scene::Scene;
-use gpui::{App, Context, Window, actions};
+use gpui::{App, Context, KeyBinding, Window, actions};
 use workspace::Workspace;
 
 actions!(
@@ -21,6 +28,16 @@ actions!(
         ToggleAtlas,
         /// Opens the first lesson.
         OpenStage,
+        /// Animates the declaration under the cursor.
+        AnimateDeclaration,
+        /// Adds a repository by its address.
+        AddRepository,
+        /// Uses a folder of yours as a library. It is only read.
+        AttachFolder,
+        /// Shows or hides the Lens.
+        ToggleLens,
+        /// Builds the files that this Lean file imports, after a question.
+        BuildImports,
         /// Plays or pauses the scene.
         TogglePlay,
         /// Goes to the next step of the scene.
@@ -47,9 +64,39 @@ pub fn init(cx: &mut App) {
         workspace.register_action(|workspace, _: &OpenStage, window, cx| {
             open_first_scene(workspace, window, cx);
         });
+        workspace.register_action(|workspace, _: &ToggleLens, window, cx| {
+            workspace.toggle_panel_focus::<lean::Lens>(window, cx);
+        });
+        workspace.register_action(|workspace, _: &BuildImports, window, cx| {
+            if let Some(lens) = workspace.panel::<lean::Lens>(cx) {
+                // The Lens reads the workspace, which is busy until this action ends.
+                window.defer(cx, move |window, cx| {
+                    lens.update(cx, |lens, cx| lens.build_imports(window, cx));
+                });
+            }
+        });
+        workspace.register_action(|workspace, _: &AnimateDeclaration, window, cx| {
+            declaration::animate_at_cursor(workspace, window, cx);
+        });
+        workspace.register_action(|workspace, _: &AddRepository, window, cx| {
+            if let Some(atlas) = workspace.focus_panel::<Atlas>(window, cx) {
+                atlas.update(cx, |atlas, cx| atlas.ask_for_address(window, cx));
+            }
+        });
+        workspace.register_action(|workspace, _: &AttachFolder, window, cx| {
+            atlas::ask_for_folder(workspace, window, cx);
+        });
     })
     .detach();
+    atlas::bind_keys(cx);
     stage::bind_keys(cx);
+    map::bind_keys(cx);
+    let animate = if cfg!(target_os = "macos") {
+        "cmd-alt-a"
+    } else {
+        "ctrl-alt-a"
+    };
+    cx.bind_keys([KeyBinding::new(animate, AnimateDeclaration, Some("Editor"))]);
 }
 
 /// Opens the first lesson.
@@ -59,7 +106,7 @@ pub fn open_first_scene(
     cx: &mut Context<Workspace>,
 ) {
     match Scene::from_json(LESSONS[0]) {
-        Ok(scene) => Stage::open(workspace, Arc::new(scene), false, window, cx),
+        Ok(scene) => Stage::open(workspace, Arc::new(scene), Opening::Still, window, cx),
         Err(error) => workspace.show_error(error.to_string(), cx),
     }
 }

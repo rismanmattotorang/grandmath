@@ -28,6 +28,8 @@ cd desktop && cargo run
 cd desktop && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 cd desktop && python3 check_window.py target/debug/grandmath
 cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
+cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
+python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
 cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 
 # React, once it exists (phase 3)

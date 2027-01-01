@@ -1,0 +1,24 @@
+[[repo]]
+id = "riemann-hypothesis"
+title = "Riemann hypothesis"
+url = "https://github.com/leanprover-community/riemann-hypothesis"
+rev = "cd181234705059a5719c24808d66945e79a23cab"
+track = "main"
+index = ["comparator.json", "CONTENTS.md"]
+
+[[repo]]
+id = "gln"
+title = "gln"
+url = "https://github.com/constantterm/gln"
+rev = "9924a353b78b2920c20fdf585ae0e302d6206451"
+track = "main"
+index = ["comparator.json"]
+
+[[repo]]
+id = "openai-math"
+title = "openai/math"
+url = "https://github.com/openai/math"
+rev = "a2bbc6fd79ca59f967fa6599169d1e688ca75185"
+track = "main"
+lean_root = "lean"
+index = ["lean/formalization.yaml", "lean/ComparatorChallenges/*.json"]

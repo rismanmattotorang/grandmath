@@ -33,24 +33,25 @@ Written from the request of 1 January 2027, and made exact.
 - [x] The Atlas lists the lessons
 - [x] Name, colours, font and icon; light and dark themes with checked contrast
 - [x] Drawing 2,000 moving nodes within 8.3 ms, measured to the hand-over to the graphics card
-- [ ] A Mac app to open with a double click, for both kinds of Mac
-- [ ] **Gate G1**: `desktop/check_lessons.py`, `GM-PERF-1` on a Mac, `GM-PERF-2`
+- [x] A Mac app to open with a double click, for both kinds of Mac
+- [x] **Gate G1**: `desktop/check_lessons.py`, `GM-PERF-1` on a Mac, `GM-PERF-2`
 
 ## Phase 2: the Lean route
 
 Root first: the repositories and the index feed everything else here.
 
-- [ ] `gm_repos`: registry, clone, attach a local folder read-only, update by verify and swap, prune
-- [ ] `gm_index`: scan modules and declarations, store them, search, incremental rescan
-- [ ] `lean/extractor` and `gm_extract`: one build for each toolchain, types, axioms and uses
-- [ ] `gm_layout`: layers, crossings, clusters that open within a node budget
-- [ ] `gm_author`: `T-statement`, `T-proof`, `T-recursion`, as functions of typed parameters, and the layout check
-- [ ] `gm_native` draws `code`, `graph`, `matrix` and `chart`
-- [ ] Lean in the editor: colours, language server, goals beside the code, abbreviations
-- [ ] Atlas: libraries, modules and declarations, search, and a map that zooms
-- [ ] `AnimateDeclaration` from the editor and the Atlas
-- [ ] The map of the Riemann hypothesis proof (scene C8)
-- [ ] **Gate G2** and the sweep
+- [x] `gm_repos`: registry, clone, attach a local folder read-only, update by verify and swap, prune
+- [x] `gm_index`: scan modules and declarations, store them, search, incremental rescan
+- [x] `lean/extractor` and `gm_extract`: one build for each toolchain, types, axioms and uses
+- [x] `gm_layout`: layers, crossings, clusters that open within a node budget
+- [x] `gm_author`: `T-statement`, `T-proof`, `T-recursion`, as functions of typed parameters, and the layout check
+- [x] `gm_native` draws `code`, `graph`, `matrix` and `chart`
+- [x] Lean in the editor: colours, language server, goals beside the code, abbreviations
+- [x] Atlas: libraries, modules and declarations, search, and a map that zooms
+- [x] `AnimateDeclaration` from the editor and the Atlas
+- [x] The map of the Riemann hypothesis proof (scene C8)
+- [x] A recursion with the learner's own inputs, run by Lean
+- [x] **Gate G2** and the sweep: `research/index_pilots.py` on the three libraries, `desktop/check_atlas.py` in a real window, and the stopped update in the tests of `gm_repos`
 
 ## Phase 3: React, AI, devices
 
