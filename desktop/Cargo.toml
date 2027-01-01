@@ -18,6 +18,7 @@ gm_panel = { path = "gm_panel" }
 gm_scene = { path = "../crates/gm_scene" }
 anyhow = "1"
 futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
 # TeX layout with KaTeX's metrics and fonts. Pinned together: they share types.
 ratex-font = "=0.1.16"

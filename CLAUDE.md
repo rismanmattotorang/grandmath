@@ -1,6 +1,6 @@
 # Working on GrandMath
 
-GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
+GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract and `ROADMAP.md` is the order of work. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
 
 ## Commands
 
@@ -27,6 +27,8 @@ cargo build -p gm_cli && python3 spec/differential.py target/debug/grandmath-cli
 cd desktop && cargo run
 cd desktop && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 cd desktop && python3 check_window.py target/debug/grandmath
+cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
+cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 
 # React, once it exists (phase 3)
 npm ci && npm run typecheck && npm test
@@ -39,6 +41,7 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 | Path | Content |
 |---|---|
 | `desktop/grandmath`, `desktop/gm_panel` | The app, a Cargo workspace of its own. The only crates that may link Zed's GPL crates |
+| `desktop/gm_native` | Paints scenes with GPUI. No Zed crate |
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |

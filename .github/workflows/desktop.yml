@@ -1,10 +1,10 @@
 name: desktop
 on:
   pull_request:
-    paths: ["desktop/**", "crates/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "crates/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 concurrency:
@@ -31,7 +31,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang cmake lld libasound2-dev libfontconfig-dev libglib2.0-dev libsqlite3-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev mesa-vulkan-drivers libvulkan1 xvfb
+          sudo apt-get install -y -q clang cmake lld libasound2-dev libfontconfig-dev libglib2.0-dev libsqlite3-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev mesa-vulkan-drivers libvulkan1 xvfb xdotool imagemagick
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop
@@ -42,6 +42,15 @@ jobs:
       - run: cargo build --locked
       - name: Open a window (gate G0)
         run: python3 check_window.py target/debug/grandmath --picture window.png
+      - name: Play the lessons (gate G1)
+        if: runner.os == 'Linux'
+        run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: lessons
+          path: desktop/lessons
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

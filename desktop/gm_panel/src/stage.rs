@@ -15,7 +15,7 @@ use ui::{IconButtonShape, Tooltip, prelude::*};
 use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
-use crate::{StepBack, StepForward, TogglePlay, anchor};
+use crate::{OpenSource, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
 
@@ -24,6 +24,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("space", TogglePlay, Some(CONTEXT)),
         KeyBinding::new("right", StepForward, Some(CONTEXT)),
         KeyBinding::new("left", StepBack, Some(CONTEXT)),
+        KeyBinding::new("enter", OpenSource, Some(CONTEXT)),
     ]);
 }
 
@@ -53,23 +54,34 @@ impl Stage {
         }
     }
 
-    /// Shows `scene` in the active pane, in the tab it already has if there is one.
+    /// Shows `scene` in the active pane, in the tab it already has if there is one, and plays
+    /// it if `play` is set.
     pub fn open(
         workspace: &mut Workspace,
         scene: Arc<Scene>,
+        play: bool,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) {
         let open = workspace
             .items_of_type::<Self>(cx)
             .find(|stage| stage.read(cx).scene().id == scene.id);
-        if let Some(stage) = open {
+        let stage = if let Some(stage) = open {
             workspace.activate_item(&stage, true, true, window, cx);
-            return;
+            stage
+        } else {
+            let handle = cx.entity().downgrade();
+            let stage = cx.new(|cx| Self::new(scene, handle, cx));
+            workspace.add_item_to_active_pane(Box::new(stage.clone()), None, true, window, cx);
+            stage
+        };
+        if play {
+            stage.update(cx, |stage, cx| {
+                if !stage.playhead.is_playing() {
+                    stage.toggle_play(&TogglePlay, window, cx);
+                }
+            });
         }
-        let handle = cx.entity().downgrade();
-        let stage = cx.new(|cx| Self::new(scene, handle, cx));
-        workspace.add_item_to_active_pane(Box::new(stage), None, true, window, cx);
     }
 
     fn scene(&self) -> &Arc<Scene> {
@@ -89,6 +101,7 @@ impl Stage {
             tick
         };
         self.playhead.seek(tick);
+        log::debug!("{} is at {}", self.scene().id, self.playhead.tick());
         self.notice = None;
         cx.notify();
     }
@@ -118,7 +131,7 @@ impl Stage {
         self.seek(step_back(self.scene(), self.playhead.tick()), cx);
     }
 
-    fn open_anchor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_source(&mut self, _: &OpenSource, window: &mut Window, cx: &mut Context<Self>) {
         let Some(anchor) = self.step().and_then(|step| step.anchor.clone()) else {
             return;
         };
@@ -159,6 +172,7 @@ impl Stage {
                     if let Some(editor) = item.downcast::<Editor>() {
                         editor.update(cx, |editor, cx| {
                             let row = anchor::row(&anchor, &editor.text(cx));
+                            log::debug!("{} opened at line {}", anchor.path, row + 1);
                             editor.go_to_singleton_buffer_point(
                                 language::Point::new(row, 0),
                                 window,
@@ -206,7 +220,6 @@ impl Stage {
             .map(|step| share(step.t))
             .collect();
         let position = share(self.playhead.tick());
-        let scrubbing = self.scrubbing;
         let this = cx.entity().downgrade();
         let tick_at = move |x: Pixels, bounds: Bounds<Pixels>| {
             let share = ((x - bounds.left()) / bounds.size.width).clamp(0., 1.);
@@ -253,24 +266,30 @@ impl Stage {
                         }
                     }
                 });
-                if scrubbing {
-                    window.on_mouse_event({
-                        let this = this.clone();
-                        move |event: &MouseMoveEvent, _, _, cx| {
-                            this.update(cx, |this, cx| {
-                                this.seek(tick_at(event.position.x, bounds), cx);
-                            })
-                            .ok();
+                // Always listening, because a quick drag can move before the next frame.
+                window.on_mouse_event({
+                    let this = this.clone();
+                    move |event: &MouseMoveEvent, phase, _, cx| {
+                        if phase != DispatchPhase::Capture {
+                            return;
                         }
-                    });
-                    window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
                         this.update(cx, |this, cx| {
-                            this.scrubbing = false;
-                            cx.notify();
+                            if this.scrubbing {
+                                this.seek(tick_at(event.position.x, bounds), cx);
+                            }
                         })
                         .ok();
-                    });
-                }
+                    }
+                });
+                window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
+                    this.update(cx, |this, cx| {
+                        if this.scrubbing {
+                            this.scrubbing = false;
+                            cx.notify();
+                        }
+                    })
+                    .ok();
+                });
             },
         )
         .size_full();
@@ -333,7 +352,9 @@ impl Stage {
             let name = anchor.declaration.as_ref().unwrap_or(&anchor.path);
             Button::new("open-anchor", format!("Open {name}"))
                 .style(ButtonStyle::Outlined)
-                .on_click(cx.listener(|this, _, window, cx| this.open_anchor(window, cx)))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_source(&OpenSource, window, cx);
+                }))
         });
         Some(
             v_flex()
@@ -347,12 +368,79 @@ impl Stage {
                 )
                 .child(Headline::new(step.title.clone()).size(HeadlineSize::Small))
                 .children(step.say.clone().map(Label::new))
-                .children(step.ask.as_ref().map(|ask| {
-                    let waiting = self.playhead.is_waiting();
-                    let hint = if waiting { " Press play to see." } else { "" };
-                    Label::new(format!("{ask}{hint}")).color(Color::Accent)
-                }))
+                .children(step.ask.as_ref().map(|ask| self.question(ask.clone(), cx)))
                 .children(anchor.map(|button| h_flex().child(button)))
+                .into_any_element(),
+        )
+    }
+}
+
+impl Stage {
+    /// A question stands out, and while playback waits for it the way on is next to it.
+    fn question(&self, ask: String, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = cx.theme().colors();
+        h_flex()
+            .gap_3()
+            .py_1()
+            .pl_3()
+            .border_l_2()
+            .border_color(colors.border_focused)
+            .child(Label::new(ask).color(Color::Accent))
+            .when(self.playhead.is_waiting(), |row| {
+                row.child(
+                    Button::new("show-answer", "Show me")
+                        .style(ButtonStyle::Outlined)
+                        .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.toggle_play(&TogglePlay, window, cx);
+                        })),
+                )
+            })
+    }
+
+    /// At the start the picture is empty, so the way to begin is put where it will be.
+    fn cover(&self, palette: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.playhead.is_playing() || self.playhead.tick() > 0 || self.scrubbing {
+            return None;
+        }
+        let colors = cx.theme().colors();
+        Some(
+            v_flex()
+                .id("start")
+                .absolute()
+                .inset_0()
+                .items_center()
+                .justify_center()
+                .gap_3()
+                .cursor_pointer()
+                .child(
+                    h_flex()
+                        .size(px(72.))
+                        .justify_center()
+                        .rounded_full()
+                        .bg(palette.accent)
+                        .child(
+                            Icon::new(IconName::PlayFilled)
+                                .size(IconSize::XLarge)
+                                .color(Color::Custom(Palette::light().ink)),
+                        ),
+                )
+                .child(Headline::new(self.scene().title.clone()))
+                .children(self.scene().summary.clone().map(|summary| {
+                    div()
+                        .max_w(px(520.))
+                        .text_center()
+                        .text_color(colors.text_muted)
+                        .child(summary)
+                }))
+                .child(
+                    Label::new("Space plays and pauses. The arrow keys move one step.")
+                        .size(LabelSize::Small)
+                        .color(Color::Muted),
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_play(&TogglePlay, window, cx);
+                }))
                 .into_any_element(),
         )
     }
@@ -395,7 +483,11 @@ impl Item for Stage {
 
 impl Render for Stage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let was_playing = self.playhead.is_playing();
         self.playhead.advance(cx.background_executor().now());
+        if was_playing && !self.playhead.is_playing() {
+            log::debug!("{} stopped at {}", self.scene().id, self.playhead.tick());
+        }
         if self.playhead.is_playing() {
             window.request_animation_frame();
         }
@@ -420,6 +512,7 @@ impl Render for Stage {
             .on_action(cx.listener(Self::toggle_play))
             .on_action(cx.listener(Self::step_forward))
             .on_action(cx.listener(Self::step_back))
+            .on_action(cx.listener(Self::open_source))
             .size_full()
             .p_4()
             .gap_3()
@@ -430,7 +523,9 @@ impl Render for Stage {
                     .min_h_0()
                     .w_full()
                     .max_h(relative(1.))
-                    .child(self.picture(palette, font)),
+                    .relative()
+                    .child(self.picture(palette, font))
+                    .children(self.cover(palette, cx)),
             )
             .children(missing.map(|text| Label::new(text).color(Color::Warning)))
             .children(

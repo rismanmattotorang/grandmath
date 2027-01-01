@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod arguments;
+mod brand;
 mod network;
 
 use std::path::PathBuf;
@@ -126,6 +127,7 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
             let telemetry = defaults.telemetry.get_or_insert_default();
             telemetry.diagnostics = Some(false);
             telemetry.metrics = Some(false);
+            brand::choose(&mut defaults.theme);
         });
         store.watch_settings_files(fs.clone(), cx, |_, result, _| {
             if let Some(error) = result.parse_error() {
@@ -165,6 +167,7 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
 
     theme_settings::init(theme::LoadThemes::All(Box::new(Assets)), cx);
     Assets.load_fonts(cx)?;
+    brand::load(cx)?;
     editor::init(cx);
     workspace::init(app_state.clone(), cx);
     gm_panel::init(cx);
@@ -230,6 +233,7 @@ fn build_window_options(display: Option<Uuid>, cx: &mut App) -> WindowOptions {
         ))),
         display_id,
         app_id: Some(IDENTIFIER.into()),
+        icon: brand::window_icon(),
         ..WindowOptions::default()
     }
 }

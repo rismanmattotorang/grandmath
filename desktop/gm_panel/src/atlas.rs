@@ -98,7 +98,7 @@ impl Render for Atlas {
             .iter()
             .enumerate()
             .map(|(index, lesson)| match lesson {
-                Ok(scene) => self.lesson(index, scene).into_any_element(),
+                Ok(scene) => self.lesson(index, scene, cx).into_any_element(),
                 Err(error) => Label::new(format!("This scene cannot be shown. {error}"))
                     .color(Color::Error)
                     .into_any_element(),
@@ -118,11 +118,24 @@ impl Render for Atlas {
 }
 
 impl Atlas {
-    fn lesson(&self, index: usize, scene: &Arc<Scene>) -> impl IntoElement {
+    fn lesson(&self, index: usize, scene: &Arc<Scene>, cx: &App) -> impl IntoElement {
         let (workspace, opened) = (self.workspace.clone(), scene.clone());
+        let colors = cx.theme().colors();
+        let length = format!(
+            "{} steps, {} s",
+            scene.steps.len(),
+            scene.duration.div_euclid(1000)
+        );
         v_flex()
+            .id(("open-lesson", index))
+            .p_3()
             .gap_1()
-            .pb_3()
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.editor_background)
+            .cursor_pointer()
+            .hover(|card| card.border_color(colors.border_focused))
             .child(Label::new(scene.title.clone()))
             .children(scene.summary.clone().map(|summary| {
                 Label::new(summary)
@@ -130,22 +143,31 @@ impl Atlas {
                     .size(LabelSize::Small)
             }))
             .child(
-                Label::new(scene.source.status.label())
-                    .color(Color::Accent)
-                    .size(LabelSize::Small),
+                h_flex()
+                    .pt_1()
+                    .gap_2()
+                    .child(
+                        Icon::new(IconName::PlayFilled)
+                            .size(IconSize::XSmall)
+                            .color(Color::Accent),
+                    )
+                    .child(
+                        Label::new(length)
+                            .size(LabelSize::Small)
+                            .color(Color::Accent),
+                    ),
             )
             .child(
-                h_flex().child(
-                    Button::new(("open-lesson", index), "Play")
-                        .style(ButtonStyle::Outlined)
-                        .on_click(move |_, window, cx| {
-                            workspace
-                                .update(cx, |workspace, cx| {
-                                    Stage::open(workspace, opened.clone(), window, cx);
-                                })
-                                .ok();
-                        }),
-                ),
+                Label::new(scene.source.status.label())
+                    .color(Color::Muted)
+                    .size(LabelSize::XSmall),
             )
+            .on_click(move |_, window, cx| {
+                workspace
+                    .update(cx, |workspace, cx| {
+                        Stage::open(workspace, opened.clone(), true, window, cx);
+                    })
+                    .ok();
+            })
     }
 }

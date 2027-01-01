@@ -27,6 +27,8 @@ actions!(
         StepForward,
         /// Goes to the start of this step, or to the step before.
         StepBack,
+        /// Opens the source code that this step is about.
+        OpenSource,
     ]
 );
 
@@ -57,7 +59,7 @@ pub fn open_first_scene(
     cx: &mut Context<Workspace>,
 ) {
     match Scene::from_json(LESSONS[0]) {
-        Ok(scene) => Stage::open(workspace, Arc::new(scene), window, cx),
+        Ok(scene) => Stage::open(workspace, Arc::new(scene), false, window, cx),
         Err(error) => workspace.show_error(error.to_string(), cx),
     }
 }

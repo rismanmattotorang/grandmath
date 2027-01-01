@@ -4,6 +4,7 @@
 |---|---|
 | Everything written for GrandMath in this repository: every crate, the React package, the Lean extractor, documents | MIT, see [LICENSE](LICENSE) |
 | Zed crates that the desktop app links, such as `workspace`, `editor` and `project` | GPL-3.0-or-later, owned by Zed Industries and contributors |
+| The Lexend font in `brand/fonts` and KaTeX's fonts in the app | SIL Open Font License 1.1, see [brand/fonts/OFL.txt](brand/fonts/OFL.txt) |
 | GPUI and Zed's `extension_api` | Apache-2.0 |
 | **The built GrandMath desktop app**, because it links Zed's GPL crates | GPL-3.0-or-later as a whole, see [LICENSES/GPL-3.0-or-later.txt](LICENSES/GPL-3.0-or-later.txt) |
 | GrandMath Studio, the React package, the command-line tool and the library crates, which link no Zed GPL crate | MIT, plus the notices of their own dependencies |

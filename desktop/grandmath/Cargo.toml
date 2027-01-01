@@ -19,6 +19,7 @@ gm_panel.workspace = true
 gpui.workspace = true
 gpui_platform = { workspace = true, features = ["font-kit", "wayland", "x11"] }
 http_client.workspace = true
+image.workspace = true
 language.workspace = true
 log.workspace = true
 open_path_prompt.workspace = true

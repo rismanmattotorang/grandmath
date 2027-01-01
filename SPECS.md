@@ -27,7 +27,7 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 
 | Id | Decision | Support |
 |---|---|---|
-| D1 | Build an **overlay**: our own binary crate links Zed's crates at a pinned commit. Do not edit Zed's tree. | Proved: `overlay_conflict_free`. Measured: 142 of 1,179 upstream commits in three months touched a file an in-tree fork would edit. Measured: the overlay links and opens a window on Linux; macOS is checked in CI (gate G0) |
+| D1 | Build an **overlay**: our own binary crate links Zed's crates at a pinned commit. Do not edit Zed's tree. | Proved: `overlay_conflict_free`. Measured: 142 of 1,179 upstream commits in three months touched a file an in-tree fork would edit. Measured: the overlay links and opens a window on Linux; macOS and Linux both open the window in CI (gate G0) |
 | D2 | A plain Zed extension is not enough for the stage. Offer one only as a launcher for Studio. | Proved: `effect_confined`, applied to extension API 0.8.0, which imports no drawing function |
 | D3 | Keep only the dependency closure of the components we need. | Proved: `closure_least`. Measured: 222 to 164 workspace crates |
 | D4 | One scene document, two renderers. Numbers are integers, evaluation is integer arithmetic. | Proved: `round_trip`, `enc_injective`, `lerp_bounds` |
@@ -42,6 +42,10 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D13 | The processor is always available; a device is used only above a measured size. | Proved: `pick_optimal`, `offload_iff`, `chunked_reduce`. Measured: threads pay above 16,000 to 64,000 nodes |
 | D14 | GrandMath code is MIT. The built desktop app is GPL-3.0-or-later. | Licence texts; see `LICENSING.md` |
 | D15 | The desktop app is a second Cargo workspace, `desktop/`. | Cargo shares one patch table, one lockfile and one set of features in a workspace. Apart, the MIT crates build in seconds and cannot pick up a Zed crate |
+| D16 | Formulas in the native stage are laid out by RaTeX and painted as outlines. | It is written in Rust under MIT and uses KaTeX's metrics and fonts, so the React stage shows the same formula. Checked on fractions, sums, roots, matrices and the symbols that the lessons use |
+| D17 | Code owns an agent's workflow: one loop, and tools without a shell or network. | Assumed, G3. See section 8.4 and after |
+| D18 | A model writes a storyboard; `gm_author` computes the scene. | Assumed, G3 |
+| D19 | In exercises the assistant gives hints before answers. | Assumed, G4 |
 
 ## 3. Architecture
 
@@ -82,14 +86,14 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_ai` | Provider clients, prompts, budgets | `reqwest`, `keyring`, `gm_scene` | MIT |
 | `gm_verify` | Proof gate and axiom report | `gm_extract` | MIT |
 | `gm_compute` | Backend probe, calibration, dispatch | `rayon`; `cubecl` behind a feature | MIT |
-| `gm_native` | Paints a scene with GPUI | `gpui`, `gm_scene`, a TeX renderer chosen in phase 1 | MIT |
+| `gm_native` | Paints a scene with GPUI | `gpui`, `gm_scene`, RaTeX (D16) | MIT |
 | `gm_web_host` | Serves and controls the React stage in a webview | `gpui`, `wry`, `gm_scene` | MIT |
 | `gm_cli` | `grandmath-cli`: the same functions without a window | core crates | MIT |
 | `lean/extractor` | Lean program that prints declarations as JSON lines | Lean core only | MIT |
 | `packages/stage` | React renderer `@grandmath/stage` | see section 6.2 | MIT |
 | `apps/studio` | Tauri shell around the stage | `packages/stage`, core crates | MIT |
 
-`grandmath` and `gm_panel` are in `desktop/`, the other crates in `crates/`.
+`grandmath`, `gm_panel`, `gm_native` and `gm_web_host` are in `desktop/`, because they link GPUI at Zed's commit. The other crates are in `crates/`.
 
 `GM-ARCH-1` Core crates must not depend on any crate of Zed's repository. `cargo deny` must enforce it.
 `GM-ARCH-2` Every core crate must compile and pass its tests without a display.
@@ -123,7 +127,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 **Not initialised:** `collab_ui`, `call`, `channel`, `notifications`, `auto_update`, `auto_update_ui`, `onboarding`, `feedback`, `crashes`, `debugger_ui`, `dap_adapters`, `dev_container`, `journal`, `repl`, `edit_prediction_ui`, `copilot_ui`, `web_search_providers`. Some remain linked because a kept crate depends on them. They must stay inactive.
 
 `GM-SHELL-7` No telemetry, no crash upload, no Zed sign-in and no update check against Zed's servers. Linking `workspace` is enough to send usage data: the first build tried to reach `api.zed.dev` at start, although nothing started telemetry. So the defaults turn it off, and the shared web client refuses `zed.dev`. `desktop/check_window.py` must show that a fresh start asks for no web address.
-`GM-SHELL-8` Name "GrandMath", bundle identifier `id.gaussian.grandmath`, icons and theme from `brand/`. The Zed name and logo must not appear except in credits. `brand/zed-overlay/` mirrors Zed's icon paths.
+`GM-SHELL-8` Name "GrandMath", bundle identifier `id.gaussian.grandmath`, icons, interface font and the themes GrandMath Light and GrandMath Dark from `brand/`. `brand/src/make_theme.py` stops if a text colour has too little contrast (`GM-A11Y-3`). The Zed name and logo must not appear except in credits. `brand/zed-overlay/` mirrors Zed's icon paths.
 
 ### 4.2 Languages
 
@@ -188,7 +192,7 @@ Before the first key the value is the first key's value; after the last, the las
 They include values out of range: `opacity` and `draw` lie in 0 to 1000, and `w`, `h`, `r` and `strokeWidth` are not negative, in node fields and in keys. Renderers do not clamp. Checking the keys is enough, because a tweened value stays between its two keys (`lerp_bounds`).
 `GM-SCENE-4` Limits: 16 MiB, 20,000 nodes, 50,000 tracks, 2³¹−1 ticks.
 `GM-SCENE-5` Unknown versions are refused. A new version ships with a migration and keeps version 1 readable.
-`GM-SCENE-6` Scenes are data. They hold no scripts, HTML or URLs. TeX is rendered with trust off.
+`GM-SCENE-6` Scenes are data. They hold no scripts, HTML or links to load. `source.repo` is text that is shown, never fetched. TeX is rendered with trust off.
 
 ### 5.3 Node kinds
 
@@ -203,6 +207,8 @@ They include values out of range: `opacity` and `draw` lie in 0 to 1000, and `w`
 | `chart` | `data.type`: `line`, `bar`, `scatter` or `heatmap`; `data.series` | core for `line`, `bar`, `scatter`; else extended. React draws charts with Nivo |
 | `surface3d` | `data.mesh`: vertices and triangles, or `data.grid`: heights | extended, drawn with react-three-fiber |
 
+**Places.** `x` and `y` are the top left corner of a `rect`, `text` and `math`, the centre of a `circle`, and the origin of the points of a `path` and of the children of a `group`. `rotate` and `scale` act around that place. Text does not turn. A missing `strokeWidth` is 2,000, a missing `size` is 24,000, and a missing `opacity`, `draw` or `scale` is 1,000. Later nodes are painted above earlier ones.
+
 ### 5.4 Control messages
 
 The host and a stage exchange JSON objects with a `type`. The host sends `load {scene}`, `seek {tick}`, `play {rate}`, `pause`, `theme {roles}`. The stage sends `ready {profile}`, `tick {tick}`, `select {node}`, `openAnchor {path,line,declaration}`, `error {message}`. Unknown types are ignored and logged.
@@ -212,6 +218,12 @@ The host and a stage exchange JSON objects with a `type`. The host sends `load {
 ### 6.1 Native: `gm_native`
 
 Paints in GPUI with `paint_quad`, `paint_path`, `paint_glyph` and `paint_svg`, and asks for frames with `request_animation_frame` only while playing. Draws the core profile on macOS, Windows and Linux. This is the default stage.
+
+In phase 1 it draws `group`, `rect`, `circle`, `path`, `text`, `math` and `arrow`. `code`, `graph`, `matrix` and `chart` follow in phase 2. Until then the stage says which part of a picture is missing.
+
+`GM-STAGE-1` Playback waits at the end of a step that asks a question, until the learner goes on.
+`GM-STAGE-2` Space plays and pauses, the left and right arrows move one step, and Enter opens the source of the step. The mouse can do all of this too.
+`GM-STAGE-3` An anchor opens only a file below an open project or below Lean's own library. A path that leaves the folder is refused.
 
 ### 6.2 React: `packages/stage`
 
@@ -397,7 +409,7 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 
 | Id | Target | How it is measured |
 |---|---|---|
-| `GM-PERF-1` | Frame time p95 ≤ 8.3 ms, p99 ≤ 16.7 ms with 2,000 painted nodes | `cargo bench -p gm_native`, and a recorded trace on the reference laptop |
+| `GM-PERF-1` | Frame time p95 ≤ 8.3 ms, p99 ≤ 16.7 ms with 2,000 painted nodes | `cargo bench -p gm_native` in `desktop/`; measured p95 6.8 ms and p99 7.6 ms to draw on a cloud machine. Handing the frame to the graphics card is measured on a Mac in CI, and on the reference laptop before release |
 | `GM-PERF-2` | Scene evaluation ≤ 20 ns per track of up to 8 keys | `cargo bench -p gm_scene`; measured 6.1 ns with 2 keys, 14.3 ns with 8 and 63 ns with 64, where the time goes to reading 38 MB of keys |
 | `GM-PERF-3` | `AnimateDeclaration` to first frame ≤ 300 ms when indexed | integration test |
 | `GM-PERF-4` | Cold start ≤ 1.5 s, no more than 1.2 × Zed of the same commit | script |
@@ -408,7 +420,7 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 | `GM-A11Y-2` | With reduced motion set, steps change without tweening | test |
 | `GM-A11Y-3` | Colour never carries meaning alone; text contrast is at least 4.5:1 | test |
 
-Targets are goals until their gate passes. Nobody has measured them on the application yet.
+Targets are goals until their gate passes. Measured numbers are in `research/data/`.
 
 ## 12. Learning content
 
@@ -471,7 +483,7 @@ C1 to C4 are played together in `spec/examples/riemann-squeeze.scene.json`, whic
 
 ## 13. Phases
 
-A phase ends when its gate passes, not on a date. Durations are planning estimates for two to three engineers.
+`ROADMAP.md` lists the tasks of each phase and their state. A phase ends when its gate passes, not on a date. Durations are planning estimates for two to three engineers.
 
 | Phase | Content | Gate |
 |---|---|---|
@@ -494,6 +506,8 @@ A phase ends when its gate passes, not on a date. Durations are planning estimat
 
 | Risk | Response |
 |---|---|
+| Lean code written by a model must run in a sandbox, and each system needs its own | Without a sandbox the Lean tools stay off (`GM-AGT-9`) |
+| A Lean statement can compile and say something else than was meant | The learner compares the two and decides (`GM-AGT-29`) |
 | Zed's crates are not published as a stable library | Pin; two-weekly bump; G0 fallback. Theorem `overlay_conflict_free` covers text conflicts only, not interface changes |
 | The overlay has not been built on Windows | Phase 5; the macOS and Linux builds run in CI from phase 0 |
 | Webview stacking and keyboard focus | Native stage is the default; React stage is optional inside the IDE |

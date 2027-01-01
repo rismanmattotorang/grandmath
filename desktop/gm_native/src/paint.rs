@@ -94,10 +94,36 @@ pub fn paint(
 ) {
     let fit = Fit::new(canvas, bounds);
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
-        for placed in &frame.placed {
-            paint_one(placed, fit, palette, font, window, cx);
+        for run in frame.placed.chunk_by(|a, b| batch(a) == batch(b)) {
+            let mut paint_run = |window: &mut Window| {
+                for placed in run {
+                    paint_one(placed, fit, palette, font, window, cx);
+                }
+            };
+            // GPUI finds an order for every layer. Shapes of one kind keep the order in which
+            // they are painted, so they can share a layer. Text mixes kinds and cannot.
+            if batch(&run[0]) == Batch::Text {
+                paint_run(window);
+            } else {
+                window.paint_layer(paint_run);
+            }
         }
     });
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Batch {
+    Quads,
+    Paths,
+    Text,
+}
+
+fn batch(placed: &Placed) -> Batch {
+    match placed {
+        Placed::Rectangle { .. } => Batch::Quads,
+        Placed::Fill { .. } | Placed::Stroke { .. } => Batch::Paths,
+        Placed::Text { .. } => Batch::Text,
+    }
 }
 
 fn paint_one(
@@ -112,6 +138,7 @@ fn paint_one(
         Placed::Rectangle {
             at,
             size: extent,
+            corner,
             fill,
             stroke,
             stroke_width,
@@ -127,7 +154,11 @@ fn paint_one(
             .dilate(width / 2.);
             window.paint_quad(quad(
                 bounds,
-                px(0.),
+                if *corner > 0. {
+                    px(corner * fit.scale) + width / 2.
+                } else {
+                    px(0.)
+                },
                 palette
                     .colour(*fill, *opacity)
                     .unwrap_or_else(gpui::transparent_black),

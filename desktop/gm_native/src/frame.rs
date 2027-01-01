@@ -43,10 +43,12 @@ pub struct Frame {
 /// One thing to paint, later ones on top.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Placed {
-    /// An upright rectangle with its whole outline, by far the most common shape.
+    /// An upright rectangle or a circle with its whole outline. GPUI draws these without
+    /// cutting them into triangles, which is several times faster than an outline.
     Rectangle {
         at: Vector,
         size: Vector,
+        corner: f32,
         fill: Role,
         stroke: Role,
         stroke_width: f32,
@@ -187,11 +189,26 @@ impl Drawing {
         let stroke = node.stroke.unwrap_or(Role::None);
         let stroke_width = state.stroke_width * place.scale();
         match node.kind {
+            Kind::Rect | Kind::Circle if fill == Role::None && stroke == Role::None => {}
             Kind::Rect if state.draw >= 1. && !place.is_turned() => {
                 let scale = place.scale();
                 frame.placed.push(Placed::Rectangle {
                     at: place.apply(Vector::default()),
                     size: Vector::new(state.size.x * scale, state.size.y * scale),
+                    corner: 0.,
+                    fill,
+                    stroke,
+                    stroke_width,
+                    opacity,
+                });
+            }
+            Kind::Circle if state.draw >= 1. => {
+                let radius = state.radius * place.scale();
+                let centre = place.apply(Vector::default());
+                frame.placed.push(Placed::Rectangle {
+                    at: Vector::new(centre.x - radius, centre.y - radius),
+                    size: Vector::new(radius * 2., radius * 2.),
+                    corner: radius,
                     fill,
                     stroke,
                     stroke_width,
@@ -435,6 +452,7 @@ mod tests {
             [Placed::Rectangle {
                 at: Vector::new(70., 0.),
                 size: Vector::new(10., 10.),
+                corner: 0.,
                 fill: Role::Teal,
                 stroke: Role::None,
                 stroke_width: 4000.,

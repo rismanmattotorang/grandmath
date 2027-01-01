@@ -17,3 +17,4 @@
 | `evaluate_track.csv` | `cargo bench -p gm_scene --bench evaluate` |
 | `evaluator_agreement.txt` | `python3 spec/differential.py target/debug/grandmath-cli 100` |
 | `desktop_build.txt` | `cargo build` in `desktop/`, as the file says |
+| `frame_time.csv` | `cargo bench -p gm_native --bench frame` in `desktop/` |
