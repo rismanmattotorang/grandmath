@@ -9,7 +9,7 @@ use crate::proof::{Dependencies, Dependency, proof};
 use crate::recursion::{Trace, recursion};
 use crate::statement::{is_theorem, last_part, statement};
 use crate::storyboard::scene;
-use crate::{AuthorError, Language, Subject};
+use crate::{AuthorError, Language, Picture, Subject};
 
 /// Where a library comes from, as the registry of repositories says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -33,17 +33,42 @@ pub fn declaration_scene(
     declaration: &Declaration,
     from: &Provenance,
 ) -> Result<Scene, AuthorError> {
+    let (subject, picture) = declaration_picture(library, declaration, from, None)?;
+    scene(&subject, picture)
+}
+
+/// The same before it has words, for a storyboard. `wanted` names the template; without it
+/// the one that fits is taken.
+pub fn declaration_picture(
+    library: &Library,
+    declaration: &Declaration,
+    from: &Provenance,
+    wanted: Option<Template>,
+) -> Result<(Subject, Picture), AuthorError> {
     let uses = library
         .uses(std::slice::from_ref(declaration))?
         .pop()
         .flatten()
         .ok_or_else(|| AuthorError::Changed(declaration.name.clone()))?;
     let subject = subject(library, declaration, &uses, from);
-    if is_theorem(&subject.word) && uses.in_statement.len() + uses.in_value.len() > 0 {
-        let dependencies = dependencies(library, declaration, uses)?;
-        return scene(&subject, proof(&subject, &dependencies)?);
-    }
-    scene(&subject, statement(&subject)?)
+    let fits = is_theorem(&subject.word) && uses.in_statement.len() + uses.in_value.len() > 0;
+    let template = wanted.unwrap_or(if fits {
+        Template::Proof
+    } else {
+        Template::Statement
+    });
+    let picture = match template {
+        Template::Proof => proof(&subject, &dependencies(library, declaration, uses)?)?,
+        Template::Statement => statement(&subject)?,
+    };
+    Ok((subject, picture))
+}
+
+/// The templates that need nothing but the index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Template {
+    Statement,
+    Proof,
 }
 
 /// The scene of the declaration at a line of a text that belongs to no library. Nothing if

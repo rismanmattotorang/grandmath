@@ -8,8 +8,9 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gm_ai::cases::{self, Exercise, Find, Guess, Tutor};
-use gm_ai::library::Folder;
 use gm_ai::{Assistant, Checker, Desk, Ending, State, Task, Usage, block_on};
+use gm_author::Provenance;
+use gm_desk::{Indexed, Templates};
 use gm_verify::Project;
 use gm_verify::text::Signature;
 use serde::Serialize;
@@ -19,7 +20,14 @@ use serde_json::json;
 use super::options::Options;
 use super::{Problem, World, dollars, lean, tell};
 
-const KINDS: [&str; 5] = ["goals", "guesses", "statements", "search", "tutor"];
+const KINDS: [&str; 6] = [
+    "goals",
+    "guesses",
+    "statements",
+    "search",
+    "storyboards",
+    "tutor",
+];
 /// In dollars. `--budget` changes it.
 const BUDGET: u64 = 10;
 
@@ -74,6 +82,14 @@ pub struct Dialogue {
     pub says: String,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wish {
+    pub id: String,
+    pub declaration: Option<String>,
+    pub wish: String,
+}
+
 pub fn read<T: DeserializeOwned>(folder: &Path, kind: &str) -> Result<Vec<T>, Problem> {
     let path = folder.join(format!("{kind}.json"));
     let bytes = std::fs::read(&path)
@@ -106,9 +122,13 @@ impl Goal {
 
 /// The declarations the search questions are about: those of Lean's own library, which is
 /// pinned by the toolchain.
-pub fn searched(project: &Project) -> Result<Folder, Problem> {
+pub fn searched(project: &Project) -> Result<Indexed, Problem> {
     let folder = project.toolchain.join("src/lean/Init");
-    Folder::read(&folder)
+    let from = Provenance {
+        repo: Some("Lean".into()),
+        ..Provenance::default()
+    };
+    Indexed::read(&folder, from)
         .map_err(|error| Problem::other(format!("cannot read {}: {error}", folder.display())))
 }
 
@@ -218,6 +238,20 @@ pub async fn search(task: &mut Task, desk: &Desk, item: &Question) -> Result<Out
     Ok(Outcome::new(outcome, place.is_some(), names.join(", ")))
 }
 
+/// A storyboard that gives a scene without the fallback. Whether the picture explains what
+/// was asked is for a person.
+pub async fn picture(task: &mut Task, desk: &Desk, item: &Wish) -> Result<Outcome, Ending> {
+    let drawing = match cases::draw(task, desk, item.declaration.as_deref(), &item.wish, None).await
+    {
+        Ok(drawing) => drawing,
+        Err(ending) => return ended(ending),
+    };
+    Ok(match drawing.storyboard {
+        Some(story) => Outcome::new("drawn", None, json!(story).to_string()),
+        None => Outcome::new("fallback", false, drawing.remarks.join("\n")),
+    })
+}
+
 pub async fn dialogue(
     task: &mut Task,
     desk: &Desk,
@@ -285,11 +319,12 @@ pub fn run(
     let model = settings.model().unwrap_or_default().to_owned();
     let project = Project::open(&root).map_err(Problem::other)?;
     let library = Arc::new(searched(&project)?);
+    let templates = Templates::new(Some(library.clone()), None);
     let goals: Vec<Goal> = read(folder, "goals")?;
     if !yes {
         return Ok(writeln!(
             output,
-            "This asks {} with {model} up to 100 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes. Storyboards are not run: this program has no templates yet.\nTo start: add --yes",
+            "This asks {} with {model} up to 120 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes.\nTo start: add --yes",
             settings.provider.label()
         )?);
     }
@@ -313,7 +348,7 @@ pub fn run(
     let desk = Desk {
         library,
         lean: Some(Arc::new(lean)),
-        author: None,
+        author: Some(Arc::new(templates)),
     };
     let mut session = Session {
         assistant,
@@ -349,6 +384,12 @@ pub fn run(
                 &read::<Question>(folder, kind)?,
                 |item| &item.id,
                 async |task, item| search(task, &desk, item).await,
+            )?,
+            "storyboards" => session.each(
+                kind,
+                &read::<Wish>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| picture(task, &desk, item).await,
             )?,
             _ => session.each(
                 kind,

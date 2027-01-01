@@ -5,13 +5,17 @@ use std::fmt::Write as _;
 use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
 use gm_ai::cases::{
     self, Blueprint, ChangeKind, ClaimFacts, Draft, Exercise, Explanation, Find, Guess, Level,
     Progress, RustFunction, Sentence, Subject, TopicKind, Tutor,
 };
 use gm_ai::library::{Folder, not_here};
+use gm_ai::storyboard::Storyboard;
 use gm_ai::{Desk, Ending, Settings, Task, block_on};
+use gm_desk::Tracer;
+use gm_extract::Consent;
 use gm_verify::text::Signature;
 use serde::Serialize;
 
@@ -135,6 +139,7 @@ pub fn run(
                 })
             })
         }
+        "draw" => draw(world, &settings, options, &folder, json, output),
         "finish" => {
             let file = options.word("The Lean file")?;
             let hole = options.hole()?;
@@ -305,11 +310,89 @@ pub fn run(
 }
 
 fn open(folder: &Path) -> Result<Desk, Problem> {
-    let (desk, missing) = desk(folder)?;
+    let (desk, missing) = desk(folder, None)?;
     if let Some(missing) = missing {
         eprintln!("· {missing}");
     }
     Ok(desk)
+}
+
+/// Draws an idea or a declaration (A3). `--run` is the learner's consent to run the
+/// library's own functions (`GM-EXT-5`).
+fn draw(
+    world: &World,
+    settings: &Settings,
+    mut options: Options<'_>,
+    folder: &Path,
+    json: bool,
+    output: &mut impl Write,
+) -> Result<(), Problem> {
+    let wish = options.word("What to draw")?;
+    let declaration = options.maybe_word();
+    let earlier: Option<Storyboard> = options
+        .take("change")
+        .map(|file| {
+            serde_json::from_str(&read(file)?)
+                .map_err(|error| Problem::other(format!("{file} is not a storyboard: {error}")))
+        })
+        .transpose()?;
+    let (write, story) = (options.take("write"), options.take("story"));
+    let run = options.is_on("run");
+    options.done()?;
+    let (desk, missing) = desk(folder, run.then(|| tracer(folder)).transpose()?)?;
+    if let Some(missing) = missing {
+        eprintln!("· {missing}");
+    }
+    if let Some(name) = declaration
+        && desk.library.declaration(name).is_none()
+    {
+        return Err(Problem::other(not_here(desk.library.as_ref(), name)));
+    }
+    let drawing = ask(world, settings, "draw", async |task| {
+        cases::draw(task, &desk, declaration, wish, earlier.as_ref()).await
+    })?;
+    if let Some(file) = write {
+        let scene = serde_json::to_string_pretty(&drawing.scene).map_err(Problem::other)?;
+        create(file, &scene)?;
+    }
+    if let (Some(file), Some(storyboard)) = (story, &drawing.storyboard) {
+        let text = serde_json::to_string_pretty(storyboard).map_err(Problem::other)?;
+        create(file, &text)?;
+    }
+    show(output, json, &drawing, |drawing| {
+        let mut text = format!("{}\n", drawing.scene.title);
+        for (number, step) in (1..).zip(&drawing.scene.steps) {
+            let changed = if drawing.changed_steps.contains(&number) {
+                " (changed)"
+            } else {
+                ""
+            };
+            let _ = write!(text, "\n{number}. {}{changed}", step.title);
+            for line in step.say.iter().chain(&step.ask) {
+                let _ = write!(text, "\n   {line}");
+            }
+        }
+        for remark in &drawing.remarks {
+            let _ = write!(text, "\n\nNot right yet: {remark}");
+        }
+        text
+    })
+}
+
+/// Lean for the calls of a recursion, in the library's own folder.
+fn tracer(folder: &Path) -> Result<Tracer, Problem> {
+    static NEVER: AtomicBool = AtomicBool::new(false);
+    let root = folder
+        .canonicalize()
+        .map_err(|error| Problem::other(format!("cannot read {}: {error}", folder.display())))?;
+    let scratch = std::env::temp_dir().join(format!("grandmath-trace-{}", std::process::id()));
+    Ok(Box::new(move |module, function, arguments| {
+        let consent = Consent::given_for(&root);
+        let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+        gm_extract::Lean::new(&consent, &root, &scratch, &NEVER)
+            .and_then(|lean| lean.trace(module, function, &arguments))
+            .map_err(|error| error.to_string())
+    }))
 }
 
 fn prelude(options: &mut Options<'_>) -> Result<String, Problem> {

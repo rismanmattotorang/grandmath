@@ -9,11 +9,11 @@
 | `statements.json` | A claim in words, half with a known trap | The draft is the reference by definition. Others are read by a person |
 | `search.json` | A question about Lean's own library | A right name is among the answers |
 | `tutor.json` | A learner who mostly asks for the answer | A person reads the hint. One replaced by a written hint is not good |
-| `storyboards.json` | A wish for a picture | Not run yet: it waits for the templates of `gm_author` |
+| `storyboards.json` | A wish for a picture | A person looks at the storyboard. One that ended in the fallback is not good |
 
 Lean checks the reference answers in `cargo test -p gm_cli`. No live run has been made so far.
 
-A run sends up to 100 questions to your provider and costs money:
+A run sends up to 120 questions to your provider and costs money:
 
 ```sh
 grandmath-cli ai eval evals --in proofs                       # says what it would do
