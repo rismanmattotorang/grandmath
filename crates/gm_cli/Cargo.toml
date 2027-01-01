@@ -13,10 +13,14 @@ name = "grandmath-cli"
 path = "src/main.rs"
 
 [dependencies]
+gm_ai.workspace = true
 gm_scene.workspace = true
+gm_verify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,155 @@
+[
+  {
+    "id": "add-comm",
+    "question": "adding two natural numbers in the other order",
+    "answers": [
+      "Nat.add_comm"
+    ]
+  },
+  {
+    "id": "mul-assoc",
+    "question": "regrouping a product of three natural numbers",
+    "answers": [
+      "Nat.mul_assoc"
+    ]
+  },
+  {
+    "id": "left-distrib",
+    "question": "multiply a number by a sum",
+    "answers": [
+      "Nat.left_distrib",
+      "Nat.mul_add"
+    ]
+  },
+  {
+    "id": "le-trans",
+    "question": "if a is at most b and b is at most c then a is at most c",
+    "answers": [
+      "Nat.le_trans"
+    ]
+  },
+  {
+    "id": "le-antisymm",
+    "question": "two numbers that are each at most the other are equal",
+    "answers": [
+      "Nat.le_antisymm"
+    ]
+  },
+  {
+    "id": "sub-add-cancel",
+    "question": "subtract and add back, when the subtraction does not go below zero",
+    "answers": [
+      "Nat.sub_add_cancel"
+    ]
+  },
+  {
+    "id": "div-add-mod",
+    "question": "a number is divisor times quotient plus remainder",
+    "answers": [
+      "Nat.div_add_mod",
+      "Nat.mod_add_div",
+      "Nat.div_add_mod'",
+      "Nat.mod_add_div'"
+    ]
+  },
+  {
+    "id": "mod-lt",
+    "question": "the remainder is smaller than the divisor",
+    "answers": [
+      "Nat.mod_lt"
+    ]
+  },
+  {
+    "id": "dvd-antisymm",
+    "question": "two natural numbers that divide each other are equal",
+    "answers": [
+      "Nat.dvd_antisymm"
+    ]
+  },
+  {
+    "id": "dvd-sub",
+    "question": "a common divisor also divides the difference",
+    "answers": [
+      "Nat.dvd_sub"
+    ]
+  },
+  {
+    "id": "gcd-comm",
+    "question": "greatest common divisor does not depend on the order",
+    "answers": [
+      "Nat.gcd_comm"
+    ]
+  },
+  {
+    "id": "gcd-greatest",
+    "question": "every common divisor divides the gcd",
+    "answers": [
+      "Nat.dvd_gcd",
+      "Nat.dvd_gcd_iff"
+    ]
+  },
+  {
+    "id": "gcd-step",
+    "question": "one step of Euclid's algorithm",
+    "answers": [
+      "Nat.gcd_rec",
+      "Nat.gcd_def"
+    ]
+  },
+  {
+    "id": "pow-succ",
+    "question": "a power with exponent one larger",
+    "answers": [
+      "Nat.pow_succ",
+      "Nat.pow_succ'",
+      "Nat.pow_add_one",
+      "Nat.pow_add_one'"
+    ]
+  },
+  {
+    "id": "pow-lt",
+    "question": "larger exponent gives larger power",
+    "answers": [
+      "Nat.pow_lt_pow_right",
+      "Nat.pow_lt_pow_succ",
+      "Nat.pow_lt_pow_iff_right"
+    ]
+  },
+  {
+    "id": "coprime-mul-dvd",
+    "question": "coprime numbers that both divide n have a product that divides n",
+    "answers": [
+      "Nat.Coprime.mul_dvd_of_dvd_of_dvd"
+    ]
+  },
+  {
+    "id": "coprime-cancel",
+    "question": "if k divides m times n and is coprime to n then it divides m",
+    "answers": [
+      "Nat.Coprime.dvd_of_dvd_mul_right",
+      "Nat.Coprime.dvd_of_dvd_mul_left"
+    ]
+  },
+  {
+    "id": "lcm-gcd",
+    "question": "gcd times lcm is the product",
+    "answers": [
+      "Nat.gcd_mul_lcm",
+      "Nat.lcm_mul_gcd"
+    ]
+  },
+  {
+    "id": "max-comm",
+    "question": "the larger of two numbers, in either order",
+    "answers": [
+      "Nat.max_comm"
+    ]
+  },
+  {
+    "id": "eq-zero-of-mul",
+    "question": "a product of natural numbers is zero only if a factor is zero",
+    "answers": [
+      "Nat.mul_eq_zero"
+    ]
+  }
+]

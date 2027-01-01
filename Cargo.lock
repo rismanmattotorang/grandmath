@@ -679,8 +679,12 @@ dependencies = [
 name = "gm_cli"
 version = "0.1.0"
 dependencies = [
+ "gm_ai",
  "gm_scene",
+ "gm_verify",
+ "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "consecutive-product-even",
+    "prelude": "",
+    "statement": "(n : Nat) : n * (n + 1) % 2 = 0",
+    "holds": true,
+    "proof": "rw [Nat.mul_mod, Nat.add_mod]\nhave h := Nat.mod_lt n (show 2 > 0 by decide)\ngeneralize n % 2 = r at h\nmatch r, h with\n| 0, _ => rfl\n| 1, _ => rfl"
+  },
+  {
+    "id": "square-mod-four",
+    "prelude": "",
+    "statement": "(n : Nat) : n * n % 4 = 0 ∨ n * n % 4 = 1",
+    "holds": true,
+    "proof": "rw [Nat.mul_mod]\nhave h := Nat.mod_lt n (show 4 > 0 by decide)\ngeneralize n % 4 = r at h\nmatch r, h with\n| 0, _ => decide\n| 1, _ => decide\n| 2, _ => decide\n| 3, _ => decide"
+  },
+  {
+    "id": "minus-then-plus-bounded",
+    "prelude": "",
+    "statement": "(a b : Nat) : a ≤ a - b + b",
+    "holds": true,
+    "proof": "omega"
+  },
+  {
+    "id": "gcd-divides-sum",
+    "prelude": "",
+    "statement": "(a b : Nat) : Nat.gcd a b ∣ a + b",
+    "holds": true,
+    "proof": "exact Nat.dvd_add (Nat.gcd_dvd_left a b) (Nat.gcd_dvd_right a b)"
+  },
+  {
+    "id": "divide-after-multiply",
+    "prelude": "",
+    "statement": "(a b : Nat) (h : 0 < b) : a * b / b = a",
+    "holds": true,
+    "proof": "exact Nat.mul_div_cancel a h"
+  },
+  {
+    "id": "filter-not-longer",
+    "prelude": "",
+    "statement": "(xs : List Nat) (p : Nat → Bool) : (xs.filter p).length ≤ xs.length",
+    "holds": true,
+    "proof": "exact List.length_filter_le p xs"
+  },
+  {
+    "id": "double-negation-of-excluded-middle",
+    "prelude": "",
+    "statement": "(p : Prop) : ¬ ¬ (p ∨ ¬ p)",
+    "holds": true,
+    "proof": "intro h\nexact h (.inr fun hp => h (.inl hp))"
+  },
+  {
+    "id": "half-of-double",
+    "prelude": "",
+    "statement": "(n : Nat) : (n + n) / 2 = n",
+    "holds": true,
+    "proof": "omega"
+  },
+  {
+    "id": "collatz-two-steps-odd",
+    "prelude": "def step (n : Nat) : Nat := if n % 2 = 0 then n / 2 else 3 * n + 1\n",
+    "statement": "(n : Nat) (h : n % 2 = 1) : step (step n) < 2 * n + 1",
+    "holds": true,
+    "proof": "simp only [step, h]\nhave : (3 * n + 1) % 2 = 0 := by omega\nsimp [this]\nomega"
+  },
+  {
+    "id": "square-of-sum-at-least",
+    "prelude": "",
+    "statement": "(a b : Nat) : a * a + b * b ≤ (a + b) * (a + b)",
+    "holds": true,
+    "proof": "simp only [Nat.add_mul, Nat.mul_add]\nomega"
+  },
+  {
+    "id": "minus-then-plus",
+    "prelude": "",
+    "statement": "(a b : Nat) : a - b + b = a",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 0 1) (by decide)"
+  },
+  {
+    "id": "euler-polynomial-mod",
+    "prelude": "",
+    "statement": "(n : Nat) (h : 0 < n) : (n * n + n + 41) % 41 ≠ 0",
+    "holds": false,
+    "proof": "intro h\nexact h 40 (by decide) (by decide)"
+  },
+  {
+    "id": "gcd-square-divides",
+    "prelude": "",
+    "statement": "(a b : Nat) : Nat.gcd a b * Nat.gcd a b ∣ a * b + 1",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 2 2) (by decide)"
+  },
+  {
+    "id": "product-of-divisors",
+    "prelude": "",
+    "statement": "(a b n : Nat) (ha : a ∣ n) (hb : b ∣ n) : a * b ∣ n",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 2 2 2 (by decide) (by decide)) (by decide)"
+  },
+  {
+    "id": "divide-then-multiply",
+    "prelude": "",
+    "statement": "(a b : Nat) (h : 0 < b) : a / b * b = a",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 1 2 (by decide)) (by decide)"
+  },
+  {
+    "id": "square-above-double",
+    "prelude": "",
+    "statement": "(n : Nat) (h : 1 < n) : 2 * n < n * n",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 2 (by decide)) (by decide)"
+  },
+  {
+    "id": "power-commutes",
+    "prelude": "",
+    "statement": "(a b : Nat) (ha : 1 < a) (hb : 1 < b) (h : a ^ b = b ^ a) : a = b",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 2 4 (by decide) (by decide) (by decide)) (by decide)"
+  },
+  {
+    "id": "reverse-of-append",
+    "prelude": "",
+    "statement": "(xs ys : List Nat) : (xs ++ ys).reverse = xs.reverse ++ ys.reverse",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h [1] [2]) (by decide)"
+  },
+  {
+    "id": "implication-converse",
+    "prelude": "",
+    "statement": "(p q : Prop) (h : p → q) : q → p",
+    "holds": false,
+    "proof": "intro h\nexact h False True (fun _ => trivial) trivial"
+  },
+  {
+    "id": "integer-division-symmetric",
+    "prelude": "",
+    "statement": "(a b : Int) : -a / b = -(a / b)",
+    "holds": false,
+    "proof": "intro h\nexact absurd (h 1 2) (by decide)"
+  }
+]

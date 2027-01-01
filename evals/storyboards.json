@@ -1,0 +1,102 @@
+[
+  {
+    "id": "euclid-squares",
+    "declaration": "Nat.gcd",
+    "wish": "Show the gcd of 48 and 18 by cutting squares from a board."
+  },
+  {
+    "id": "euclid-golden",
+    "declaration": "Nat.gcd",
+    "wish": "Use 21 and 13, and show why these take so many steps."
+  },
+  {
+    "id": "sum-to-staircase",
+    "declaration": "sumTo",
+    "wish": "Show 1 + 2 + 3 + 4 + 5 as a staircase and its copy."
+  },
+  {
+    "id": "odd-squares",
+    "declaration": "oddSum",
+    "wish": "Show how odd numbers build up a square."
+  },
+  {
+    "id": "recursion-of-length",
+    "declaration": "List.length",
+    "wish": "Follow the recursion on the list 3, 1, 4."
+  },
+  {
+    "id": "append",
+    "declaration": "List.append",
+    "wish": "Show how two short lists are joined."
+  },
+  {
+    "id": "reverse",
+    "declaration": "List.reverse",
+    "wish": "Show how the accumulator grows."
+  },
+  {
+    "id": "induction-dominoes",
+    "declaration": null,
+    "wish": "Explain induction to someone who has never seen it."
+  },
+  {
+    "id": "even-sum",
+    "declaration": null,
+    "wish": "Why is the sum of two even numbers even?"
+  },
+  {
+    "id": "commuting-product",
+    "declaration": "Nat.mul_comm",
+    "wish": "Show 3 times 4 and 4 times 3 as the same rectangle."
+  },
+  {
+    "id": "modular-clock",
+    "declaration": null,
+    "wish": "Show addition modulo 12 on a clock."
+  },
+  {
+    "id": "powers-of-two",
+    "declaration": null,
+    "wish": "Compare n and 2 to the n for n from 0 to 8."
+  },
+  {
+    "id": "sieve",
+    "declaration": null,
+    "wish": "Find the primes up to 30 with the sieve."
+  },
+  {
+    "id": "binary",
+    "declaration": null,
+    "wish": "Write 13 in binary, one step at a time."
+  },
+  {
+    "id": "tree-mirror",
+    "declaration": null,
+    "wish": "Mirror a small tree twice."
+  },
+  {
+    "id": "proof-structure",
+    "declaration": "Nat.gcd_comm",
+    "wish": "Show which lemmas the proof uses."
+  },
+  {
+    "id": "statement-only",
+    "declaration": "Nat.sub_add_cancel",
+    "wish": "Explain each part of the statement."
+  },
+  {
+    "id": "counterexample",
+    "declaration": null,
+    "wish": "Show why a - b + b = a fails for natural numbers."
+  },
+  {
+    "id": "fast-power",
+    "declaration": null,
+    "wish": "Compute 3 to the 13 by squaring."
+  },
+  {
+    "id": "impossible",
+    "declaration": null,
+    "wish": "Draw a proof that 1 equals 2."
+  }
+]
