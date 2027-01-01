@@ -1,5 +1,6 @@
 //! `grandmath-cli`: GrandMath's functions without a window.
 
+mod author;
 mod index;
 mod scene;
 
@@ -16,7 +17,7 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 2] = [scene::GROUP, index::GROUP];
+const GROUPS: [Group; 3] = [scene::GROUP, index::GROUP, author::GROUP];
 
 enum Failure {
     Usage(String),

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gm_scene::{Chart, Data, Form, Graph, Kind, Matrix, Node, Prop, Role, Scene, Track};
+use gm_scene::{Chart, Data, Form, Graph, Kind, Node, Prop, Role, Scene, Track};
 
 use crate::code::Piece;
 use crate::composite::{self, Listing};
@@ -545,19 +545,6 @@ fn whole(text: Option<&str>, role: Role) -> Vec<Piece> {
     vec![Piece { length, role }]
 }
 
-/// The brackets and the spacing are those of KaTeX, in both renderers.
-fn bracketed(matrix: &Matrix) -> String {
-    let rows: Vec<String> = matrix
-        .rows
-        .iter()
-        .map(|row| {
-            let entries: Vec<String> = row.iter().map(|entry| format!("{{{entry}}}")).collect();
-            entries.join("&")
-        })
-        .collect();
-    format!("\\begin{{bmatrix}}{}\\end{{bmatrix}}", rows.join("\\\\"))
-}
-
 /// What does not change with time, or why the node cannot be drawn.
 fn parts(node: &Node) -> Result<Option<Parts>, String> {
     let name = kind_name(node.kind);
@@ -578,7 +565,7 @@ fn parts(node: &Node) -> Result<Option<Parts>, String> {
             code,
         )))),
         Ok(Data::Graph(graph)) => Ok(Some(Parts::Graph(graph))),
-        Ok(Data::Matrix(matrix)) => formula(&bracketed(&matrix)),
+        Ok(Data::Matrix(matrix)) => formula(&matrix.tex()),
         Ok(Data::Chart(chart)) if chart.form == Form::Heatmap => Err(here()),
         Ok(Data::Chart(chart)) => Ok(Some(Parts::Chart(chart))),
         Ok(Data::Other) if node.kind == Kind::Surface3d => Err(here()),

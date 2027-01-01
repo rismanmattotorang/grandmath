@@ -44,7 +44,7 @@ fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
     }
 }
 
-fn load(file: &str) -> Result<Scene, Failure> {
+pub fn load(file: &str) -> Result<Scene, Failure> {
     let bytes = std::fs::read(file)
         .map_err(|error| Failure::Problem(format!("cannot read {file}: {error}")))?;
     Scene::from_json(&bytes)

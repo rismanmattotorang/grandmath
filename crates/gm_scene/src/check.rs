@@ -106,9 +106,15 @@ pub fn load(bytes: &[u8], limits: &Limits) -> Result<Scene, SceneError> {
         )));
     }
     let scene: Scene = read(bytes)?;
-    let violations = Checker::new(limits).run(&scene);
+    check(&scene, limits)?;
+    Ok(scene)
+}
+
+/// Validates a scene that was made in code and not read.
+pub(crate) fn check(scene: &Scene, limits: &Limits) -> Result<(), SceneError> {
+    let violations = Checker::new(limits).run(scene);
     if violations.is_empty() {
-        Ok(scene)
+        Ok(())
     } else {
         Err(SceneError::Invalid(violations))
     }

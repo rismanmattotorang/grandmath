@@ -181,6 +181,36 @@ pub struct Node {
 }
 
 impl Node {
+    /// A node with only an identifier and a kind.
+    pub fn new(id: impl Into<String>, kind: Kind) -> Self {
+        Self {
+            id: id.into(),
+            kind,
+            parent: None,
+            x: None,
+            y: None,
+            w: None,
+            h: None,
+            r: None,
+            rotate: None,
+            scale: None,
+            opacity: None,
+            draw: None,
+            fill: None,
+            stroke: None,
+            stroke_width: None,
+            points: None,
+            closed: None,
+            from: None,
+            to: None,
+            text: None,
+            lang: None,
+            size: None,
+            data: None,
+            alt: None,
+        }
+    }
+
     /// What the node itself says about a property that tracks can animate.
     pub fn field(&self, prop: Prop) -> Option<i32> {
         match prop {

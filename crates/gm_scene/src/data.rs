@@ -235,7 +235,31 @@ impl Graph {
     }
 }
 
+impl Graph {
+    /// A node that shows this graph, with everything else missing.
+    pub fn into_node(self, id: impl Into<String>) -> Node {
+        Node {
+            data: serde_json::to_value(self).ok(),
+            ..Node::new(id, Kind::Graph)
+        }
+    }
+}
+
 impl Matrix {
+    /// The matrix as one formula. Both renderers use this, so that brackets and spacing
+    /// agree.
+    pub fn tex(&self) -> String {
+        let rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|row| {
+                let entries: Vec<String> = row.iter().map(|entry| format!("{{{entry}}}")).collect();
+                entries.join("&")
+            })
+            .collect();
+        format!("\\begin{{bmatrix}}{}\\end{{bmatrix}}", rows.join("\\\\"))
+    }
+
     fn faults(&self) -> Vec<Violation> {
         let width = self.rows.first().map_or(0, Vec::len);
         if width == 0 {

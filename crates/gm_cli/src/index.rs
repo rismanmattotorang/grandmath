@@ -49,23 +49,7 @@ fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
         }
         ["show", file, name, module @ ..] if module.len() < 2 => {
             let library = Library::open(Path::new(file))?;
-            let mut named = library.declarations_named(name);
-            if let [module] = module {
-                named.retain(|found| library.module_name(found.module) == *module);
-            }
-            let found = match named.as_slice() {
-                [] => return Err(Failure::Problem(format!("there is no declaration {name}"))),
-                [found] => found.clone(),
-                several => {
-                    for found in several {
-                        line(&library, found, output)?;
-                    }
-                    return Err(Failure::Problem(format!(
-                        "{} modules declare {name}: add the name of one",
-                        several.len()
-                    )));
-                }
-            };
+            let found = only(&library, name, module.first().copied(), output)?;
             line(&library, &found, output)?;
             let Some(uses) = library.uses(&[found])?.pop().flatten() else {
                 return Err(Failure::Problem(
@@ -90,6 +74,30 @@ fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
             Ok(())
         }
         _ => Err(Failure::unknown()),
+    }
+}
+
+/// The one declaration with this name. If several modules have one, lists them instead.
+pub fn only(
+    library: &Library,
+    name: &str,
+    module: Option<&str>,
+    output: &mut dyn Write,
+) -> Result<Declaration, Failure> {
+    let mut named = library.declarations_named(name);
+    named.retain(|found| module.is_none_or(|module| library.module_name(found.module) == module));
+    match named.as_slice() {
+        [] => Err(Failure::Problem(format!("there is no declaration {name}"))),
+        [found] => Ok(found.clone()),
+        several => {
+            for found in several {
+                line(library, found, output)?;
+            }
+            Err(Failure::Problem(format!(
+                "{} places declare {name}: add the name of a module",
+                several.len()
+            )))
+        }
     }
 }
 

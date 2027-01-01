@@ -27,6 +27,11 @@ impl Scene {
         load(bytes, &Limits::default())
     }
 
+    /// The checks of [`Scene::from_json`] for a scene that was made in code.
+    pub fn check(&self) -> Result<(), SceneError> {
+        check::check(self, &Limits::default())
+    }
+
     /// Every animated property at `tick`, in the order of `tracks`.
     pub fn values_at(&self, tick: i32) -> impl Iterator<Item = (&Track, i32)> {
         self.tracks
