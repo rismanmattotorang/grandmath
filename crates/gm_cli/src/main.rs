@@ -2,6 +2,7 @@
 
 mod author;
 mod index;
+mod repo;
 mod scene;
 
 use std::fmt;
@@ -17,7 +18,7 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 3] = [scene::GROUP, index::GROUP, author::GROUP];
+const GROUPS: [Group; 4] = [scene::GROUP, repo::GROUP, index::GROUP, author::GROUP];
 
 enum Failure {
     Usage(String),
