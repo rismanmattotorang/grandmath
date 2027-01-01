@@ -3,6 +3,7 @@ import "@grandmath/stage/style.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { type Core, type Grade, loadCore, type Path, type Plan, type Topic } from "./core.ts";
+import { reason, startScene } from "./app.ts";
 import { SCENES } from "./scenes.ts";
 import { Study } from "./Study.tsx";
 import "./studio.css";
@@ -108,13 +109,19 @@ function PathShelf({ core, path, plan }: { core: Core; path: Path; plan: Plan })
   );
 }
 
-function Studio({ core }: { core: Core }) {
+/** What Studio starts with: a scene, or why it cannot be shown. */
+interface Start {
+  scene?: Scene | undefined;
+  problem?: string;
+}
+
+function Studio({ core, start }: { core: Core; start: Start }) {
   const wanted = useHash();
   const system = useNight();
   const [chosen, setChosen] = useState<boolean>();
   const dark = chosen ?? system;
-  const [opened, setOpened] = useState<Scene>();
-  const [problem, setProblem] = useState<string>();
+  const [opened, setOpened] = useState(start.scene);
+  const [problem, setProblem] = useState(start.problem);
   const picker = useRef<HTMLInputElement>(null);
   const { plan, answer } = useRecord(core);
   const topic = opened ? undefined : core.paths.flatMap((path) => path.topic).find((topic) => topic.id === wanted);
@@ -136,18 +143,6 @@ function Studio({ core }: { core: Core }) {
       setProblem(`${file.name} cannot be shown. ${error instanceof SceneError ? error.message : "It could not be read."}`);
     }
   };
-  // The desktop app serves Studio with the scene that the learner has open (`GM-WEB-2`).
-  useEffect(() => {
-    if (wanted !== "scene") return;
-    let here = true;
-    fetch("./scene.json")
-      .then((reply) => (reply.ok ? reply.text() : Promise.reject(new Error("there is none"))))
-      .then((text) => here && setOpened(loadScene(text)))
-      .catch((error: unknown) => here && setProblem(`The scene cannot be shown. ${error instanceof Error ? error.message : ""}`));
-    return () => {
-      here = false;
-    };
-  }, [wanted]);
   const close = () => {
     setOpened(undefined);
     window.location.hash = "";
@@ -212,8 +207,12 @@ function Studio({ core }: { core: Core }) {
 const element = document.getElementById("root");
 if (element) {
   const root = createRoot(element);
-  loadCore().then(
-    (core) => root.render(<Studio core={core} />),
-    (error: unknown) => root.render(<p role="alert">The lessons could not be loaded. {error instanceof Error ? error.message : ""}</p>),
+  const start: Promise<Start> = startScene().then(
+    (scene) => ({ scene }),
+    (error: unknown) => ({ problem: `The scene cannot be shown. ${reason(error)}` }),
+  );
+  Promise.all([loadCore(), start]).then(
+    ([core, start]) => root.render(<Studio core={core} start={start} />),
+    (error: unknown) => root.render(<p role="alert">The lessons could not be loaded. {reason(error)}</p>),
   );
 }

@@ -53,6 +53,14 @@ fn main() -> ExitCode {
             }
         };
     }
+    // And from the learner's login shell, to learn the settings there.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|first| first == "--printenv")
+    {
+        util::shell_env::print_env();
+        return ExitCode::SUCCESS;
+    }
     let arguments = match Arguments::parse(std::env::args_os().skip(1)) {
         Ok(arguments) => arguments,
         Err(problem) => {
@@ -76,6 +84,14 @@ fn start(arguments: Arguments) -> Result<()> {
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx| {
+            // An app that the Finder starts does not know where Lean, Rust and Git are.
+            #[cfg(target_os = "macos")]
+            if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                cx.background_spawn(async {
+                    util::load_login_shell_environment().await.log_err();
+                })
+                .detach();
+            }
             if let Err(error) = open(arguments.paths, cx) {
                 log::error!("GrandMath could not start: {error:#}");
                 eprintln!("GrandMath could not start: {error:#}");
@@ -246,6 +262,7 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Stage", gm_panel::OpenStage),
             MenuItem::separator(),
             MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
+            MenuItem::action("Translate Rust to Lean", gm_panel::RustToLean),
         ]),
     ]);
 }

@@ -14,11 +14,12 @@ members = [
     "crates/gm_learn",
     "crates/gm_process",
     "crates/gm_repos",
+    "crates/gm_rust2lean",
     "crates/gm_scene",
     "crates/gm_verify",
     "crates/gm_wasm",
 ]
-exclude = ["desktop", "research/bench"]
+exclude = ["apps", "desktop", "research/bench"]
 
 [workspace.package]
 version = "0.1.0"
@@ -40,6 +41,7 @@ gm_layout = { path = "crates/gm_layout" }
 gm_learn = { path = "crates/gm_learn" }
 gm_process = { path = "crates/gm_process" }
 gm_repos = { path = "crates/gm_repos" }
+gm_rust2lean = { path = "crates/gm_rust2lean" }
 gm_scene = { path = "crates/gm_scene" }
 memchr = "2"
 rayon = "1"

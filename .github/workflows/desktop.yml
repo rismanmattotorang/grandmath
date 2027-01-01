@@ -65,6 +65,9 @@ jobs:
       - name: Play the lessons (gate G1)
         if: runner.os == 'Linux'
         run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - name: Turn Rust into Lean, with stand-ins for the translators
+        if: runner.os == 'Linux'
+        run: python3 check_rust.py target/debug/grandmath --pictures lessons
       - name: Install Lean
         if: runner.os == 'Linux'
         run: |

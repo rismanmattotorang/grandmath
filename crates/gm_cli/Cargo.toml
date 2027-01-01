@@ -21,6 +21,7 @@ gm_explore.workspace = true
 gm_extract.workspace = true
 gm_index.workspace = true
 gm_repos.workspace = true
+gm_rust2lean.workspace = true
 gm_scene.workspace = true
 gm_verify.workspace = true
 serde.workspace = true

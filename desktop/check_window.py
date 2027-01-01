@@ -8,7 +8,7 @@ after Zed, and it asked for no web address (GM-SHELL-3, GM-SHELL-7). Web request
 through a proxy setting, so a connection that ignores the proxy would be missed. On Linux
 the script starts its own display with Xvfb.
 """
-import argparse, os, pathlib, platform, socket, subprocess, sys, tempfile, threading, time
+import argparse, json, os, pathlib, platform, socket, subprocess, sys, tempfile, threading, time
 
 OPENED = "the first window is open"
 
@@ -42,6 +42,8 @@ def take_picture(file, environment):
     except (OSError, subprocess.SubprocessError) as error: print(f"no picture: {error}")
 
 def check(binary, picture, home, environment):
+    told = subprocess.run([binary, "--printenv"], env=environment | {"GRANDMATH_TOLD": "yes"}, capture_output=True, text=True, timeout=30).stdout
+    if json.loads(told).get("GRANDMATH_TOLD") != "yes": sys.exit("the login shell cannot pass its settings on")
     proxy, asked = watch_requests()
     for name in ("http_proxy", "https_proxy", "all_proxy"): environment[name] = environment[name.upper()] = proxy
     for name in ("no_proxy", "NO_PROXY"): environment.pop(name, None)

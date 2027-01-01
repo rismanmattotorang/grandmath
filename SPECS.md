@@ -296,10 +296,11 @@ Reads `.lean` files without building. Parses the module header exactly (nested c
 
 `charon cargo --preset=aeneas` → `.llbc` → `aeneas -backend lean` → Lean project that requires Aeneas's Lean library → specification stubs for the learner → tier E.
 
-`GM-R2L-1` Use the Charon commit in Aeneas's `charon-pin`. A mismatch is a hard error.
-`GM-R2L-2` Report unsupported Rust before running: `unsafe`, concurrency, `return` inside nested loops, generic types instantiated with mutable references.
-`GM-R2L-3` Mark the result "proved about the translated function". The translation is trusted, not proved (`spec_transfer` has it as a hypothesis).
-`GM-R2L-4` Generated files go to `.grandmath/rust2lean/` and are never edited by hand. Learner proofs live in a separate file.
+`GM-R2L-1` Use the Charon commit in Aeneas's `charon-pin`. A mismatch is a hard error. GrandMath downloads the release that Aeneas publishes for the pinned commit, after the learner agreed, and compares it with a SHA-256 in `crates/gm_rust2lean/src/tools.rs`. Aeneas has releases for Linux and for Apple Silicon.
+`GM-R2L-2` Report unsupported Rust before running: `unsafe`, concurrency, `return` inside nested loops, jumps to an outer loop, generic types instantiated with mutable references. The report reads syntax and knows no types, so it can miss a case. It is a warning: Aeneas translates the rest, and a function that it cannot translate is shown as missing.
+`GM-R2L-3` Mark the result "proved about the translated function". The translation is trusted, not proved (`spec_transfer` has it as a hypothesis). The scene of a translation (`T-translation`) ends with this.
+`GM-R2L-4` Generated files go to `.grandmath/rust2lean/` and are never edited by hand. Learner proofs live in `.grandmath/proofs/`, which GrandMath writes once, with a theorem to fill in for each function.
+`GM-R2L-5` Charon compiles the package, which runs its build script and macros, so it needs the learner's consent as in `GM-EXT-5`.
 
 ### 7.4 From declaration to scene: `gm_author`
 
@@ -308,6 +309,7 @@ Templates are tried in order; the first that matches wins.
 | Template | Applies to | Picture |
 |---|---|---|
 | `T-recursion` | recursive functions on numbers or lists, with sample arguments | the calls, step by step |
+| `T-translation` | a Rust function or type and its translation | both side by side, then what the translation adds and leaves open |
 | `T-structure` | structures and inductive types | fields and constructors as a growing tree |
 | `T-algebra` | statements about matrices, groups, GL(n) | matrices acting on a grid |
 | `T-graph` | graphs, colourings | vertices, edges, colours |

@@ -30,6 +30,9 @@ cd desktop && python3 check_window.py target/debug/grandmath
 cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
 cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
+cd desktop && python3 check_rust.py target/debug/grandmath         # Rust to Lean, in the window
+python3 spec/rust_to_lean.py target/debug/grandmath-cli <tools folder> [--lean]  # downloads Charon and Aeneas
+cd apps/studio && npx tauri build                                  # Studio as an app; check_app.py looks at it
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
 cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 

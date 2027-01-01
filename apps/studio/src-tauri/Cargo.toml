@@ -1,0 +1,37 @@
+[package]
+name = "grandmath-studio"
+description = "GrandMath's lessons in a small app"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/rismanmattotorang/grandmath"
+publish = false
+
+# A workspace of its own: the core stays free of webviews and their system libraries.
+[workspace]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+gm_scene = { path = "../../../crates/gm_scene" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2.13"
+tauri-plugin-dialog = "2"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+# `tauri build` sets this: the pages come from inside the program.
+custom-protocol = ["tauri/custom-protocol"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
