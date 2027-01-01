@@ -1,0 +1,152 @@
+[
+  {
+    "id": "held-out-1",
+    "question": "every integer divides zero",
+    "answers": [
+      "Int.dvd_zero"
+    ]
+  },
+  {
+    "id": "held-out-2",
+    "question": "negating a difference swaps its terms",
+    "answers": [
+      "Int.neg_sub"
+    ]
+  },
+  {
+    "id": "held-out-3",
+    "question": "absolute value of a product of integers",
+    "answers": [
+      "Int.natAbs_mul"
+    ]
+  },
+  {
+    "id": "held-out-4",
+    "question": "subtracting a sum is subtracting one after the other",
+    "answers": [
+      "Nat.sub_add_eq",
+      "Nat.sub_sub"
+    ]
+  },
+  {
+    "id": "held-out-5",
+    "question": "a quotient is at most the number divided",
+    "answers": [
+      "Nat.div_le_self"
+    ]
+  },
+  {
+    "id": "held-out-6",
+    "question": "multiplying and then dividing by the same positive number",
+    "answers": [
+      "Nat.mul_div_cancel",
+      "Nat.mul_div_cancel_left"
+    ]
+  },
+  {
+    "id": "held-out-7",
+    "question": "the first list is a prefix of the two lists appended",
+    "answers": [
+      "List.prefix_append"
+    ]
+  },
+  {
+    "id": "held-out-8",
+    "question": "filtering two appended lists",
+    "answers": [
+      "List.filter_append"
+    ]
+  },
+  {
+    "id": "held-out-9",
+    "question": "length of the filtered list is at most the length of the list",
+    "answers": [
+      "List.length_filter_le"
+    ]
+  },
+  {
+    "id": "held-out-10",
+    "question": "zero is the only number at most zero",
+    "answers": [
+      "Nat.le_zero",
+      "Nat.le_zero_eq",
+      "Nat.eq_zero_of_le_zero",
+      "Nat.le_zero_iff"
+    ]
+  },
+  {
+    "id": "held-out-11",
+    "question": "maximum of a number with itself",
+    "answers": [
+      "Nat.max_self"
+    ]
+  },
+  {
+    "id": "held-out-12",
+    "question": "regroup three maxima",
+    "answers": [
+      "Nat.max_assoc"
+    ]
+  },
+  {
+    "id": "held-out-13",
+    "question": "one to any power is one",
+    "answers": [
+      "Nat.one_pow"
+    ]
+  },
+  {
+    "id": "held-out-14",
+    "question": "a power of a power multiplies the exponents",
+    "answers": [
+      "Nat.pow_mul",
+      "Nat.pow_mul'"
+    ]
+  },
+  {
+    "id": "held-out-15",
+    "question": "lcm with zero",
+    "answers": [
+      "Nat.lcm_zero_right",
+      "Nat.lcm_zero_left"
+    ]
+  },
+  {
+    "id": "held-out-16",
+    "question": "m divides the least common multiple of m and n",
+    "answers": [
+      "Nat.dvd_lcm_left"
+    ]
+  },
+  {
+    "id": "held-out-17",
+    "question": "coprime is symmetric",
+    "answers": [
+      "Nat.Coprime.symm",
+      "Nat.coprime_comm"
+    ]
+  },
+  {
+    "id": "held-out-18",
+    "question": "double negation of a decidable statement",
+    "answers": [
+      "Decidable.not_not",
+      "Decidable.not_not_iff"
+    ]
+  },
+  {
+    "id": "held-out-19",
+    "question": "equality is transitive",
+    "answers": [
+      "Eq.trans"
+    ]
+  },
+  {
+    "id": "held-out-20",
+    "question": "composing with the identity function",
+    "answers": [
+      "Function.comp_id",
+      "Function.id_comp"
+    ]
+  }
+]

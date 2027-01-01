@@ -346,7 +346,13 @@ impl Task {
             .collect();
         let seen = self.errors.entry(class).or_default();
         *seen += 1;
-        let first_line = note.lines().next().unwrap_or_default();
+        // "It does not compile:" says nothing without the line after it.
+        let first_line: Vec<&str> = note.lines().take(2).collect();
+        let first_line = match first_line.as_slice() {
+            [first, second] if first.ends_with(':') => format!("{first} {second}"),
+            [first, ..] => (*first).to_owned(),
+            [] => String::new(),
+        };
         self.tried.push(first_line.chars().take(200).collect());
         if *seen >= SAME_ERROR {
             return Err(Ending::partial(format!(
@@ -403,7 +409,7 @@ impl Task {
                     };
                     self.tell(Event::SentBack { why: why.into() });
                     self.mistake(why, why)?;
-                    items = self.again(&brief.question, why, &items);
+                    items = self.again(&brief.question, why, "", &items);
                     asked.clear();
                 }
                 Stop::CutOff | Stop::Looped => {
@@ -454,7 +460,7 @@ impl Task {
                             }
                             asked.clear();
                             if local {
-                                items = self.again(&brief.question, &feedback, &items);
+                                items = self.again(&brief.question, &feedback, &reply.text, &items);
                             } else {
                                 items.push(Item::User(self.feedback(&feedback)));
                             }
@@ -468,7 +474,7 @@ impl Task {
     /// A new exchange with what matters from the old one. A small model does better with a
     /// short history than with its own mistakes before its eyes, and the part that stays the
     /// same does not have to be read again (`GM-LOC-7`).
-    fn again(&self, question: &str, latest: &str, items: &[Item]) -> Vec<Item> {
+    fn again(&self, question: &str, latest: &str, answer: &str, items: &[Item]) -> Vec<Item> {
         let mut text = question.to_owned();
         let results = items.iter().filter_map(|item| match item {
             Item::Results(results) => Some(results),
@@ -478,6 +484,10 @@ impl Task {
         for result in good.iter().rev().take(KEPT_RESULTS).rev() {
             let start: String = result.text.chars().take(KEPT_LENGTH).collect();
             text += &crate::shown::data("something you looked up", &start);
+        }
+        if !answer.is_empty() {
+            let start: String = answer.chars().take(KEPT_LENGTH).collect();
+            text += &crate::shown::data("your last answer, which was wrong", &start);
         }
         vec![Item::User(format!("{text}\n{}", self.feedback(latest)))]
     }

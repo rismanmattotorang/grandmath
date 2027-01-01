@@ -1,0 +1,76 @@
+# Hybrid AI: findings
+
+Read on 1 January 2027. Figures from others are marked as reported. Our own come from the scripts named beside them.
+
+## 1. Which local models
+
+Model cards on Hugging Face, as reported by their makers:
+
+| Model | Reported result | Licence | In GrandMath |
+|---|---|---|---|
+| Qwen3-4B-Instruct-2507 | AIME 2025 47.4 | Apache-2.0 | the default on a processor |
+| Qwen3-4B-Thinking-2507 | AIME 2025 81.3 | Apache-2.0 | listed; thinks for thousands of tokens |
+| Qwen3.5-9B | HMMT Feb 2025 83.2 | Apache-2.0 | listed, for a graphics card |
+| Qwen3.5-4B | HMMT Feb 2025 74.0 | Apache-2.0 | listed, for a graphics card |
+| Pythagoras-Prover-4B | miniF2F 86.1 % with 32 tries | Apache-2.0 | listed as a prover. Trained on Lean 4.9 with Mathlib |
+| Ternary Bonsai 2.5 27B | AIME 2026 94.2, in 7.7 GB | Apache-2.0 | needs llama.cpp of build 11556 or newer |
+
+A thinking model is better on paper and worse at the desk of somebody with a processor: at 13 tokens a second, 4,000 tokens of thought take five minutes. The default therefore answers at once and lets tools do the checking.
+
+## 2. Which cloud models
+
+Prices and names come from the providers' own pages. Scores on FrontierMath (tiers 1 to 3) come from benchlm.ai: Claude Fable 5.2 95.1, GPT-6.3 Astra 94.4, GPT-6.2 Sol 92.6, Gemini 4 Neon 91.2. We did not repeat them. `grandmath-cli ai models` prints the list.
+
+## 3. Engines
+
+**Smiley Core**, from [Nafs-Aql](https://github.com/rismanmattotorang/nafsaql), is a small engine in Rust for quantised Qwen3 models on a processor. It was made by the Dirac R&D Team and is used here under Apache-2.0. We added answers that must fit a schema, tool calls, a limit on thinking, and a worker process.
+
+**llama.cpp** runs newer architectures and all common graphics cards. It is a program of its own that the learner installs.
+
+Measured on 4 cores of a 2.1 GHz Xeon with AVX2: Qwen3-4B (Q4_K_M) writes about 13 tokens a second and reads about 55. Reading is what a learner waits for, so the harness keeps prompts short and alike.
+
+## 4. Harness
+
+What the literature says about small models as agents:
+
+- *Harness Leverage* (arXiv 2611.21407) finds that the harness matters more the smaller the model is, and that a rule against loops has the largest single effect.
+- *Mingbird* (arXiv 2610.02001) uses a check before a task may end, steps against repetition and a small prompt.
+
+What we took from it, and what we saw in the first real run:
+
+1. **Looking up before asking.** Our first run asked the model to search for itself. One question took 195 seconds and five requests. With the results of a search already in the question it takes one request.
+2. **Tactics before models.** Lean's `omega`, `simp`, `grind`, `exact?` and an induction with them settle most goals that a learner meets. See section 6.
+3. **A fresh exchange after a mistake.** The model sees the question, what it found, its last answer and a list of failed attempts, and not its whole past.
+4. **Names.** When Lean does not know a name, code looks up similar ones and says so in the same message.
+5. **No repetition.** The same tool call twice gets a reminder in place of the result. Output that repeats itself is stopped.
+6. **Memory** holds only proofs that the gate accepted, so that it cannot teach a mistake. It stays on the computer and is never shown to a cloud provider.
+
+## 5. Graph and ontology
+
+Nafs-Aql keeps a graph with communities (Louvain) and an ontology with synonyms, and answers from both. *Lean Graph Search* (arXiv 2610.22339) reports 94.7 % against 82.7 % recall at 100 for premises when links are followed with personalised PageRank.
+
+Our graph has declarations as nodes and two kinds of edges: a statement names something, or a proof uses it. Our ontology has 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it.
+
+On `Init` of Lean 4.34.1, 29,636 declarations, graph built in 0.9 seconds (`research/data/graph-search.json`):
+
+| Questions in plain words | Right answer in the first 5, words alone | With ideas |
+|---|---|---|
+| 20 held out | 6 | **14** |
+| 20 of the task set | 1 | 16 |
+| 40 used while writing the list | 5 | 26 |
+| 20 held out until a first change | 1 | 17 |
+
+| Lemmas that a proof uses, from its statement alone | Recall at 10 | Recall at 50 |
+|---|---|---|
+| Words | 48.6 % | 71.6 % |
+| Words and links | **53.7 %** | **80.0 %** |
+
+So links help where the question is a goal, and ideas help where it is a sentence. Links made answers to sentences worse, and are not used there. The theorem itself and its links are left out of the graph for the second table, but theorems that came later are not.
+
+## 6. What needs no model
+
+`RESULTS`
+
+## Sources
+
+Nafs-Aql: github.com/rismanmattotorang/nafsaql. Papers: arXiv 2611.21407, 2610.02001, 2610.22339, 2612.07376, 2510.23637, 2606.12594. Providers: platform.claude.com, developers.openai.com/docs/models, api-docs.deepseek.com, openrouter.ai. Scores: benchlm.ai/best/for/math. Fusion of rankings: Cormack, Clarke and Büttcher, SIGIR 2009. Communities: Blondel et al., 2008.

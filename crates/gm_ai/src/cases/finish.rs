@@ -176,6 +176,12 @@ fn looked_up(found: &[Declaration]) -> String {
 const FINISH: &str = "\
 Write the proof that is missing at one `sorry`. Your answer replaces that word and nothing else. You cannot change the statement, the definitions or the imports.
 Try short proofs first. Use `try_proof` to see the errors and open goals. Some lemmas that may help are looked up for you already; use the library tools to find others. Prefer steps a learner can follow to one opaque command when both work.
+This is Lean 4 without Mathlib, unless the file imports it. Names start with a capital in front of the dot and are small after it, as in `Nat.add_comm`. Useful forms:
+- take a hypothesis apart: `obtain ⟨k, hk⟩ := h`, and give a witness: `exact ⟨k + 1, by omega⟩`
+- cases: `cases h with | inl h1 => … | inr h2 => …`, and `by_cases h : p`
+- induction: `induction n with | zero => simp [f] | succ n ih => simp only [f, ih]; omega`
+- `omega` settles linear arithmetic over `Nat` and `Int` with `+`, `-`, `≤`, `=`, `∣` and `%` by numbers, and no product of variables
+- `simp [f]` unfolds `f`, `rw [h]` rewrites with an equation, `exact e` gives a term, `calc` writes a chain
 These are not accepted: `sorry`, `admit`, `apply?` and other searching commands, `native_decide`, new axioms, and code that changes how Lean works.
 If the goal looks false, say so in `unable` with the reason.";
 

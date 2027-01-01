@@ -52,6 +52,9 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 | `desktop/gm_web_host` | The React stage in a webview, or Studio for the browser. The only crate with `unsafe`. Carries `apps/studio/dist`, so run `npm run build` first |
 | `crates/gm_desk` | The assistant's index and templates, without a window |
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
+| `crates/smiley_core` | The engine for local models, from Nafs-Aql, Apache-2.0. Keep its notice |
+| `crates/gm_local` | Local AI: model list, downloads, the engine's process. `HANDOFF-HYBRID.md` says what is done |
+| `crates/gm_graph` | Graph of a library and mathematical ideas |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |
 | `lean/gate` | The part of the proof gate that runs in Lean |

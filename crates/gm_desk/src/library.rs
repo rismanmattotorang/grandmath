@@ -117,7 +117,8 @@ impl Library for Indexed {
         };
         // Somebody who writes a whole name means it.
         keep(self.index.declarations_named(text.trim()));
-        let found = self.graph().search(text, &[], true, limit);
+        let found = self.graph().search(text, &[], true, limit * 3);
+        let found = self.graph().without_copies(text, found);
         // A name that holds every word is a good answer, but there may be hundreds.
         if !text.trim().contains(' ') {
             keep(self.index.search(text, limit.div_ceil(2)));
@@ -133,7 +134,9 @@ impl Library for Indexed {
             .split(|sign: char| !(sign.is_alphanumeric() || "._'".contains(sign)))
             .filter(|name| self.graph().at(name).is_some())
             .collect();
-        let found = self.graph().for_goal(goal, &names, None, true, limit);
+        let found = self.graph().for_goal(goal, &names, None, true, limit * 3);
+        let mut found = self.graph().without_copies(goal, found);
+        found.truncate(limit);
         let found = self.shown(&found);
         found.iter().filter_map(|it| self.described(it)).collect()
     }

@@ -81,6 +81,49 @@ Root first: the repositories and the index feed everything else here.
 - [ ] Long proofs, what changed, and the PJRT experiment
 - [ ] **Gate G5** and the final sweep
 
+## Hybrid AI
+
+Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specification. They build on the assistant of phase 3.
+
+## Phase 6: the local engine
+
+- [x] Smiley Core from Nafs-Aql in the workspace, with its licence and notice
+- [x] Answers that must fit a schema, tool calls, a limit on thinking
+- [x] A process of its own, without a port
+- [x] The model list, pinned and hashed, and which of them fit this computer
+- [x] Downloads that resume and are checked
+- [ ] **Gate G6**: a question is answered with the network switched off
+
+## Phase 7: hybrid providers and settings
+
+- [x] Local AI is the default; DeepSeek beside Claude, OpenAI and OpenRouter
+- [x] Short lists of models that are strong at mathematics
+- [x] `grandmath-cli ai` and `local` cover every setting
+- [ ] One settings area in the app, with download, test and removal
+- [ ] **Gate G7**: a window check goes from a fresh start to an answer, for Local and for Cloud with a recorded model
+
+## Phase 8: knowledge
+
+- [x] The graph of a library and the list of ideas
+- [x] Search for questions and for goals, measured on held-out questions
+- [x] Memory of accepted proofs
+- [ ] Search by meaning with a small embedding model
+- [ ] **Gate G8**: `research/data/graph-search.json` shows the gain, and the assistant uses it
+
+## Phase 9: the local agent
+
+- [x] Looking up before asking, tactics before models, hints for unknown names
+- [x] A fresh exchange after a mistake
+- [ ] The whole task set with the default model
+- [ ] Local against Cloud on the same tasks. Needs the owner's keys
+- [ ] **Gate G9** and the sweep
+
+## Phase 10: graphics cards
+
+- [ ] `llama-server` as a second engine, with the card's memory and the program's version checked
+- [ ] Fall back to the processor, and say so
+- [ ] **Gate G10**: the same tasks with and without a card
+
 ## After the last phase
 
-New screenshots, the film, the README, the website and the paper are made from the finished app.
+Phase 11. New screenshots, the film, the README, the website and the paper are made from the finished app.

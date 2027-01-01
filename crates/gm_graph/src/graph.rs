@@ -1,6 +1,6 @@
 //! The graph, and the search that walks on it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use gm_index::{Declaration, IndexError, Kind, Library, ModuleId};
 use rayon::prelude::*;
@@ -246,6 +246,31 @@ impl Graph {
         }
         all.retain(|(node, _)| self.is_theorem(*node));
         found(all, count)
+    }
+
+    /// Leaves out what says the same for another type, such as `UInt8.add_comm` after
+    /// `Nat.add_comm`, unless the question names that type. A reader of ten results learns
+    /// more from ten different ones.
+    pub fn without_copies(&self, question: &str, found: Vec<Found>) -> Vec<Found> {
+        let asked = question.to_lowercase();
+        let mut seen: HashSet<String> = HashSet::new();
+        found
+            .into_iter()
+            .filter(|found| {
+                let Some(node) = self.node(found.node) else {
+                    return false;
+                };
+                match node.declaration.name.rsplit_once('.') {
+                    Some((space, last)) => {
+                        seen.insert(last.to_owned())
+                            || space
+                                .split('.')
+                                .any(|part| part.len() > 2 && asked.contains(&part.to_lowercase()))
+                    }
+                    None => true,
+                }
+            })
+            .collect()
     }
 
     fn is_theorem(&self, at: u32) -> bool {
