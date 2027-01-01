@@ -5,3 +5,4 @@ __pycache__/
 /desktop/target/
 node_modules/
 dist/
+apps/studio/src/wasm/

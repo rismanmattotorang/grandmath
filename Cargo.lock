@@ -890,6 +890,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gm_learn"
+version = "0.1.0"
+dependencies = [
+ "gm_explore",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.30",
+ "toml",
+]
+
+[[package]]
 name = "gm_process"
 version = "0.1.0"
 dependencies = [
@@ -920,10 +931,23 @@ dependencies = [
 name = "gm_verify"
 version = "0.1.0"
 dependencies = [
+ "gm_learn",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "gm_wasm"
+version = "0.1.0"
+dependencies = [
+ "gm_compute",
+ "gm_explore",
+ "gm_learn",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

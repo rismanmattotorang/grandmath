@@ -6,10 +6,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "core": "node build-core.mjs",
+    "predev": "npm run core",
     "dev": "vite",
+    "prebuild": "npm run core",
     "build": "vite build",
+    "pretypecheck": "npm run core",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "pretest": "npm run core",
+    "test": "vitest run",
     "tauri": "tauri"
   },
   "dependencies": {

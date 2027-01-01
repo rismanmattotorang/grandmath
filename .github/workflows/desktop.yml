@@ -1,10 +1,10 @@
 name: desktop
 on:
   pull_request:
-    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 concurrency:

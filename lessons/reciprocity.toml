@@ -1,0 +1,291 @@
+# Path A. Pictures are lessons of crates/gm_explore. Every solution is checked by Lean in
+# crates/gm_verify/tests/exercises.rs, with Lean's own library only.
+id = "reciprocity"
+title = "From common divisors to reciprocity"
+summary = "Eleven steps from school arithmetic to the kind of statement that the Langlands programme is about."
+library = "gln"
+
+[[topic]]
+id = "gcd"
+lesson = "euclid-squares"
+needs = []
+idea = "Two numbers have the same common divisors as the smaller one and the remainder. So you may replace the large problem by a small one until nothing is left over."
+change = "Try 21 and 13. Then find two numbers that need even more rounds."
+ask = "What is the greatest common divisor of 60 and 24?"
+answer = "12. First 60 = 2 · 24 + 12, and then 24 = 2 · 12 with nothing left over."
+formal = "theorem Nat.gcd_rec (m n : Nat) : Nat.gcd m n = Nat.gcd (n % m) m"
+file = """
+/-- One round of Euclid's algorithm changes nothing. -/
+theorem one_round (a b : Nat) : Nat.gcd a b = Nat.gcd (b % a) a := by
+  sorry
+"""
+solution = "exact Nat.gcd_rec a b"
+hints = [
+  "What does one round of the algorithm replace the pair by, and have you seen a theorem that says this?",
+  "This is exactly the rule by which Lean computes the greatest common divisor.",
+  "Lean's library calls the rule `Nat.gcd_rec`.",
+  "Try `exact Nat.gcd_rec a b`.",
+]
+
+[[topic]]
+id = "clock"
+lesson = "clock-arithmetic"
+needs = ["gcd"]
+idea = "On a clock, numbers that differ by a full round are equal. You may take remainders before or after you calculate."
+change = "Keep 12 hours and try the factors 5, 7 and 8. Which can be undone?"
+ask = "On a clock with 7 hours, what undoes multiplying by 3?"
+answer = "Multiplying by 5, because 3 · 5 = 15 and 15 leaves the remainder 1."
+formal = "theorem Nat.mul_mod (a b n : Nat) : a * b % n = (a % n) * (b % n) % n"
+file = """
+/-- On a clock with 7 hours, multiplying by 5 undoes multiplying by 3. -/
+theorem undone (x : Nat) (h : x < 7) : 5 * (3 * x) % 7 = x := by
+  sorry
+"""
+solution = "omega"
+hints = [
+  "How many values of x are there, and what is 5 · 3?",
+  "5 · 3 · x is 14 · x + x, and 14 · x is a number of full rounds.",
+  "The tactic `omega` solves equations and remainders with fixed numbers.",
+  "Try `omega`.",
+]
+
+[[topic]]
+id = "matrices"
+lesson = "matrix-motion"
+needs = []
+idea = "A matrix says where the two basic arrows go, and everything else follows. The determinant says how areas change."
+change = "Make the determinant 0. What happened to the plane?"
+ask = "A motion doubles all lengths. What is its determinant in the plane?"
+answer = "4, because both the width and the height of every square are doubled."
+formal = "det (M * N) = det M * det N"
+file = """
+/-- The determinant of a matrix with rows (a, b) and (c, d). -/
+def det (a b c d : Int) : Int := a * d - b * c
+
+/-- Exchanging the two columns turns the plane over. -/
+theorem turned_over (a b c d : Int) : det b a d c = -det a b c d := by
+  sorry
+"""
+solution = """
+unfold det
+  rw [Int.neg_sub]"""
+hints = [
+  "Write out both sides by hand. What is the same, and what has changed places?",
+  "b · c − a · d is the negative of a · d − b · c.",
+  "First open the definition with `unfold det`. Then `Int.neg_sub` says that −(x − y) = y − x.",
+  "After `unfold det`, try `rw [Int.neg_sub]`.",
+]
+
+[[topic]]
+id = "groups"
+lesson = "symmetries"
+needs = ["clock"]
+idea = "Motions that leave a shape in place can be done one after the other, and undone. That is all a group is."
+change = "Choose 6 corners and the turns 3 and 3. Which turn is it together?"
+ask = "How many times must you turn a square by one corner until it is back at the start?"
+answer = "4 times. Lean people say that the turn has order 4."
+formal = "a * b⁻¹ * b = a for all a and b in a group"
+file = """
+/-- A turn that does nothing from the left is the one that does nothing. -/
+theorem one_rest {G : Type} (mul : G → G → G) (one e : G)
+    (right : ∀ a, mul a one = a) (left : ∀ a, mul e a = a) : e = one := by
+  sorry
+"""
+solution = "exact (right e).symm.trans (left one)"
+hints = [
+  "What is e followed by `one`? You can work it out in two ways.",
+  "The product of e and `one` is e by the first rule, and `one` by the second.",
+  "`right e` and `left one` are the two equations. `Eq.symm` turns one around and `Eq.trans` joins them.",
+  "Try `exact (right e).symm.trans (left one)`.",
+]
+
+[[topic]]
+id = "gl2"
+lesson = "gl2-count"
+needs = ["matrices", "groups", "clock"]
+idea = "Matrices that can be undone form a group. Over a small clock it is finite, and we can count it."
+change = "Compare 2, 3 and 5. How large is the coloured part?"
+ask = "How many matrices over the clock with 2 hours can be undone?"
+answer = "(4 − 1) · (4 − 2) = 6."
+formal = "card GL₂(𝔽_p) = (p² − 1)(p² − p)"
+file = """
+/-- All numbers on a clock with 2 hours. -/
+def hours : List Nat := [0, 1]
+
+/-- The number of matrices with determinant 1 on this clock. -/
+def invertible : Nat :=
+  (hours.flatMap fun a => hours.flatMap fun b => hours.flatMap fun c =>
+    hours.filter fun d => (a * d + b * c) % 2 == 1).length
+
+theorem there_are_six : invertible = 6 := by
+  sorry
+"""
+solution = "decide"
+hints = [
+  "Is there anything to understand here, or is it enough to count?",
+  "Both sides are finite: Lean can go through all 16 matrices.",
+  "The tactic `decide` works out a question that a computer can answer. `rfl` also computes both sides.",
+  "Try `decide`.",
+]
+
+[[topic]]
+id = "characters"
+lesson = "characters"
+needs = ["groups"]
+idea = "A character turns a group into turns of a circle. The sum over a full round is 0, unless the character does nothing."
+change = "Use 6 hours and the speeds 1, 2 and 3. Why do the pictures differ?"
+ask = "On a clock with 5 hours, what is the sum for speed 0?"
+answer = "5: every step has length 1 and goes the same way."
+formal = "∑ h : G, χ h = if χ = 1 then card G else 0"
+file = """
+/-- The character modulo 4. -/
+def chi (n : Nat) : Int :=
+  match n % 4 with
+  | 1 => 1
+  | 3 => -1
+  | _ => 0
+
+/-- It repeats after 4, so its sum over four numbers in a row is always 0. -/
+theorem sum_is_zero (n : Nat) : chi n + chi (n + 1) + chi (n + 2) + chi (n + 3) = 0 := by
+  sorry
+"""
+solution = """
+have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega
+  rcases h with h | h | h | h <;> simp [chi, Nat.add_mod, h]"""
+hints = [
+  "Which values do four numbers in a row give, whatever n is?",
+  "Only the remainder of n modulo 4 matters, so there are four cases.",
+  "Get the four cases with `omega`, split them with `rcases`, and let `simp` compute with `Nat.add_mod`.",
+  "Begin with `have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega`.",
+]
+
+[[topic]]
+id = "p-adic"
+lesson = "p-adic-tree"
+needs = ["clock"]
+idea = "Call two numbers close when their difference is divisible by 2 many times. In this world 1, 2, 4, 8 and so on goes to 0."
+change = "Find the number that is closest to 3 in base 2."
+ask = "Which is closer to 0 in this sense, 8 or 12?"
+answer = "8: it is divisible by 2 three times, and 12 only twice."
+formal = "|x + y|_p ≤ max |x|_p |y|_p"
+file = """
+/-- If two numbers are close to 0, then so is their sum. -/
+theorem stays_close (k x y : Nat) (hx : 2 ^ k ∣ x) (hy : 2 ^ k ∣ y) : 2 ^ k ∣ x + y := by
+  sorry
+"""
+solution = "exact Nat.dvd_add hx hy"
+hints = [
+  "What does it mean for a number to be divisible by 2 to the power k, and what happens when you add two of them?",
+  "A divisor of two numbers divides their sum. The power has nothing to do with it.",
+  "The library calls this `Nat.dvd_add`.",
+  "Try `exact Nat.dvd_add hx hy`.",
+]
+
+[[topic]]
+id = "l-functions"
+lesson = "l-function"
+needs = ["characters"]
+idea = "An L-function packs the values of a character into one sum. The same number is a product over the primes."
+change = "Use 1, 3 and 5 terms. On which side of the limit do you land?"
+ask = "Why do the even numbers not appear in this sum?"
+answer = "The character modulo 4 gives them 0, because they share the divisor 2 with 4."
+formal = "L(s, χ) = ∑ n, χ n / n ^ s = ∏ p prime, 1 / (1 - χ p / p ^ s)"
+file = """
+/-- The character modulo 4. -/
+def chi (n : Nat) : Int :=
+  match n % 4 with
+  | 1 => 1
+  | 3 => -1
+  | _ => 0
+
+/-- It respects products. This is why the sum is a product over primes. -/
+theorem respects_products (m n : Nat) : chi (m * n) = chi m * chi n := by
+  sorry
+"""
+solution = """
+have hm : m % 4 = 0 ∨ m % 4 = 1 ∨ m % 4 = 2 ∨ m % 4 = 3 := by omega
+  have hn : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega
+  rcases hm with hm | hm | hm | hm <;> rcases hn with hn | hn | hn | hn <;>
+    simp [chi, Nat.mul_mod, hm, hn]"""
+hints = [
+  "What does chi look at? So how many cases are there for m, and how many for n?",
+  "Only remainders modulo 4 matter, and the remainder of a product comes from the remainders.",
+  "Split both remainders with `omega` and `rcases`. Then `simp` with `chi` and `Nat.mul_mod` computes each case.",
+  "Begin with `have hm : m % 4 = 0 ∨ m % 4 = 1 ∨ m % 4 = 2 ∨ m % 4 = 3 := by omega`, and the same for n.",
+]
+
+[[topic]]
+id = "modular-forms"
+lesson = "two-squares"
+needs = ["l-functions", "matrices"]
+idea = "Put the answers to a counting question into a series. Sometimes the series has so much symmetry that the answers can be read off. Such a series is a modular form."
+change = "Try 3, 5, 7, 13 and 21. When are there no dots?"
+ask = "Is 7 a sum of two squares?"
+answer = "No. Its divisors are 1 and 7, one of each kind, so the difference is 0."
+formal = "r₂ n = 4 * ∑ d ∣ n, χ₄ d"
+file = """
+/-- A square leaves the remainder 0 or 1 modulo 4, so 3 is never reached by two of them. -/
+theorem never_three (x y : Nat) : (x * x + y * y) % 4 ≠ 3 := by
+  sorry
+"""
+solution = """
+have hx : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3 := by omega
+  have hy : y % 4 = 0 ∨ y % 4 = 1 ∨ y % 4 = 2 ∨ y % 4 = 3 := by omega
+  rcases hx with hx | hx | hx | hx <;> rcases hy with hy | hy | hy | hy <;>
+    simp [Nat.add_mod, Nat.mul_mod, hx, hy]"""
+hints = [
+  "Which remainders modulo 4 can a square have? Try 0, 1, 2 and 3.",
+  "Every square leaves 0 or 1, so a sum of two leaves 0, 1 or 2.",
+  "Split the remainders of x and y into cases. `Nat.add_mod` and `Nat.mul_mod` move the remainder inside.",
+  "Begin with `have hx : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3 := by omega`, and the same for y.",
+]
+
+[[topic]]
+id = "reciprocity"
+lesson = "reciprocity"
+needs = ["modular-forms", "gl2", "p-adic"]
+idea = "How many solutions an equation has modulo p looks like chance. Reciprocity says that the numbers follow a hidden modular pattern."
+change = "Move through the primes. What do the ones with solutions have in common?"
+ask = "How many solutions has x² + 1 = 0 on a clock with 103 hours?"
+answer = "None: 103 leaves the remainder 3 after division by 4."
+formal = "card {x : ZMod p | x ^ 2 + 1 = 0} = 1 + χ₄ p, for odd primes p"
+file = """
+/-- The solutions of x² + 1 = 0 on a clock with p hours. -/
+def solutions (p : Nat) : Nat := ((List.range p).filter fun x => (x * x + 1) % p == 0).length
+
+/-- The rule holds for the first odd primes. -/
+theorem rule_holds : [3, 5, 7, 11, 13, 17, 19].map solutions = [0, 2, 0, 0, 2, 2, 0] := by
+  sorry
+"""
+solution = "decide"
+hints = [
+  "How many numbers have to be tried altogether?",
+  "Everything here is finite, so it is a calculation and not an idea.",
+  "`decide` and `rfl` both let Lean calculate.",
+  "Try `decide`.",
+]
+
+[[topic]]
+id = "reciprocity-in-lean"
+lesson = "reciprocity-statement"
+needs = ["reciprocity"]
+idea = "A large theorem in Lean is a short line made of names. To know what it claims, you open the names."
+change = "Open the library in the Atlas and follow one of the names to its definition."
+ask = "If Lean accepts a proof, can the theorem still say something else than you think?"
+answer = "Yes. Lean checks the proof of what is written. Whether the definitions mean what their names suggest is for people to read."
+formal = "theorem galois_to_automorphic : ∀ a ε rec, IsLocalLanglandsData a ε rec → ∀ (F : Type) [Field F] [NumberField F], …"
+file = """
+/-- A name that promises more than it holds. -/
+def EveryEvenNumberIsASumOfTwoPrimes : Prop := ∀ n : Nat, n % 2 = 0 → ∃ a b, a + b = n
+
+/-- Read the definition before you believe the title. -/
+theorem famous : EveryEvenNumberIsASumOfTwoPrimes := by
+  sorry
+"""
+solution = "exact fun n _ => ⟨n, 0, rfl⟩"
+hints = [
+  "What does the definition really ask for? Does it mention primes?",
+  "It only asks for two numbers with the sum n. Two very simple ones will do.",
+  "A proof is a function of n and the assumption, which gives the two numbers and a reason: `⟨a, b, proof⟩`.",
+  "Try `exact fun n _ => ⟨n, 0, rfl⟩`.",
+]

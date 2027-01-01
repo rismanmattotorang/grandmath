@@ -1,0 +1,161 @@
+# Path B. See reciprocity.toml.
+id = "colours"
+title = "The colours of the plane"
+summary = "Six steps from a party to a question from 1950 that looks like a game."
+library = "openai-math"
+
+[[topic]]
+id = "graphs"
+lesson = "handshakes"
+needs = []
+idea = "A graph is dots and lines. It forgets everything except who is joined to whom."
+change = "How many people are needed for more than 40 handshakes?"
+ask = "Ten people all shake hands. How many handshakes are there?"
+answer = "10 · 9 / 2 = 45."
+formal = "card (edges of the complete graph on n dots) = n * (n - 1) / 2"
+file = """
+/-- All handshakes: each new person shakes the hands of those who are already there. -/
+def handshakes : Nat → Nat
+  | 0 => 0
+  | n + 1 => handshakes n + n
+
+theorem counted_twice (n : Nat) : 2 * handshakes (n + 1) = (n + 1) * n := by
+  sorry
+"""
+solution = """
+induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [handshakes, Nat.mul_add, ih, Nat.mul_comm (n + 1) n, ← Nat.add_mul]"""
+hints = [
+  "What changes in the count when one more person comes in?",
+  "Use induction: one more person adds n handshakes, which counts twice.",
+  "Use `induction n with`. In the step, open the definition with `rw [handshakes]` and use `ih`. `Nat.add_mul` collects terms.",
+  "In the step, try `rw [handshakes, Nat.mul_add, ih, Nat.mul_comm (n + 1) n, ← Nat.add_mul]`.",
+]
+
+[[topic]]
+id = "colouring"
+lesson = "graph-colouring"
+needs = ["graphs"]
+idea = "Colour the dots so that joined dots differ. The smallest number of colours that is enough is the chromatic number."
+change = "Compare rings with 6 and 7 places, with two colours and with three."
+ask = "How many colours does a triangle need?"
+answer = "Three, because every dot touches both others."
+formal = "def SimpleGraph.Coloring (G) (α) := homomorphisms from G to the complete graph on α"
+file = """
+/-- Two colours are not enough for a triangle. -/
+theorem triangle (a b c : Bool) : ¬ (a ≠ b ∧ b ≠ c ∧ c ≠ a) := by
+  sorry
+"""
+solution = "revert a b c; decide"
+hints = [
+  "With two colours, what must the third dot be if it differs from the second?",
+  "If b differs from a, and c from b, then c equals a. There are only eight cases to try.",
+  "`cases` splits a colour into its two values, or `revert a b c` followed by `decide` tries all eight.",
+  "Try `revert a b c; decide`.",
+]
+
+[[topic]]
+id = "unit-distance"
+lesson = "unit-rhombus"
+needs = ["colouring"]
+idea = "Join two points of the plane when they are exactly 1 apart. Now a question about colours becomes a question about distances."
+change = "Turn the picture. Does the argument change?"
+ask = "How far apart are the two tips?"
+answer = "√3, twice the height of one triangle."
+formal = "def UnitDistancePlaneGraph (V) : SimpleGraph V where Adj x y := dist x y = 1"
+file = """
+/-- With three colours the two tips of the double triangle are equal. -/
+theorem tips_match (a b c d : Fin 3) (ab : a ≠ b) (ac : a ≠ c) (bc : b ≠ c)
+    (bd : b ≠ d) (cd : c ≠ d) : a = d := by
+  sorry
+"""
+solution = "omega"
+hints = [
+  "Which colours are left for a once b and c have theirs? And for d?",
+  "b and c use two of the three colours. Only one is left, for a and for d.",
+  "Colours are numbers below 3, so this is arithmetic with a few cases. `omega` and `decide` can do that.",
+  "Try `omega`.",
+]
+
+[[topic]]
+id = "four-colours"
+lesson = "moser-spindle"
+needs = ["unit-distance"]
+idea = "Two double triangles force two tips to match. Turn them until the tips are 1 apart, and three colours are impossible."
+change = "Move the slider until the distance is 1."
+ask = "How many dots and lines has the finished figure?"
+answer = "7 dots and 11 lines: five in each half, and one between the tips."
+formal = "4 ≤ χ(ℝ²)"
+file = """
+/-- The seven dots of the spindle cannot be coloured with three colours. -/
+theorem spindle (top b c d e f g : Fin 3)
+    (h₁ : top ≠ b) (h₂ : top ≠ c) (h₃ : b ≠ c) (h₄ : b ≠ d) (h₅ : c ≠ d)
+    (h₆ : top ≠ e) (h₇ : top ≠ f) (h₈ : e ≠ f) (h₉ : e ≠ g) (h₀ : f ≠ g) : d = g := by
+  sorry
+"""
+solution = """
+have left : top = d := by omega
+  have right : top = g := by omega
+  exact left.symm.trans right"""
+hints = [
+  "What did the last lesson say about each half?",
+  "The tip d has the colour of the top, and so has g. So they are equal, although they are 1 apart.",
+  "Show `top = d` and `top = g` separately with `omega`, and then join them.",
+  "Begin with `have left : top = d := by omega`.",
+]
+
+[[topic]]
+id = "seven-enough"
+lesson = "seven-colours"
+needs = ["four-colours"]
+idea = "Tiles that are smaller than 1, with equal colours far enough apart, colour the whole plane with seven colours."
+change = "Find the smallest and the largest tile that work."
+ask = "Why must a tile be narrower than 1?"
+answer = "Otherwise two points of the same tile would be 1 apart, with the same colour."
+formal = "χ(ℝ²) ≤ 7"
+file = """
+/-- The colour of the tile in column q and row r. -/
+def colour (q r : Int) : Int := (q + 3 * r) % 7
+
+/-- Each of the three directions leads to another colour. -/
+theorem neighbours_differ (q r : Int) :
+    colour (q + 1) r ≠ colour q r ∧ colour q (r + 1) ≠ colour q r ∧
+      colour (q + 1) (r - 1) ≠ colour q r := by
+  sorry
+"""
+solution = """
+unfold colour
+  omega"""
+hints = [
+  "By how much does q + 3r change in each of the three directions?",
+  "It changes by 1, by 3 and by −2. None of these is divisible by 7.",
+  "Open the definition with `unfold colour`. Then it is arithmetic with remainders.",
+  "Try `unfold colour` and then `omega`.",
+]
+
+[[topic]]
+id = "colours-in-lean"
+lesson = "colours-statement"
+needs = ["seven-enough"]
+idea = "The claim is that seven colours are needed. Reading the definitions shows what exactly is claimed: about all colourings, however wild."
+change = "Open the library in the Atlas and look at the map of this theorem."
+ask = "Does the theorem speak only about colourings with nice tiles?"
+answer = "No. Every function from the points to the colours counts, also one without any pattern."
+formal = "theorem HadwigerNelsonProblem : χ(ℝ²) = HadwigerNelsonProblem.answer"
+file = """
+/-- If n colours are enough and n − 1 are not, then n is the smallest number. -/
+theorem smallest (enough : Nat → Prop) (more : ∀ m n, m ≤ n → enough m → enough n)
+    (not_six : ¬ enough 6) (k : Nat) (hk : enough k) : 7 ≤ k := by
+  sorry
+"""
+solution = """
+have h : ¬ k ≤ 6 := fun small => not_six (more k 6 small hk)
+  omega"""
+hints = [
+  "Suppose k were 6 or less. What would follow about six colours?",
+  "If k colours are enough, then so are six, by `more`. But six are not enough.",
+  "Show `¬ k ≤ 6` with `more` and `not_six`. Then `omega` turns this into `7 ≤ k`.",
+  "Begin with `have h : ¬ k ≤ 6 := fun small => not_six (more k 6 small hk)`.",
+]

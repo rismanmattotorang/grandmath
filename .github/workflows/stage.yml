@@ -15,6 +15,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install wasm-bindgen, in the version of crates/gm_wasm/Cargo.toml
+        env:
+          VERSION: 0.2.132
+          SHA256: b541dbefbab6f8aa68dd86bc0f52a3877bd5ef042bc851639616536ead9bc630
+        run: |
+          curl -sSfLo /tmp/tool.tar.gz "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$VERSION/wasm-bindgen-$VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA256  /tmp/tool.tar.gz" | sha256sum --check
+          tar xzf /tmp/tool.tar.gz -C ~/.cargo/bin --strip-components 1 "wasm-bindgen-$VERSION-x86_64-unknown-linux-musl/wasm-bindgen"
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run typecheck
