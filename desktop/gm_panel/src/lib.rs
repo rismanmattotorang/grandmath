@@ -14,6 +14,7 @@ mod playhead;
 mod rust;
 mod stage;
 mod study;
+mod update;
 mod web_stage;
 
 pub use assistant::Assistant;
@@ -57,6 +58,8 @@ actions!(
         StepBack,
         /// Opens the source code that this step is about.
         OpenSource,
+        /// Looks for a newer GrandMath, and installs it after a question.
+        CheckForUpdates,
         /// Shows the scene in the web stage, which also draws surfaces.
         OpenWebStage,
     ]
@@ -97,6 +100,9 @@ pub fn init(cx: &mut App) {
         workspace.register_action(|workspace, _: &RustToLean, window, cx| {
             rust::translate_at_cursor(workspace, window, cx);
         });
+        workspace.register_action(|workspace, _: &CheckForUpdates, window, cx| {
+            update::check(workspace, window, cx);
+        });
         workspace.register_action(|workspace, _: &AddRepository, window, cx| {
             if let Some(atlas) = workspace.focus_panel::<Atlas>(window, cx) {
                 atlas.update(cx, |atlas, cx| atlas.ask_for_address(window, cx));
@@ -107,6 +113,7 @@ pub fn init(cx: &mut App) {
         });
     })
     .detach();
+    update::tidy(cx);
     atlas::bind_keys(cx);
     stage::bind_keys(cx);
     map::bind_keys(cx);

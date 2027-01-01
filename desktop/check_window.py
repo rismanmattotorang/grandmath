@@ -6,7 +6,7 @@ Starts the app with an empty home folder. Passes if the first window opens, the 
 still running a few seconds later, it keeps its data in its own folders, nothing is named
 after Zed, and it asked for no web address (GM-SHELL-3, GM-SHELL-7). Web requests are seen
 through a proxy setting, so a connection that ignores the proxy would be missed. On Linux
-the script starts its own display with Xvfb.
+the script starts its own display with Xvfb. On Windows it uses --data-dir.
 """
 import argparse, json, os, pathlib, platform, socket, subprocess, sys, tempfile, threading, time
 
@@ -37,7 +37,9 @@ def wait_for_window(app, home, seconds):
     sys.exit(f"no window after {seconds} seconds")
 
 def take_picture(file, environment):
-    command = ["screencapture", "-x", file] if platform.system() == "Darwin" else ["import", "-window", "root", file]
+    grab = "Add-Type -A System.Drawing,System.Windows.Forms; $a=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $a.Width,$a.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen($a.Location,[Drawing.Point]::Empty,$a.Size); $b.Save($env:GRANDMATH_PICTURE)"
+    if platform.system() == "Windows": environment = environment | {"GRANDMATH_PICTURE": file}
+    command = ["powershell", "-NoProfile", "-Command", grab] if platform.system() == "Windows" else ["screencapture", "-x", file] if platform.system() == "Darwin" else ["import", "-window", "root", file]
     try: subprocess.run(command, env=environment, check=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as error: print(f"no picture: {error}")
 
@@ -48,8 +50,10 @@ def check(binary, picture, home, environment):
     for name in ("http_proxy", "https_proxy", "all_proxy"): environment[name] = environment[name.upper()] = proxy
     for name in ("no_proxy", "NO_PROXY"): environment.pop(name, None)
     errors = home / "errors.txt"
+    # Windows names the folders of a person itself, whatever the environment says.
+    command = [binary, "--data-dir", str(home / "data")] if platform.system() == "Windows" else [binary]
     with open(errors, "w") as stream:
-        app = subprocess.Popen([binary], env=environment, stdout=stream, stderr=stream)
+        app = subprocess.Popen(command, env=environment, stdout=stream, stderr=stream)
     try:
         started = time.monotonic()
         wait_for_window(app, home, 60)
@@ -76,7 +80,7 @@ def main():
     binary = str(pathlib.Path(options.binary).resolve())
     picture = options.picture and str(pathlib.Path(options.picture).resolve())
     display = None
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         home = pathlib.Path(folder).resolve()
         environment = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")} | {"HOME": folder}
         if platform.system() == "Linux":

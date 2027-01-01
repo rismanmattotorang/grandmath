@@ -171,6 +171,14 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 
 Actions are in the namespace `grandmath`: `OpenStage`, `AnimateDeclaration`, `TogglePlay`, `StepForward`, `StepBack`, `ToggleAtlas`, `ToggleLens`, `AddRepository`, `AttachFolder`, `BuildImports`, `RustToLean`, `CheckProof`, `OpenInStudio`. Default keys: `space` plays when the stage has focus, arrow keys step, `cmd-alt-a` (`ctrl-alt-a` on Linux and Windows) animates the declaration under the cursor.
 
+### 4.4 Packages and updates
+
+`desktop/package.py` makes a zip with the app for macOS, an archive and a `.deb` for Linux, and a zip and an installer for Windows. The workflow `packages` builds all of them, opens the packed app on each system and, for a tag, puts them in a draft release that a person publishes.
+
+`GM-UPD-1` GrandMath looks for a newer version only when the learner chooses "Check for updates". It downloads after a question, compares the file with the SHA-256 that GitHub names for it, and installs when GrandMath restarts. A download that is damaged or is not GrandMath changes nothing.
+`GM-UPD-2` Only an installation with the file `grandmath-package` updates itself. It names the download that the installation came from. A `.deb` or a copy built from source has none and is left to the system or the person who built it. If the exchange of files fails half-way, the old version comes back.
+`GM-UPD-3` The checksum and the download come from the same place, so they show damage and not fraud by someone who controls the repository. Signing with certificates of Apple and Microsoft needs accounts that the project does not have yet. Until then macOS and Windows warn before the first start.
+
 ## 5. Scene format, version 1
 
 Schema: `spec/scene.schema.json`. Example: `spec/examples/euclid-gcd.scene.json`. Reference evaluator: `spec/check_scene.py`. File suffix: `.scene.json`.

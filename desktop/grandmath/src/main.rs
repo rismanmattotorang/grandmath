@@ -131,8 +131,8 @@ fn start_log() {
 }
 
 /// Starts the kept parts of Zed in the order its own start-up uses, then opens a window.
-/// Left out on purpose: sign-in, telemetry, crash upload, updates and collaboration
-/// (GM-SHELL-7).
+/// Left out on purpose: sign-in, telemetry, crash upload, Zed's updater and
+/// collaboration (GM-SHELL-7).
 fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     cx.set_global(db::AppDatabase::new());
     let trusted = workspace::WorkspaceDb::global(cx)
@@ -244,7 +244,11 @@ fn bind_keys(cx: &mut App) -> Result<()> {
 
 fn set_menus(cx: &mut App) {
     cx.set_menus(vec![
-        Menu::new(NAME).items([MenuItem::action("Quit GrandMath", Quit)]),
+        Menu::new(NAME).items([
+            MenuItem::action("Check for Updates…", gm_panel::CheckForUpdates),
+            MenuItem::separator(),
+            MenuItem::action("Quit GrandMath", Quit),
+        ]),
         Menu::new("File").items([
             MenuItem::action("New", NewFile),
             MenuItem::action("Open…", workspace::Open::default()),
