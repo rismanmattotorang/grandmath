@@ -4,6 +4,7 @@ members = [
     "crates/gm_ai",
     "crates/gm_author",
     "crates/gm_cli",
+    "crates/gm_compute",
     "crates/gm_extract",
     "crates/gm_index",
     "crates/gm_layout",
@@ -26,6 +27,7 @@ publish = false
 [workspace.dependencies]
 gm_ai = { path = "crates/gm_ai" }
 gm_author = { path = "crates/gm_author" }
+gm_compute = { path = "crates/gm_compute" }
 gm_index = { path = "crates/gm_index" }
 gm_layout = { path = "crates/gm_layout" }
 gm_process = { path = "crates/gm_process" }
