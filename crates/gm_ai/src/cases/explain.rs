@@ -165,6 +165,7 @@ fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence>
 }
 
 fn link(name: String, library: &dyn Library) -> Link {
+    let name = without_module(&name, library).unwrap_or(name);
     let place = match library.declaration(&name) {
         Some(Declaration { path, line, .. }) => Some(Place { path, line }),
         None => name.rsplit_once(':').and_then(|(path, line)| {
@@ -177,6 +178,22 @@ fn link(name: String, library: &dyn Library) -> Link {
         }),
     };
     Link { name, place }
+}
+
+/// Smaller models write the file in front of the name: `Twice.double` for `double` in
+/// `Twice.lean`. Right only if the name is really in that file.
+fn without_module(name: &str, library: &dyn Library) -> Option<String> {
+    if library.declaration(name).is_some() {
+        return None;
+    }
+    name.match_indices('.').find_map(|(dot, _)| {
+        let (module, rest) = (&name[..dot], &name[dot + 1..]);
+        let file = format!("{}.lean", module.replace('.', "/"));
+        let found = library.declaration(rest)?;
+        std::path::Path::new(&found.path)
+            .ends_with(file)
+            .then(|| rest.to_owned())
+    })
 }
 
 /// A check that someone else made (`GM-RH-2`).

@@ -77,8 +77,17 @@ impl Machine {
 fn memory_speed(threads: usize) -> u64 {
     let part = vec![1_u64; MEASURED / 8 / threads];
     let parts: Vec<Vec<u64>> = (0..threads).map(|_| part.clone()).collect();
-    let best = (0..3)
-        .map(|_| {
+    let start_of_all = Instant::now();
+    let best = (0..8)
+        .map_while(|round| {
+            // Something else may keep the computer busy, and then a slower model would be
+            // advised for good. So a slow result is measured again a little later.
+            if round >= 3 {
+                if start_of_all.elapsed() < Duration::from_millis(200) {
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
             let start = Instant::now();
             std::thread::scope(|scope| {
                 for part in &parts {
@@ -90,7 +99,7 @@ fn memory_speed(threads: usize) -> u64 {
                     });
                 }
             });
-            start.elapsed()
+            Some(start.elapsed())
         })
         .min()
         .unwrap_or(Duration::MAX);

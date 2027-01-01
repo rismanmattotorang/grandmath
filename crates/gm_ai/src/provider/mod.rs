@@ -36,7 +36,7 @@ impl ProviderId {
             }
             Self::Claude => (
                 claude::URL,
-                "Anthropic keeps requests to claude-opus-5-6 for 30 days. It does not offer this model without that.",
+                "Anthropic keeps requests to its newest models for 30 days. It does not offer them without that.",
             ),
             Self::OpenAi => (
                 openai::URL,

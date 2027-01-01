@@ -39,7 +39,9 @@ def check(app, file, has_lean):
     app.do("mousemove", 1060, 222, "click", 1); app.do("key", "Return")
     app.expect("the assistant cannot start: download a model", "Local AI is the default and asks for a model first (GM-LOC-1)"); time.sleep(3); app.picture("local")
     app.do("mousemove", 1060, 120, "click", 1); time.sleep(0.7); app.picture("setup")
-    app.do("mousemove", 1060, 251, "click", 1); app.do("type", "a-key"); app.do("mousemove", 995, 651, "click", 1)
+    app.do("mousemove", 1060, 222, "click", 1); app.do("type", "a-key"); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("accept")
+    app.do("mousemove", 1110, 711, "click", 1); time.sleep(0.3)  # the replies below are those of a model
+    app.do("mousemove", 995, 740, "click", 1)
     app.expect("the assistant is set up for claude", "the notice is accepted and the key kept (GM-AI-1)"); time.sleep(0.5); app.picture("form")
     app.do("mousemove", 1060, 222, "click", 1); app.do("key", "Return")
     app.expect("the assistant answered with", "a declaration is explained"); time.sleep(0.5); app.picture("explained")

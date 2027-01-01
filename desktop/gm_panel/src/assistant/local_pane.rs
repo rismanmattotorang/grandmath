@@ -332,7 +332,11 @@ impl Setup {
                     }),
             )
             .child(Label::new(model.about.clone()).size(LabelSize::Small))
-            .child(quiet(format!("{}, by its makers", model.maths)))
+            .child(quiet(if model.maths.contains('%') {
+                format!("{}, by its makers", model.maths)
+            } else {
+                model.maths.clone()
+            }))
             .child(quiet(speed))
             .children(actions)
             .children(went_wrong)

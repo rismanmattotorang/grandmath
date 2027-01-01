@@ -249,6 +249,13 @@ impl Setup {
     fn turn_to(&mut self, provider: ProviderId, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.provider = provider;
         self.problem = None;
+        // What was missing concerned the other one.
+        self.panel
+            .update(cx, |panel, cx| {
+                panel.refusal = None;
+                cx.notify();
+            })
+            .ok();
         self.show(window, cx);
     }
 
