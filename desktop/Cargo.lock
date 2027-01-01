@@ -3746,6 +3746,7 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
+ "theme",
  "theme_settings",
  "tree-sitter-lean",
  "ui",

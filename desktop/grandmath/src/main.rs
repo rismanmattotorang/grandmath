@@ -154,6 +154,9 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
             let telemetry = defaults.telemetry.get_or_insert_default();
             telemetry.diagnostics = Some(false);
             telemetry.metrics = Some(false);
+            // Zed's assistant is not part of GrandMath, and this removes its button for threads
+            // from the status bar.
+            defaults.project.disable_ai = Some(true.into());
             brand::choose(&mut defaults.theme);
             gm_panel::lean::choose_defaults(defaults);
         });
@@ -198,6 +201,8 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     brand::load(cx)?;
     editor::init(cx);
     workspace::init(app_state.clone(), cx);
+    // Before our own panels, because of two bindings for one key the later one wins.
+    bind_keys(cx)?;
     languages::init(
         app_state.languages.clone(),
         fs,
@@ -209,7 +214,6 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     ui_prompt::init(cx);
     gm_panel::init(cx);
 
-    bind_keys(cx)?;
     set_menus(cx);
     follow_reduced_motion(cx);
     prepare_windows(cx);

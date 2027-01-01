@@ -65,6 +65,11 @@ jobs:
       - name: Play the lessons (gate G1)
         if: runner.os == 'Linux'
         run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - name: Read the window as a screen reader does (GM-A11Y-4)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q at-spi2-core dbus-x11 python3-gi gir1.2-atspi-2.0
+          dbus-run-session -- /usr/bin/python3 check_screen_reader.py target/debug/grandmath
       - name: Turn Rust into Lean, with stand-ins for the translators
         if: runner.os == 'Linux'
         run: python3 check_rust.py target/debug/grandmath --pictures lessons

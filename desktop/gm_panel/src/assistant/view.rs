@@ -6,6 +6,7 @@ use ui::{Divider, Tooltip, prelude::*};
 use super::ask::{Answer, Link, Offer, Part};
 use super::prose::prose;
 use super::{Assistant, Job, Work, spent};
+use crate::reach::{self, Label};
 use crate::study::code;
 
 fn quiet(text: impl Into<gpui::SharedString>) -> Label {
@@ -13,7 +14,7 @@ fn quiet(text: impl Into<gpui::SharedString>) -> Label {
 }
 
 fn small(id: impl Into<ElementId>, label: impl Into<gpui::SharedString>) -> Button {
-    Button::new(id, label)
+    reach::button(id, label)
         .style(ButtonStyle::Outlined)
         .label_size(LabelSize::Small)
 }
@@ -63,17 +64,16 @@ impl Assistant {
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(self.words.clone()))
                     .child(
-                        Button::new("ask", "Ask")
+                        reach::button("ask", "Ask")
                             .style(ButtonStyle::Tinted(ui::TintColor::Accent))
                             .disabled(self.is_working())
                             .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
                     ),
             )
-            .children(
-                self.refusal
-                    .clone()
-                    .map(|why| Label::new(why).size(LabelSize::Small).color(Color::Warning)),
-            )
+            .children(self.refusal.clone().map(|why| {
+                let drawn = Label::new(why.clone()).size(LabelSize::Small);
+                reach::announced("refusal", why, drawn.color(Color::Warning))
+            }))
     }
 
     fn work(&self, work: &Work, cx: &mut Context<Self>) -> impl IntoElement {
@@ -105,30 +105,34 @@ impl Assistant {
                         row.child(
                             h_flex()
                                 .child(
-                                    IconButton::new("copy", IconName::Copy)
+                                    reach::icon_button("copy", IconName::Copy, "Copy the answer")
                                         .icon_size(IconSize::Small)
-                                        .tooltip(Tooltip::text("Copy the answer"))
                                         .on_click(cx.listener(|this, _, _, cx| this.copy(cx))),
                                 )
                                 .child(
-                                    IconButton::new("record", IconName::FileTextOutlined)
-                                        .icon_size(IconSize::Small)
-                                        .tooltip(Tooltip::text("Read the whole exchange"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
+                                    reach::icon_button(
+                                        "record",
+                                        IconName::FileTextOutlined,
+                                        "Read the whole exchange",
+                                    )
+                                    .icon_size(IconSize::Small)
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
                                             this.open_record(window, cx);
-                                        })),
+                                        },
+                                    )),
                                 ),
                         )
                     }),
             )
             .children(steps)
-            .children(work.result.as_ref().map(|result| {
-                match result {
-                    Ok(answer) => self.answer(answer, work, cx),
-                    Err(ending) => Label::new(ending.why.clone())
-                        .color(Color::Warning)
-                        .into_any_element(),
-                }
+            .children(work.result.as_ref().map(|result| match result {
+                Ok(answer) => self.answer(answer, work, cx),
+                Err(ending) => reach::announced(
+                    "ending",
+                    ending.why.clone(),
+                    Label::new(ending.why.clone()).color(Color::Warning),
+                ),
             }))
             .child(quiet(used))
     }
@@ -153,7 +157,7 @@ impl Assistant {
                 .pt_1()
                 .child(Label::new(text.clone()).weight(gpui::FontWeight::SEMIBOLD))
                 .into_any_element(),
-            Part::Text(text) => prose(text, cx),
+            Part::Text(text) => reach::said(text.clone(), prose(text, cx)),
             Part::Code(text) => code(text.trim(), cx),
             Part::Careful(text) => h_flex()
                 .items_start()
@@ -163,7 +167,12 @@ impl Assistant {
                         .size(IconSize::Small)
                         .color(Color::Warning),
                 )
-                .child(div().flex_1().min_w_0().child(prose(text, cx)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(reach::said(text.clone(), prose(text, cx))),
+                )
                 .into_any_element(),
             Part::Checked(text) => h_flex()
                 .items_start()
@@ -189,7 +198,7 @@ impl Assistant {
             }) => {
                 let (path, line) = (path.clone(), *line);
                 let target = format!("{path}:{line}");
-                Button::new(("link", at), name.clone())
+                reach::button(("link", at), name.clone())
                     .label_size(LabelSize::Small)
                     .color(Color::Accent)
                     .truncate(true)
@@ -258,12 +267,15 @@ impl Assistant {
 }
 
 impl Render for Assistant {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::reach::stay_in_tree(window, cx);
         let panel = v_flex()
             .id("assistant")
             .key_context("GrandMathAssistant")
             .on_action(cx.listener(|this, _: &menu::Confirm, window, cx| {
-                if this.setup.is_none() {
+                if !crate::reach::meant_for_control(&this.focus_handle, window, cx)
+                    && this.setup.is_none()
+                {
                     this.submit(window, cx);
                 }
             }))
@@ -276,15 +288,20 @@ impl Render for Assistant {
             .child(
                 h_flex()
                     .justify_between()
-                    .child(Headline::new("Assistant").size(HeadlineSize::Small))
+                    .child(reach::headline("Assistant", HeadlineSize::Small))
                     .when(self.setup.is_none(), |row| {
                         row.child(
-                            IconButton::new("setup", IconName::Settings)
-                                .icon_size(IconSize::Small)
-                                .tooltip(Tooltip::text("Provider, model and key"))
-                                .on_click(cx.listener(|this, _, window, cx| {
+                            reach::icon_button(
+                                "setup",
+                                IconName::Settings,
+                                "Provider, model and key",
+                            )
+                            .icon_size(IconSize::Small)
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
                                     this.show_setup(window, cx);
-                                })),
+                                },
+                            )),
                         )
                     }),
             );

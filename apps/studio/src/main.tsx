@@ -203,6 +203,7 @@ function Studio({ core, start }: { core: Core; start: Start }) {
         <Lesson key={topic.id} core={core} topic={topic} dark={dark} onGrade={(grade) => answer(topic.id, grade)} />
       ) : scene ? (
         <main className="play">
+          <h1 className="unseen">{scene.title}</h1>
           <Stage key={scene.id} scene={scene} dark={dark} />
         </main>
       ) : (

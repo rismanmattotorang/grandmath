@@ -57,7 +57,7 @@ def home_with(folder, home):
 def check_library(app):
     app.opened("the window opens")
     app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("libraries")
-    app.do("mousemove", 254, 678, "click", 1)
+    app.do("mousemove", 254, 632, "click", 1)
     app.expect("the library shelf is open", "the Atlas opens a library"); time.sleep(0.5)
     app.do("type", "border"); app.expect("the search found 2 names", "the search finds names"); app.picture("search")
     app.do("key", "Return"); app.expect("shelf.border is a scene with 3 steps", "enter animates the first name")
