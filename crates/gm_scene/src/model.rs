@@ -173,7 +173,7 @@ pub struct Node {
     pub lang: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<i32>,
-    /// Typed by kind. The painter of each kind reads it; it is not checked here yet.
+    /// Read it with [`Node::typed_data`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

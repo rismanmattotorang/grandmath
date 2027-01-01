@@ -5,10 +5,12 @@
 //! `GM-SCENE-2`). The format is described in `SPECS.md`, section 5.
 
 mod check;
+mod data;
 mod evaluate;
 mod model;
 
 pub use check::{Limits, SceneError, Violation, load};
+pub use data::*;
 pub use evaluate::{ease, sample};
 pub use model::*;
 

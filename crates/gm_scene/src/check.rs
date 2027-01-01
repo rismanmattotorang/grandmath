@@ -284,6 +284,11 @@ impl<'limits> Checker<'limits> {
             if let Some(points) = &node.points {
                 self.require(points.len() >= 2, path("points"), "needs two points");
             }
+            if let Err(faults) = node.typed_data() {
+                for fault in faults {
+                    self.refuse(path(&fault.path), fault.message);
+                }
+            }
         }
         self.parent_cycles(nodes, &positions);
     }

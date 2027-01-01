@@ -202,9 +202,9 @@ They include values out of range: `opacity` and `draw` lie in 0 to 1000, and `w`
 | `rect`, `circle`, `path`, `text`, `arrow` | geometry fields; `arrow` joins `from` and `to` | core |
 | `math` | `text` is TeX | core |
 | `code` | `text`, `lang`; `data.highlight`: line ranges | core |
-| `graph` | `data.vertices`: `[{id,label,role}]`, `data.edges`: `[[a,b]]`, `data.layout`: `layered`, `tree` or `given` | core |
-| `matrix` | `data.rows`: array of arrays of TeX strings | core |
-| `chart` | `data.type`: `line`, `bar`, `scatter` or `heatmap`; `data.series` | core for `line`, `bar`, `scatter`; else extended. React draws charts with Nivo |
+| `graph` | `data.vertices`: `[{id,label,role,x,y,w,h}]`, boxes with a label; `data.edges`: `[{from,to,points,role}]`. Places are always written down, so every renderer shows the same drawing; `gm_layout` finds them | core |
+| `matrix` | `data.rows`: array of rows of the same length, of TeX strings | core |
+| `chart` | `data.type`: `line`, `bar`, `scatter` or `heatmap`; `data.x` and `data.y`: `{label,min,max,ticks}`; `data.series`: `[{name,role,points}]` | core for `line`, `bar`, `scatter`; else extended. React draws charts with Nivo |
 | `surface3d` | `data.mesh`: vertices and triangles, or `data.grid`: heights | extended, drawn with react-three-fiber |
 
 **Places.** `x` and `y` are the top left corner of a `rect`, `text` and `math`, the centre of a `circle`, and the origin of the points of a `path` and of the children of a `group`. `rotate` and `scale` act around that place. Text does not turn. A missing `strokeWidth` is 2,000, a missing `size` is 24,000, and a missing `opacity`, `draw` or `scale` is 1,000. Later nodes are painted above earlier ones.

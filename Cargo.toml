@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/gm_scene", "crates/gm_index", "crates/gm_cli"]
+members = ["crates/gm_scene", "crates/gm_index", "crates/gm_layout", "crates/gm_cli"]
 exclude = ["desktop", "research/bench"]
 
 [workspace.package]
@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 gm_index = { path = "crates/gm_index" }
+gm_layout = { path = "crates/gm_layout" }
 gm_scene = { path = "crates/gm_scene" }
 memchr = "2"
 rayon = "1"
