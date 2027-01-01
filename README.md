@@ -71,4 +71,4 @@ GrandMath is made by the Gaussian R&D Team at [Gaussian.id](https://gaussian.id)
 
 It builds on the work of the [Zed](https://github.com/zed-industries/zed), [Lean](https://github.com/leanprover/lean4), [Mathlib](https://github.com/leanprover-community/mathlib4), [Charon](https://github.com/AeneasVerif/charon) and [Aeneas](https://github.com/AeneasVerif/aeneas) projects. It is independent of them and not endorsed by any of them.
 
-GrandMath is free software under the [GNU General Public License](LICENSE), version 3 or later, the licence of the Zed code it builds on.
+GrandMath's own source code is released under the [MIT License](LICENSE). The desktop app links Zed crates licensed under GPL-3.0-or-later, so the built app is distributed as a whole under GPL-3.0-or-later. The React package, the command-line tool and the library crates link none of those crates and are MIT. [LICENSING.md](LICENSING.md) sets this out part by part.
