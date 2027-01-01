@@ -427,7 +427,10 @@ impl Atlas {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let learned = self.learner.read(cx).standing().learned;
-        let known = path.topics.iter().filter(|topic| learned.contains(&topic.id));
+        let known = path
+            .topics
+            .iter()
+            .filter(|topic| learned.contains(&topic.id));
         let progress = format!("{} of {} learned", known.count(), path.topics.len());
         card(("path", at), cx)
             .child(Label::new(path.title.clone()))
@@ -454,9 +457,16 @@ impl Atlas {
         let path = open.path;
         let (standing, next) = {
             let learner = self.learner.read(cx);
-            (learner.standing(), learner.record().next(path).map(str::to_owned))
+            (
+                learner.standing(),
+                learner.record().next(path).map(str::to_owned),
+            )
         };
-        let titles = open.titles.iter().cloned().chain(std::iter::repeat("".into()));
+        let titles = open
+            .titles
+            .iter()
+            .cloned()
+            .chain(std::iter::repeat("".into()));
         let topics = path.topics.iter().zip(titles).enumerate();
         let topics: Vec<AnyElement> = topics
             .map(|(at, (topic, title))| {
@@ -469,7 +479,10 @@ impl Atlas {
                 } else {
                     (IconName::Circle, Color::Muted, "")
                 };
-                let needs = topic.needs.iter().filter(|need| !standing.learned.contains(*need));
+                let needs = topic
+                    .needs
+                    .iter()
+                    .filter(|need| !standing.learned.contains(*need));
                 let needs: Vec<&str> = needs
                     .filter_map(|need| {
                         let at = path.topics.iter().position(|topic| topic.id == *need)?;

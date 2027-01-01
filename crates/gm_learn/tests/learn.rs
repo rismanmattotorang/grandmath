@@ -112,7 +112,11 @@ fn a_topic_opens_when_its_needs_are_learned() {
     assert_eq!(record.next(path), Some("gcd"));
     record.add("gcd", 1, Grade::Good);
     assert_eq!(record.answers.len(), 1);
-    assert_eq!(record.next(path), Some("gcd"), "the weakest answer of a day counts");
+    assert_eq!(
+        record.next(path),
+        Some("gcd"),
+        "the weakest answer of a day counts"
+    );
     record.add("gcd", 2, Grade::Good);
     assert_eq!(record.next(path), Some("clock"));
     assert!(topic("clock").unwrap().needs.contains(&"gcd".to_owned()));

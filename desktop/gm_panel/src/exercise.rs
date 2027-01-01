@@ -7,7 +7,7 @@ use std::sync::Arc;
 use editor::Editor;
 use gm_learn::Topic;
 use gm_verify::{Lean, Limits, Project, Sandbox, VerifyError};
-use gpui::{App, Context, Window};
+use gpui::{App, Context, TaskExt as _, Window};
 use workspace::{OpenOptions, OpenVisible, Workspace};
 
 /// The version that every exercise was checked with.
@@ -70,8 +70,12 @@ pub(crate) fn open(
 pub(crate) fn attempt(workspace: &Workspace, topic: &Topic, cx: &App) -> Option<String> {
     let file = file(topic);
     let open = workspace.items_of_type::<Editor>(cx).find(|editor| {
-        let path = editor.read(cx).target_file_abs_path(cx);
-        path.as_ref() == Some(&file)
+        let buffer = editor.read(cx).buffer().read(cx).as_singleton();
+        let open = buffer.and_then(|buffer| {
+            let open = buffer.read(cx).file()?.as_local()?;
+            Some(open.abs_path(cx))
+        });
+        open.as_ref() == Some(&file)
     });
     match open {
         Some(editor) => Some(editor.read(cx).text(cx)),
@@ -83,7 +87,10 @@ pub(crate) fn attempt(workspace: &Workspace, topic: &Topic, cx: &App) -> Option<
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// With the axioms that the proof rests on.
-    Solved { toolchain: String, axioms: Vec<String> },
+    Solved {
+        toolchain: String,
+        axioms: Vec<String>,
+    },
     NotYet(String),
     /// Lean could not run here. This says nothing about the proof.
     Unavailable(String),

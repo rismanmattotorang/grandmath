@@ -5,8 +5,8 @@ all-features = true
 
 [licenses]
 # BSD-3-Clause, ISC and CDLA-Permissive-2.0 (the list of web certificates) come with the
-# HTTPS client of gm_ai.
-allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "Unicode-3.0"]
+# HTTPS client of gm_ai. Zlib comes with wgpu, for gm_compute.
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "Unicode-3.0", "Zlib"]
 unused-allowed-license = "allow"
 
 [bans]

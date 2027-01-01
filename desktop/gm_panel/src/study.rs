@@ -12,8 +12,8 @@ use gm_learn::{Grade, Topic};
 use gm_scene::Scene;
 use gpui::{
     AnyElement, Bounds, Context, DispatchPhase, EventEmitter, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, SharedString, Subscription,
-    Task, WeakEntity, Window, canvas, fill, point, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, SharedString, Subscription, Task,
+    WeakEntity, Window, canvas, fill, point, px, size,
 };
 use ui::{Divider, Tooltip, prelude::*};
 use workspace::Workspace;
@@ -80,11 +80,7 @@ pub(crate) struct Study {
 impl EventEmitter<Changed> for Study {}
 
 impl Study {
-    pub fn new(
-        subject: Subject,
-        workspace: WeakEntity<Workspace>,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(subject: Subject, workspace: WeakEntity<Workspace>, cx: &mut Context<Self>) -> Self {
         let chosen = BTreeMap::new();
         let learner = Learner::global(cx);
         Self {
@@ -239,6 +235,8 @@ impl Study {
                 .tooltip(Tooltip::text(hint))
                 .on_click(cx.listener(move |this, _, _, cx| this.step(at, up, cx)))
         };
+        let less = button("less", IconName::Dash, "Less", false);
+        let more = button("more", IconName::Plus, "More", true);
         v_flex()
             .gap_1()
             .child(
@@ -255,9 +253,9 @@ impl Study {
             .child(
                 h_flex()
                     .gap_1()
-                    .child(button("less", IconName::Dash, "Less", false))
+                    .child(less)
                     .child(self.track(at, setting, cx))
-                    .child(button("more", IconName::Plus, "More", true)),
+                    .child(more),
             )
             .into_any_element()
     }
@@ -373,7 +371,10 @@ impl Study {
             Check::Running => Some((Color::Muted, "Lean checks it…".to_owned())),
             Check::Done(Outcome::Solved { toolchain, axioms }) => Some((
                 Color::Success,
-                format!("Solved. Checked here by the kernel of Lean {toolchain}, {}.", on(axioms)),
+                format!(
+                    "Solved. Checked here by the kernel of Lean {toolchain}, {}.",
+                    on(axioms)
+                ),
             )),
             Check::Done(Outcome::NotYet(why)) => Some((Color::Warning, format!("Not yet: {why}"))),
             Check::Done(Outcome::Unavailable(why)) => {
@@ -397,8 +398,15 @@ impl Study {
                     )
                     .when(self.hints.len() < topic.hints.len(), |row| {
                         row.child(
-                            button("hint", if self.hints.is_empty() { "Hint" } else { "Next hint" })
-                                .on_click(cx.listener(|this, _, _, cx| this.hint(cx))),
+                            button(
+                                "hint",
+                                if self.hints.is_empty() {
+                                    "Hint"
+                                } else {
+                                    "Next hint"
+                                },
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.hint(cx))),
                         )
                     })
                     .when(!self.solution, |row| {
@@ -408,15 +416,16 @@ impl Study {
                         )
                     }),
             )
-            .children(outcome.map(|(color, text)| {
-                Label::new(text).size(LabelSize::Small).color(color)
-            }))
+            .children(
+                outcome.map(|(color, text)| Label::new(text).size(LabelSize::Small).color(color)),
+            )
             .children(self.hints.iter().enumerate().map(|(at, hint)| {
                 Label::new(format!("Hint {}. {}", at + 1, hint.text)).size(LabelSize::Small)
             }))
             .when(self.solution, |part| {
-                part.child(code(topic.solution.trim(), cx))
-                    .child(quiet("Solved like this it counts as seen, and comes back tomorrow."))
+                part.child(code(topic.solution.trim(), cx)).child(quiet(
+                    "Solved like this it counts as seen, and comes back tomorrow.",
+                ))
             })
             .into_any_element()
     }
@@ -493,9 +502,7 @@ impl Render for Study {
             .border_l_1()
             .border_color(border)
             .bg(cx.theme().colors().panel_background)
-            .children(topic.map(|topic| {
-                part("The idea").child(Label::new(topic.idea.clone()))
-            }))
+            .children(topic.map(|topic| part("The idea").child(Label::new(topic.idea.clone()))))
             .child(
                 part("Change something")
                     .children(topic.map(|topic| Label::new(topic.change.clone())))

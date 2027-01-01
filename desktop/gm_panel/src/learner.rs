@@ -42,7 +42,9 @@ impl Learner {
             Ok(record) => (record, None),
             Err(why) => (
                 Record::default(),
-                Some(format!("Your answers could not be read, so new ones are not kept: {why}")),
+                Some(format!(
+                    "Your answers could not be read, so new ones are not kept: {why}"
+                )),
             ),
         };
         Self {
