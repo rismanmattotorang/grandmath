@@ -40,7 +40,7 @@ fn main() {
                 .map(|question| {
                     let asked = question["question"].as_str().unwrap();
                     let answers = question["answers"].as_array().unwrap();
-                    let found = graph.search(asked, &[], ideas, 150);
+                    let found = graph.search(asked, ideas, 150);
                     let found = graph.without_copies(asked, found);
                     found.iter().take(50).position(|found| {
                         let name = &graph.node(found.node).unwrap().declaration.name;
@@ -52,8 +52,7 @@ fn main() {
                 for (question, place) in questions.iter().zip(&places) {
                     if place.is_none_or(|at| at > 4) {
                         let asked = question["question"].as_str().unwrap();
-                        let found =
-                            graph.without_copies(asked, graph.search(asked, &[], ideas, 30));
+                        let found = graph.without_copies(asked, graph.search(asked, ideas, 30));
                         let names = found.iter().take(4);
                         let names: Vec<&str> = names
                             .map(|it| graph.node(it.node).unwrap().declaration.name.as_str())

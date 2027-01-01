@@ -117,7 +117,7 @@ impl Library for Indexed {
         };
         // Somebody who writes a whole name means it.
         keep(self.index.declarations_named(text.trim()));
-        let found = self.graph().search(text, &[], true, limit * 3);
+        let found = self.graph().search(text, true, limit * 3);
         let found = self.graph().without_copies(text, found);
         // A name that holds every word is a good answer, but there may be hundreds.
         if !text.trim().contains(' ') {

@@ -9,11 +9,14 @@ import argparse, os, pathlib, re, subprocess, sys, tempfile, time, urllib.reques
 
 GCD = ".elan/toolchains/leanprover--lean4---v4.34.1/src/lean/Init/Data/Nat/Gcd.lean"
 
+# 2 gives sharp pictures for the documentation. Places stay those of a window of 1280 by 800.
+SCALE = int(os.environ.get("GM_SCALE", "1"))
+
 class App:
     def __init__(self, binary, home, pictures, arguments=()):
         self.home, self.pictures, self.seen, self.browse = home, pictures, 0, None
         reader, writer = os.pipe()
-        self.display = subprocess.Popen(["Xvfb", "-displayfd", str(writer), "-screen", "0", "1280x800x24"], pass_fds=[writer], stderr=subprocess.DEVNULL)
+        self.display = subprocess.Popen(["Xvfb", "-displayfd", str(writer), "-screen", "0", f"{1280 * SCALE}x{800 * SCALE}x24"], pass_fds=[writer], stderr=subprocess.DEVNULL)
         os.close(writer)
         runtime = home / "runtime"; runtime.mkdir(mode=0o700)
         # Stands in for the browser and keeps the addresses that it should open.
@@ -21,7 +24,7 @@ class App:
         browser = programs / "xdg-open"; browser.write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> "{home}/addresses"\n'); browser.chmod(0o755)
         self.environment = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k != "WAYLAND_DISPLAY"} | {
             "HOME": str(home), "PATH": f"{programs}:{os.environ['PATH']}", "DISPLAY": ":" + os.read(reader, 16).decode().strip(),
-            "XDG_RUNTIME_DIR": str(runtime), "ZED_LOG": os.environ.get("GM_LOG", "info,gm_panel=debug")}
+            "XDG_RUNTIME_DIR": str(runtime), "ZED_LOG": os.environ.get("GM_LOG", "info,gm_panel=debug"), "GPUI_X11_SCALE_FACTOR": str(SCALE)}
         self.process = subprocess.Popen([binary, *arguments], env=self.environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def log(self):
@@ -45,7 +48,11 @@ class App:
         found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "."], env=self.environment, capture_output=True, text=True).stdout.split()
         self.do("windowfocus", "--sync", found[-1]); time.sleep(0.5)
 
-    def do(self, *arguments): subprocess.run(["xdotool", *map(str, arguments)], env=self.environment, check=True)
+    def do(self, *arguments):
+        arguments = list(arguments)
+        for at, word in enumerate(arguments):
+            if word == "mousemove": arguments[at + 1:at + 3] = [int(place) * SCALE for place in arguments[at + 1:at + 3]]
+        subprocess.run(["xdotool", *map(str, arguments)], env=self.environment, check=True)
 
     def picture(self, name):
         if self.pictures: subprocess.run(["import", "-window", "root", str(self.pictures / f"{name}.png")], env=self.environment, check=True)
@@ -108,10 +115,10 @@ def check_path(app):
 def timeline(app):
     """The timeline's height, found by its handle, the only round marigold mark below the picture."""
     if not hasattr(app, "height"):
-        text = subprocess.run(["import", "-window", "root", "-crop", "870x240+390+500", "-depth", "8", "txt:-"], env=app.environment, check=True, capture_output=True, text=True).stdout
+        text = subprocess.run(["import", "-window", "root", "-crop", f"{870 * SCALE}x{240 * SCALE}+{390 * SCALE}+{500 * SCALE}", "-depth", "8", "txt:-"], env=app.environment, check=True, capture_output=True, text=True).stdout
         rows = [int(m.group(1)) for m in re.finditer(r"^\d+,(\d+): .*#FFB627", text, re.M)]
         if not rows: sys.exit("the timeline's handle is not on the screen")
-        app.height = 500 + sorted(rows)[len(rows) // 2]
+        app.height = 500 + sorted(rows)[len(rows) // 2] // SCALE
     return app.height
 
 def main():

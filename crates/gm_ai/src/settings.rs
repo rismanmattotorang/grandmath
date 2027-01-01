@@ -146,8 +146,6 @@ pub struct LocalSettings {
     pub models: Option<std::path::PathBuf>,
     /// Minutes without a question after which the model gives its memory back.
     pub unload_after: u64,
-    /// Whether the library is also searched by meaning, which needs a second small model.
-    pub search_by_meaning: bool,
     /// Writing costs no money here but takes longer, so the limits are others.
     pub limits: Limits,
 }
@@ -159,7 +157,6 @@ impl Default for LocalSettings {
             llama_server: None,
             models: None,
             unload_after: 15,
-            search_by_meaning: false,
             limits: Limits {
                 attempts: 12,
                 output_tokens: 40_000,

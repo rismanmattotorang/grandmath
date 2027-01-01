@@ -206,17 +206,12 @@ impl Graph {
         &self.edges
     }
 
-    /// The best answers to a question in words or in Lean. `like` is a ranking by meaning,
-    /// if there is one. Without `ideas` only the words of the question count.
+    /// The best answers to a question in words or in Lean. Without `ideas` only the words of
+    /// the question count.
     ///
     /// Links are not followed here: on questions they moved good answers down.
-    pub fn search(&self, question: &str, like: &[u32], ideas: bool, count: usize) -> Vec<Found> {
-        let by_words = self.by_words(question, ideas, (count * 5).max(50));
-        if like.is_empty() {
-            return found(by_words, count);
-        }
-        let words: Vec<u32> = by_words.iter().map(|(node, _)| *node).collect();
-        found(rank::fuse(&[(1.0, &words), (1.0, like)]), count)
+    pub fn search(&self, question: &str, ideas: bool, count: usize) -> Vec<Found> {
+        found(self.by_words(question, ideas, (count * 5).max(50)), count)
     }
 
     /// Theorems that could help to prove a goal: those that say something alike, those that
@@ -514,9 +509,9 @@ theorem Num.double_comm (a b : Nat) : Num.double (a * b) = Num.double (b * a) :=
     #[test]
     fn a_question_in_words_finds_a_name_by_its_idea() {
         let graph = graph().unwrap();
-        let found = graph.search("regrouping a product", &[], true, 3);
+        let found = graph.search("regrouping a product", true, 3);
         assert_eq!(names(&graph, &found)[0], "Num.mul_assoc");
-        assert!(graph.search("regrouping", &[], false, 3).is_empty());
+        assert!(graph.search("regrouping", false, 3).is_empty());
     }
 
     #[test]
@@ -538,14 +533,6 @@ theorem Num.double_comm (a b : Nat) : Num.double (a * b) = Num.double (b * a) :=
             |question: &str| names(&graph, &graph.without_copies(question, found().collect()));
         assert_eq!(kept("adding in the other order"), ["Nat.add_comm"]);
         assert_eq!(kept("adding int8 in the other order"), all);
-    }
-
-    #[test]
-    fn a_ranking_by_meaning_takes_part() {
-        let graph = graph().unwrap();
-        let step = graph.at("Num.step").unwrap();
-        let found = graph.search("regrouping", &[step], true, 5);
-        assert!(names(&graph, &found).contains(&"Num.step".to_owned()));
     }
 
     #[test]

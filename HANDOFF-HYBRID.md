@@ -18,7 +18,7 @@ State of phases 6 to 11, for whoever goes on with them. `HANDOFF.md` has the res
 
 1. One settings area in the app. `desktop/gm_panel/src/assistant/setup.rs` must use `gm_local::Hybrid` in place of `Web`, and the app's `main` must answer to `local-engine` before it opens a window, as `grandmath-cli` does.
 2. `llama-server` works (`crates/gm_local/src/llama.rs`), tried with Qwen3.5 4B on a processor. It has not been tried on a real graphics card.
-3. Search by meaning with Qwen3-Embedding.
+3. Search by meaning was tried and left out: 35 instead of 32 of 40 questions have the right answer among ten, for about 20 seconds more each on a processor. With a graphics card it may be worth it.
 4. Phase 11, after phases 3 to 5 are on `main`.
 
 ## Good to know

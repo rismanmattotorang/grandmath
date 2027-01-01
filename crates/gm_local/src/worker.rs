@@ -13,7 +13,6 @@ use std::sync::mpsc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use smiley_core::embed::Embedder;
 use smiley_core::kv::KvPrec;
 use smiley_core::model::{Model, keep};
 use smiley_core::serve::{Emission, Engine, Finish, SlotCfg, SlotId};
@@ -35,18 +34,11 @@ pub struct Options {
     pub slots: usize,
     /// Memory for conversations that may go on.
     pub keep_megabytes: usize,
-    /// Turns texts into vectors instead of answering.
-    pub embedding: bool,
 }
 
 impl Options {
     /// How a model runs on this computer.
-    pub fn of(
-        path: PathBuf,
-        model: &crate::Model,
-        plan: crate::Plan,
-        machine: &crate::Machine,
-    ) -> Self {
+    pub fn of(path: PathBuf, plan: crate::Plan, machine: &crate::Machine) -> Self {
         Self {
             model: path,
             threads: machine.cores,
@@ -54,7 +46,6 @@ impl Options {
             context: usize::try_from(plan.context).unwrap_or(8_192),
             slots: 2,
             keep_megabytes: 512,
-            embedding: model.job == crate::Job::Search,
         }
     }
 
@@ -67,7 +58,6 @@ impl Options {
             self.context,
             self.slots,
             self.keep_megabytes,
-            usize::from(self.embedding),
         ];
         arguments.extend(numbers.map(|number| number.to_string().into()));
         arguments
@@ -79,14 +69,8 @@ impl Options {
             .iter()
             .map(|number| number.to_str()?.parse().ok())
             .collect();
-        let [
-            threads,
-            reading_threads,
-            context,
-            slots,
-            keep_megabytes,
-            embedding,
-        ] = numbers?.try_into().ok()?;
+        let [threads, reading_threads, context, slots, keep_megabytes] =
+            numbers?.try_into().ok()?;
         Some(Self {
             model: model.into(),
             threads,
@@ -94,7 +78,6 @@ impl Options {
             context,
             slots,
             keep_megabytes,
-            embedding: embedding == 1,
         })
     }
 }
@@ -111,10 +94,6 @@ pub enum Message {
     Prepare {
         id: u64,
         body: Value,
-    },
-    Embed {
-        id: u64,
-        texts: Vec<String>,
     },
     Cancel {
         id: u64,
@@ -140,10 +119,6 @@ pub enum Event {
     Done {
         id: u64,
         body: Value,
-    },
-    Embedded {
-        id: u64,
-        vectors: Vec<Vec<f32>>,
     },
     Failed {
         id: u64,
@@ -187,13 +162,9 @@ pub fn run(
     });
     let ahead = model.clone();
     std::thread::spawn(move || ahead.read_ahead());
-    if options.embedding {
-        embed(options, &model, &messages, output)
-    } else {
-        match Worker::new(options, model) {
-            Ok(mut worker) => worker.run(&messages, output),
-            Err(why) => tell(output, &Event::Unusable { why }),
-        }
+    match Worker::new(options, model) {
+        Ok(mut worker) => worker.run(&messages, output),
+        Err(why) => tell(output, &Event::Unusable { why }),
     }
 }
 
@@ -209,31 +180,6 @@ fn ready(options: &Options, model: &Model) -> Event {
         context: options.context.min(model.cfg.ctx_train),
         kernels: smiley_core::simd_name().to_owned(),
     }
-}
-
-fn embed(
-    options: &Options,
-    model: &Arc<Model>,
-    messages: &mpsc::Receiver<Message>,
-    output: &mut impl Write,
-) -> std::io::Result<()> {
-    let mut embedder = Embedder::new(model.clone(), options.reading_threads, options.context);
-    tell(output, &ready(options, model))?;
-    for message in messages {
-        let Message::Embed { id, texts } = message else {
-            continue;
-        };
-        let vectors: Result<Vec<_>, _> = texts
-            .iter()
-            .map(|text| embedder.embed(text).map(|made| made.vector))
-            .collect();
-        let event = match vectors {
-            Ok(vectors) => Event::Embedded { id, vectors },
-            Err(why) => Event::Failed { id, why },
-        };
-        tell(output, &event)?;
-    }
-    Ok(())
 }
 
 struct Worker {
@@ -301,10 +247,6 @@ impl Worker {
                 Some(Message::Chat { id, body }) => self.waiting.push_back((id, body, false)),
                 Some(Message::Prepare { id, body }) => self.waiting.push_back((id, body, true)),
                 Some(Message::Cancel { id }) => self.cancel(id),
-                Some(Message::Embed { id, .. }) => {
-                    let why = "this model does not make vectors".to_owned();
-                    tell(output, &Event::Failed { id, why })?;
-                }
                 None => {}
             }
             while self.engine.real_active() < self.engine.max_slots()
@@ -515,7 +457,6 @@ mod tests {
             context: 8_192,
             slots: 2,
             keep_megabytes: 512,
-            embedding: false,
         };
         assert_eq!(Options::parse(&options.arguments()), Some(options));
     }

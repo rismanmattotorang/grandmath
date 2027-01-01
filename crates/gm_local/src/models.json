@@ -188,24 +188,5 @@
     "holds": 262144,
     "maths": "No figure for text alone on its page",
     "source": "https://huggingface.co/Qwen/Qwen3.8-27B"
-  },
-  {
-    "id": "qwen3-embedding",
-    "name": "Qwen3 Embedding 0.6B",
-    "about": "Lets the library be searched by meaning. It does not answer questions.",
-    "job": "search",
-    "quality": 50,
-    "engine": "smiley",
-    "thinks": false,
-    "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
-    "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
-    "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
-    "bytes": 639150592,
-    "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
-    "licence": "Apache-2.0",
-    "position_bytes": 114688,
-    "holds": 32768,
-    "maths": "",
-    "source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B"
   }
 ]

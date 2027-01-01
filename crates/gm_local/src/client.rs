@@ -167,17 +167,6 @@ impl Local {
         say(running, &Message::Prepare { id, body })
     }
 
-    pub async fn embed(
-        &self,
-        options: &Options,
-        texts: Vec<String>,
-    ) -> Result<Vec<Vec<f32>>, LocalError> {
-        match self.ask(options, |id| Message::Embed { id, texts }).await? {
-            Event::Embedded { vectors, .. } => Ok(vectors),
-            _ => Err(LocalError::Ended),
-        }
-    }
-
     async fn ask(
         &self,
         options: &Options,
@@ -279,7 +268,7 @@ fn listen(output: impl BufRead, shared: &Mutex<Shared>) {
             Event::Failed { id, why } => {
                 answer(&mut shared, id, Err(LocalError::Failed(why)));
             }
-            Event::Done { id, .. } | Event::Embedded { id, .. } => {
+            Event::Done { id, .. } => {
                 answer(&mut shared, id, Ok(event));
             }
         }

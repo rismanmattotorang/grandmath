@@ -10,11 +10,7 @@ fn main() {
     for idea in gm_graph::ideas_in(&arguments[1]) {
         println!("idea: {} {:?}", idea.id, idea.lean);
     }
-    for (place, found) in graph
-        .search(&arguments[1], &[], true, 300)
-        .iter()
-        .enumerate()
-    {
+    for (place, found) in graph.search(&arguments[1], true, 300).iter().enumerate() {
         let name = &graph.node(found.node).unwrap().declaration.name;
         if place < 12 || arguments[2..].contains(name) {
             println!("{place:>4} {:>7.2} {name}", found.score);

@@ -21,8 +21,6 @@ pub enum Job {
     Assistant,
     /// Lean proofs only.
     Prover,
-    /// Vectors for the search by meaning.
-    Search,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -125,7 +123,6 @@ impl Model {
             .as_ref()
             .is_some_and(|program| program.build >= OLDEST_BUILD);
         if llama
-            && self.job != Job::Search
             && let Some(card) = &machine.card
             // Some of it belongs to the screen.
             && let Ok(plan) = self.plan(Engine::Llama, card.memory / 10 * 9, 0)
@@ -237,7 +234,7 @@ mod tests {
 
     #[test]
     fn the_list_is_whole_and_each_file_is_pinned() {
-        assert_eq!(models().len(), 11);
+        assert_eq!(models().len(), 10);
         for model in models() {
             assert_eq!(model.sha256.len(), 64, "{}", model.id);
             assert_eq!(model.revision.len(), 40, "{}", model.id);
@@ -305,7 +302,6 @@ mod tests {
                 .map(|plan| plan.engine)
         };
         assert_eq!(engine("qwen3-4b", &machine), Some(Engine::Smiley));
-        assert_eq!(engine("qwen3-embedding", &machine), Some(Engine::Smiley));
         assert_eq!(engine("bonsai-27b", &machine), None);
         machine.llama = Some(Program {
             path: "llama-server".into(),

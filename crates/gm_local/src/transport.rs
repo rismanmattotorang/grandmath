@@ -252,7 +252,7 @@ impl LocalAi {
     fn request(&self, body: &Value) -> Result<(Plan, Options, Value), String> {
         let name = body["model"].as_str().unwrap_or(BEST_LOCAL);
         let (model, plan, path) = self.choose(name)?;
-        let options = Options::of(path, model, plan, self.machine());
+        let options = Options::of(path, plan, self.machine());
         let mut body = body.clone();
         body["model"] = model.id.clone().into();
         if !model.thinks {

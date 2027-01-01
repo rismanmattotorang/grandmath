@@ -113,7 +113,7 @@ Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specif
 - [x] The graph of a library and the list of ideas
 - [x] Search for questions and for goals, measured on held-out questions
 - [x] Memory of accepted proofs
-- [ ] Search by meaning with a small embedding model
+- [x] Search by meaning with a small embedding model: tried, and left out (`research/search_by_meaning.py`)
 - [ ] **Gate G8**: `research/data/graph-search.json` shows the gain, and the assistant uses it
 
 ## Phase 9: the local agent
