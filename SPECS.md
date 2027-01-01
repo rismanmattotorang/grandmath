@@ -162,6 +162,8 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Lean 4 | New, in the overlay: `tree-sitter-lean` grammar, `lake serve` as language server behind the relay of D21, goals in the Lens, abbreviation input (`\alpha` → `α`) with the table of `vscode-lean4` |
 | JavaScript, TypeScript, JSX, TSX, JSON, CSS, Markdown | Zed's built-in support |
 
+Zed's built-in support downloads what a language needs when its first file opens, for example rust-analyzer from GitHub or Prettier from npm. Nothing about the learner's file is sent.
+
 `GM-LEAN-1` The infoview must use Lean's own requests `$/lean/plainGoal` and `$/lean/plainTermGoal` first. Interactive widgets through `$/lean/rpc/*` are not in version 1; goals are shown as text.
 `GM-LEAN-2` The Lean server runs with the toolchain of the file's own repository.
 `GM-LEAN-3` Opening a file in a pilot repository must not start a build. The learner sees the cost and decides. `grandmath --lean-server` is the relay that sets `dependencyBuildMode` to `never` and passes everything else on. "Build imports" in the Lens says how many modules that means, and only then sends the one request that builds.

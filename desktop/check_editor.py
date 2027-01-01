@@ -44,7 +44,8 @@ def main():
     parser.add_argument("binary"); parser.add_argument("--pictures", type=pathlib.Path)
     options = parser.parse_args()
     if options.pictures: options.pictures.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as root:
+    # Zed fetches Prettier when a JSON file opens, and that may still be writing at the end.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         root = pathlib.Path(root); home, folder = root / "home", root / "work"; home.mkdir(); (folder / "notes").mkdir(parents=True)
         (folder / "first.txt").write_text("it is elsewhere\n"); (folder / "notes/second.txt").write_text("\n".join(LINES) + "\n")
         app = App(str(pathlib.Path(options.binary).resolve()), home, options.pictures, [str(folder)])
