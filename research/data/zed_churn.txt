@@ -1,0 +1,11 @@
+commits=1179 from 2026-09- dates 2026-12-29
+   17 crates/zed/src/main.rs
+   21 crates/zed/src/zed.rs
+   27 crates/zed/Cargo.toml
+   91 Cargo.toml
+  182 Cargo.lock
+    1 crates/release_channel/src/lib.rs
+    0 crates/zed/src/zed/app_menus.rs
+   11 crates/title_bar/src/title_bar.rs
+    3 crates/paths/src/paths.rs
+commits touching any in-tree edit site (lockfile excluded): 142 = 12.044%

@@ -1,0 +1,10 @@
+# Measured inputs (1 January 2027)
+
+| Repository | Commit |
+|---|---|
+| zed-industries/zed 1.36.0 | a83ce67129ca2ba66addf5f5707cd2aa775f9f5b |
+| zed-industries/gpui 0.3.0 | 17109f07a5a7f75b484de73404341b40497c957a (Zed pins ae352876) |
+| constantterm/gln | 9924a353b78b2920c20fdf585ae0e302d6206451 |
+| openai/math | a2bbc6fd79ca59f967fa6599169d1e688ca75185 |
+| AeneasVerif/aeneas | f06cd91e15348b9f52dd41a932ba96f5c3cfbb95 |
+| AeneasVerif/charon | ac765a197d9a88336cc8ffb5d79782616d236996 (Aeneas pins bea3fcc2) |

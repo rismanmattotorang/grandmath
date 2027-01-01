@@ -1,0 +1,31 @@
+name: design
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the design theorems
+        working-directory: proofs
+        run: |
+          ! grep -rnw sorry --include='*.lean' GrandMath
+          lake build
+          lake env lean Axioms.lean
+  scenes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the example scenes
+        run: |
+          pip install --quiet jsonschema
+          python3 -c "import json,jsonschema;jsonschema.Draft202012Validator(json.load(open('spec/scene.schema.json'))).validate(json.load(open('spec/examples/euclid-gcd.scene.json')))"
+          python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000 | diff - spec/examples/euclid-gcd.golden.txt

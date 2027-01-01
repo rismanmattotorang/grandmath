@@ -1,0 +1,27 @@
+V=241 E=2011
+all workspace                      crates= 241 loc=  1693832
+closure(zed)                       crates= 222 loc=  1598891
+closure(GrandMath roots)           crates= 164 loc=  1376141
+closure without agent/git/vim      crates= 141 loc=  1112628
+dropped from zed closure: acp_tools activity_indicator auto_update_ui call_hierarchy cli collab_ui component_preview crashes dap_adapters debug_adapter_extension debugger_tools debugger_ui dev_container encoding_selector etw_tracing extension_suggest extensions_ui feedback go_to_line hang_telemetry image_viewer input_latency_ui inspector_ui install_cli journal keymap_editor language_onboarding language_selector language_tools line_ending_selector lsp_command_selector lsp_locations miniprofiler_ui onboarding outline outline_panel project_bookmarks project_symbols recent_projects repl sandbox_linux settings_profile_selector sidebar snippets_ui system_specs tab_switcher tabular_data_preview tasks_ui theme_extension theme_selector title_bar toolchain_selector ui_prompt web_search_providers which_key windows_resources zed zlog_settings
+  root workspace            |closure|=  84 marginal=  0
+  root editor               |closure|=  92 marginal=  0
+  root project              |closure|=  74 marginal=  0
+  root lsp                  |closure|=   6 marginal=  0
+  root language             |closure|=  40 marginal=  0
+  root languages            |closure|=  76 marginal=  2
+  root language_extension   |closure|=  75 marginal=  1
+  root extension_host       |closure|=  75 marginal=  0
+  root theme_settings       |closure|=  31 marginal=  0
+  root settings_ui          |closure|= 125 marginal=  6
+  root project_panel        |closure|= 100 marginal=  2
+  root terminal_view        |closure|=  93 marginal=  0
+  root file_finder          |closure|=  97 marginal=  3
+  root command_palette      |closure|=  87 marginal=  0
+  root search               |closure|=  95 marginal=  0
+  root diagnostics          |closure|=  93 marginal=  1
+  root git_ui               |closure|= 107 marginal=  5
+  root markdown_preview     |closure|=  93 marginal=  0
+  root agent_ui             |closure|= 121 marginal=  1
+  root language_models      |closure|= 107 marginal= 14
+  root vim                  |closure|=  98 marginal=  1

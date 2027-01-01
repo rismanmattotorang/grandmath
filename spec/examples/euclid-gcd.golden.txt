@@ -1,0 +1,6 @@
+ok: euclid-gcd-48-18 nodes=7 tracks=12 steps=5
+{"t":0,"values":{"frame.draw":0,"sq0.opacity":0,"sq0.y":20000,"sq1.opacity":0,"sq1.y":20000,"sq2.opacity":0,"sq2.y":20000,"sq3.opacity":0,"sq3.y":260000,"sq4.opacity":0,"sq4.y":260000,"eq.opacity":0}}
+{"t":600,"values":{"frame.draw":500,"sq0.opacity":0,"sq0.y":20000,"sq1.opacity":0,"sq1.y":20000,"sq2.opacity":0,"sq2.y":20000,"sq3.opacity":0,"sq3.y":260000,"sq4.opacity":0,"sq4.y":260000,"eq.opacity":0}}
+{"t":2300,"values":{"frame.draw":1000,"sq0.opacity":500,"sq0.y":50000,"sq1.opacity":0,"sq1.y":20000,"sq2.opacity":0,"sq2.y":20000,"sq3.opacity":0,"sq3.y":260000,"sq4.opacity":0,"sq4.y":260000,"eq.opacity":0}}
+{"t":7450,"values":{"frame.draw":1000,"sq0.opacity":1000,"sq0.y":80000,"sq1.opacity":1000,"sq1.y":80000,"sq2.opacity":1000,"sq2.y":80000,"sq3.opacity":843,"sq3.y":310580,"sq4.opacity":0,"sq4.y":260000,"eq.opacity":0}}
+{"t":11000,"values":{"frame.draw":1000,"sq0.opacity":1000,"sq0.y":80000,"sq1.opacity":1000,"sq1.y":80000,"sq2.opacity":1000,"sq2.y":80000,"sq3.opacity":1000,"sq3.y":320000,"sq4.opacity":1000,"sq4.y":320000,"eq.opacity":1000}}

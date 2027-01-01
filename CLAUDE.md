@@ -1,0 +1,74 @@
+# Working on GrandMath
+
+GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
+
+## Commands
+
+```sh
+# Proofs behind the design (needs elan)
+cd proofs && lake build && lake env lean Axioms.lean
+
+# Scenes
+python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000
+
+# Paper
+cd paper && latexmk -pdf grandmath.tex
+
+# Rust, once the workspace exists (phase 0)
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo deny check
+
+# React, once it exists (phase 3)
+npm ci && npm run typecheck && npm test
+```
+
+Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100.0.
+
+## Map
+
+| Path | Content |
+|---|---|
+| `crates/grandmath`, `crates/gm_panel` | The only crates that may link Zed's GPL crates |
+| `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
+| `packages/stage`, `apps/studio` | React stage and its Tauri shell |
+| `lean/extractor` | Lean declarations to JSON lines |
+| `spec/` | Scene schema, reference evaluator, golden files |
+| `proofs/` | Lean proofs of the design theorems |
+| `research/` | Scripts and data behind every number in the specification and paper |
+| `paper/` | IEEE technical report |
+| `brand/` | Logo, icons, palette |
+
+Folders appear as their phase starts.
+
+## Rules
+
+1. **Do not edit Zed.** Link it at the pinned commit. If a patch is unavoidable, follow `GM-SHELL-5`.
+2. **Keep licences apart.** Never copy code from a Zed GPL crate into an MIT crate, and never add a Zed dependency to one. See `LICENSING.md`.
+3. **A frame is a function of `(scene, tick)`.** No animation state in a renderer, no wall-clock time in an evaluator.
+4. **Integers in scenes.** Round down with `div_euclid` or `Math.floor`. Any change to evaluation changes `spec/check_scene.py`, both renderers, the golden files and the Lean model together.
+5. **Never overstate a proof.** Use the four statuses in section 8.3. An animation is an illustration. Results in the pilot repositories are claims of those repositories until checked locally.
+6. **Repository code, AI output and webview content are untrusted.** Ask before building a repository. Pass arguments as arrays, never through a shell string.
+7. **Secrets** live in the system keychain. Never log them or send them to the webview.
+8. **The pilots stay untouched.** Do not write into a learner's own clones.
+9. **Say what was measured.** A number in a document needs a script in `research/` and its output in `research/data/`.
+
+## Style
+
+- Rust: handle errors with `?` and a typed error per crate; no `unwrap` outside tests; no `unsafe` outside `gm_web_host`, and there with a comment that gives the reason.
+- Names are full words. Comments say why, not what.
+- TypeScript is strict, without `any`. Validate messages from the host with `zod`.
+- User-facing text is plain and short, in sentence case. Diagrams in documents are SVG in the brand style or TikZ. No Mermaid.
+
+## Definition of done
+
+A change is done when it cites the requirement it meets (`GM-…`), has a test that fails without it, passes the commands above, and updates `SPECS.md` if behaviour changed. If a design theorem no longer matches the code, fix the theorem or the code in the same pull request.
+
+## Pull requests
+
+Branch from `main`, one topic per request. State what changed, why, and how it was checked. Say plainly what was not checked.
+
+## When the specification is wrong
+
+It was written before the application existed, so some of it will be. Gather evidence, change `SPECS.md` in the same pull request and add a row to the decision table. The first thing to test is D1 through gate G0, because no one has built the overlay yet.
