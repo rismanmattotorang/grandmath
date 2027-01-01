@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 21:50 UTC. Everything of phases 3 to 5 that a program can do is built. The final sweep and the merge of pull request 9 are next.*
+*Last update: 1 January 2027, 22:45 UTC. Every check passes except the Windows package, whose cause (two versions of the crate `windows` in the lock) is fixed; `desktop/check_lock.py` guards it. When all checks are green, merge pull request 9.*
 
 ## Start here
 

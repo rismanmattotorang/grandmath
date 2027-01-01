@@ -53,6 +53,7 @@ jobs:
         with:
           workspaces: desktop
       - run: cargo fmt --all --check
+      - run: python3 check_lock.py
       - if: runner.os == 'Linux'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
