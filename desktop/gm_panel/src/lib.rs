@@ -4,6 +4,7 @@ mod anchor;
 mod atlas;
 mod catalog;
 mod declaration;
+pub mod lean;
 mod library;
 mod map;
 mod playhead;
@@ -33,6 +34,10 @@ actions!(
         AddRepository,
         /// Uses a folder of yours as a library. It is only read.
         AttachFolder,
+        /// Shows or hides the Lens.
+        ToggleLens,
+        /// Builds the files that this Lean file imports, after a question.
+        BuildImports,
         /// Plays or pauses the scene.
         TogglePlay,
         /// Goes to the next step of the scene.
@@ -58,6 +63,17 @@ pub fn init(cx: &mut App) {
         });
         workspace.register_action(|workspace, _: &OpenStage, window, cx| {
             open_first_scene(workspace, window, cx);
+        });
+        workspace.register_action(|workspace, _: &ToggleLens, window, cx| {
+            workspace.toggle_panel_focus::<lean::Lens>(window, cx);
+        });
+        workspace.register_action(|workspace, _: &BuildImports, window, cx| {
+            if let Some(lens) = workspace.panel::<lean::Lens>(cx) {
+                // The Lens reads the workspace, which is busy until this action ends.
+                window.defer(cx, move |window, cx| {
+                    lens.update(cx, |lens, cx| lens.build_imports(window, cx));
+                });
+            }
         });
         workspace.register_action(|workspace, _: &AnimateDeclaration, window, cx| {
             declaration::animate_at_cursor(workspace, window, cx);

@@ -1,0 +1,20 @@
+name = "Lean"
+code_fence_block_name = "lean"
+grammar = "lean"
+path_suffixes = ["lean"]
+line_comments = ["-- "]
+block_comment = { start = "/-", prefix = "", end = "-/", tab_size = 2 }
+documentation_comment = { start = "/--", prefix = "", end = "-/", tab_size = 2 }
+autoclose_before = ";:.,=}])>⟩ \n\t"
+brackets = [
+    { start = "(", end = ")", close = true, newline = true },
+    { start = "[", end = "]", close = true, newline = true },
+    { start = "{", end = "}", close = true, newline = true },
+    { start = "⟨", end = "⟩", close = true, newline = true },
+    { start = "\"", end = "\"", close = true, newline = false },
+    { start = "/-", end = " -/", close = true, newline = true },
+]
+tab_size = 2
+hard_tabs = false
+word_characters = ["'", "!", "?"]
+increase_indent_pattern = '(:=|=>|↦|\b(by|do|where|then|else|with))\s*$'

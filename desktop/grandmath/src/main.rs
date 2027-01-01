@@ -16,7 +16,7 @@ use arguments::{Arguments, USAGE};
 use assets::Assets;
 use client::{Client, UserStore};
 use fs::{Fs, RealFs};
-use gm_panel::Atlas;
+use gm_panel::{Atlas, lean::Lens};
 use gpui::{
     App, AppContext as _, AsyncApp, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
     TitlebarOptions, WindowBounds, WindowOptions, px, size,
@@ -31,6 +31,7 @@ use settings::{
     DEFAULT_KEYMAP_PATH, KeymapFile, ReduceMotionMode, RegisterSetting, Settings, SettingsContent,
     SettingsStore,
 };
+use theme::{ActiveTheme as _, GlobalTheme};
 use util::ResultExt as _;
 use uuid::Uuid;
 use workspace::{
@@ -42,6 +43,16 @@ const NAME: &str = "GrandMath";
 const IDENTIFIER: &str = "id.gaussian.grandmath";
 
 fn main() -> ExitCode {
+    // The editor starts this program again to talk to Lean.
+    if let Some(served) = gm_panel::lean::serve(std::env::args_os().skip(1)) {
+        return match served {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("the connection to Lean ended: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let arguments = match Arguments::parse(std::env::args_os().skip(1)) {
         Ok(arguments) => arguments,
         Err(problem) => {
@@ -128,6 +139,7 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
             telemetry.diagnostics = Some(false);
             telemetry.metrics = Some(false);
             brand::choose(&mut defaults.theme);
+            gm_panel::lean::choose_defaults(defaults);
         });
         store.watch_settings_files(fs.clone(), cx, |_, result, _| {
             if let Some(error) = result.parse_error() {
@@ -159,7 +171,7 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
         user_store: cx.new(|cx| UserStore::new(client.clone(), cx)),
         workspace_store: cx.new(|cx| WorkspaceStore::new(client.clone(), cx)),
         client,
-        fs,
+        fs: fs.clone(),
         build_window_options,
         session: cx.new(|cx| AppSession::new(session, cx)),
     });
@@ -170,6 +182,15 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     brand::load(cx)?;
     editor::init(cx);
     workspace::init(app_state.clone(), cx);
+    languages::init(
+        app_state.languages.clone(),
+        fs,
+        app_state.managed_resources.clone(),
+        cx,
+    );
+    colour_languages(&app_state.languages, cx);
+    gm_panel::lean::init(&app_state.languages, cx).map_err(anyhow::Error::msg)?;
+    ui_prompt::init(cx);
     gm_panel::init(cx);
 
     bind_keys(cx)?;
@@ -179,6 +200,14 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     open_first_window(paths, app_state, cx);
     cx.activate(true);
     Ok(())
+}
+
+/// Code takes its colours from the theme, also after the learner changes it.
+fn colour_languages(languages: &Arc<LanguageRegistry>, cx: &mut App) {
+    let languages = languages.clone();
+    languages.set_theme(cx.theme().clone());
+    cx.observe_global::<GlobalTheme>(move |cx| languages.set_theme(cx.theme().clone()))
+        .detach();
 }
 
 fn bind_keys(cx: &mut App) -> Result<()> {
@@ -212,6 +241,7 @@ fn set_menus(cx: &mut App) {
         ]),
         Menu::new("View").items([
             MenuItem::action("Atlas", gm_panel::ToggleAtlas),
+            MenuItem::action("Lens", gm_panel::ToggleLens),
             MenuItem::action("Stage", gm_panel::OpenStage),
             MenuItem::separator(),
             MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
@@ -282,6 +312,8 @@ fn prepare_windows(cx: &mut App) {
                 let atlas = cx.new(|cx| Atlas::new(handle, cx));
                 workspace.add_panel(atlas, window, cx);
             });
+            let lens = cx.new(|cx| Lens::new(&workspace, window, cx));
+            workspace.update(cx, |workspace, cx| workspace.add_panel(lens, window, cx));
         });
     })
     .detach();

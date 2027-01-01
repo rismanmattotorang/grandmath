@@ -64,6 +64,8 @@ fn finds_modules_imports_and_declarations() {
         ["Mathlib.Data"]
     );
     assert_eq!(library.importers()[a.0 as usize], [b]);
+    let top = library.module("Top").unwrap();
+    assert_eq!(library.everything_below(top), [b, a]);
 
     let two = library.declarations_named("A.two").remove(0);
     assert_eq!((two.kind, two.module, two.line), (Kind::Theorem, b, 5));

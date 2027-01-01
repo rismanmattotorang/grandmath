@@ -258,6 +258,21 @@ impl Library {
             .map(|import| self.import_name(*import))
     }
 
+    /// Every module of the library that `module` imports, directly or not.
+    pub fn everything_below(&self, module: ModuleId) -> Vec<ModuleId> {
+        let mut seen = vec![false; self.modules.len()];
+        let (mut found, mut next) = (Vec::new(), vec![module]);
+        while let Some(module) = next.pop() {
+            for import in self.imports(module) {
+                if !std::mem::replace(&mut seen[import.index()], true) {
+                    found.push(import);
+                    next.push(import);
+                }
+            }
+        }
+        found
+    }
+
     /// For every module, the modules that import it directly.
     pub fn importers(&self) -> Vec<Vec<ModuleId>> {
         let mut importers = vec![Vec::new(); self.modules.len()];

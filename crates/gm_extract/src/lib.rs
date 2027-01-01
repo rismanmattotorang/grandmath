@@ -116,6 +116,13 @@ impl<'a> Lean<'a> {
         self.run(command, listen).map(drop)
     }
 
+    /// Gets Mathlib's built files, so that they need not be built here (`GM-EXT-3`).
+    pub fn fetch_mathlib(&self, listen: &mut dyn FnMut(&str)) -> Result<(), ExtractError> {
+        let mut command = self.tool("lake")?;
+        command.args(["exe", "cache", "get"]);
+        self.run(command, listen).map(drop)
+    }
+
     /// Everything that the modules below `prefix` declare. A declaration comes after those
     /// it uses (`GM-EXT-4`).
     pub fn declarations(&self, prefix: &str) -> Result<Vec<Declaration>, ExtractError> {

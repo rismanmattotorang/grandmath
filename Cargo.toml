@@ -5,7 +5,7 @@ members = [
     "crates/gm_cli",
     "crates/gm_extract",
     "crates/gm_index",
-    "crates/gm_layout",
+    "crates/gm_layout", "crates/gm_lean",
     "crates/gm_process",
     "crates/gm_repos",
     "crates/gm_scene",

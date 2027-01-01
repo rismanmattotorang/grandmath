@@ -165,7 +165,7 @@ pub fn scan(text: &str) -> Scanned {
 
 /// The declaration that a reader means with the cursor on `line`: the one around it, which
 /// starts with its comment and attributes, or else the one before. Above all of them it is
-/// the first.
+/// the first. Inside an `example`, which has no name, it is nothing.
 pub fn declaration_at(text: &str, line: u32) -> Option<Found> {
     let mut reader = Reader::new(text);
     let mut found = scan(text).declarations;
@@ -176,6 +176,18 @@ pub fn declaration_at(text: &str, line: u32) -> Option<Found> {
             reader.line_of(doc.min(found.start)) <= line
         })
         .count();
+    let mut commands = Reader::new(text);
+    let mut last = "";
+    while let Some(command) = commands.next_command() {
+        if commands.line_of(command.start) > line {
+            break;
+        }
+        last = command.word;
+        commands.skip_line();
+    }
+    if last == "example" {
+        return None;
+    }
     (!found.is_empty()).then(|| found.swap_remove(before.saturating_sub(1)))
 }
 
@@ -651,6 +663,9 @@ mod tests {
             .collect();
         assert_eq!(names.concat(), "aaaaaaaabbb");
         assert!(declaration_at("-- nothing", 1).is_none());
+        let text = "def b := 1\n\nexample : b = 1 := by\n  rfl\n\ndef c := 1\n";
+        assert!(declaration_at(text, 4).is_none());
+        assert_eq!(declaration_at(text, 6).unwrap().name, "c");
     }
 
     #[test]
