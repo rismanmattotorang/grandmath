@@ -43,6 +43,9 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D14 | GrandMath code is MIT. The built desktop app is GPL-3.0-or-later. | Licence texts; see `LICENSING.md` |
 | D15 | The desktop app is a second Cargo workspace, `desktop/`. | Cargo shares one patch table, one lockfile and one set of features in a workspace. Apart, the MIT crates build in seconds and cannot pick up a Zed crate |
 | D16 | Formulas in the native stage are laid out by RaTeX and painted as outlines. | It is written in Rust under MIT and uses KaTeX's metrics and fonts, so the React stage shows the same formula. Checked on fractions, sums, roots, matrices and the symbols that the lessons use |
+| D20 | The index is one flat file of plain arrays, without a database. | Measured: 7.4 million declarations open and answer a search in under a second; a second scan reads only changed files. A database, hashes and a parser for the scan were planned and turned out to be unnecessary |
+| D21 | GrandMath starts Lean's server through a small relay of its own. | Lean's server builds a file's imports as soon as the file opens. The relay turns that off until the learner asks (`GM-LEAN-3`) |
+| D22 | Lean's colours come from `tree-sitter-lean` by Julian Berman and from Lean's server. | Zed offers Lean only as an extension from its registry, which GrandMath does not contact |
 | D17 | Code owns an agent's workflow: one loop, and tools without a shell or network. | Assumed, G3. See section 8.4 and after |
 | D18 | A model writes a storyboard; `gm_author` computes the scene. | Assumed, G3 |
 | D19 | In exercises the assistant gives hints before answers. | Assumed, G4 |
@@ -77,12 +80,14 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `grandmath` | Start-up, menus, settings defaults, brand, panel registration | Zed crates, all `gm_*` | GPL |
 | `gm_panel` | Zed `Item` and `Panel` implementations | Zed crates, `gm_native`, `gm_web_host`, core | GPL |
 | `gm_scene` | Scene types, validation, integer evaluator, codec | `serde`, `serde_json`, `serde_path_to_error` | MIT |
-| `gm_layout` | Layering, ordering, clusters, tree and matrix layout | `gm_scene`, `petgraph` | MIT |
-| `gm_index` | Source scanner, import graph, declaration store, search | `gm_scene`, `redb`, `blake3`, `tree-sitter`, `rayon` | MIT |
-| `gm_extract` | Runs the Lean extractor, parses its JSON lines | `gm_index`, `tokio` | MIT |
+| `gm_layout` | Layering, ordering, clusters, with integers only | nothing | MIT |
+| `gm_index` | Source scanner, import graph, declaration store, search | `memchr`, `rayon` | MIT |
+| `gm_extract` | Runs the Lean extractor and the trace of a recursion, parses their JSON lines | `gm_author`, `gm_process` | MIT |
+| `gm_lean` | What the editor needs for Lean without an editor: abbreviations, goals, finding Lean, the relay of D21 | `serde_json` | MIT |
+| `gm_process` | Runs one program, listens to it and can stop it with its children | `rustix` | MIT |
 | `gm_rust2lean` | Runs Charon and Aeneas, reports unsupported Rust | `gm_extract` | MIT |
-| `gm_repos` | Registry, clone, update, publish, prune | `tokio`, system `git` | MIT |
-| `gm_author` | Turns declarations into scenes with templates | `gm_scene`, `gm_layout`, `gm_index` | MIT |
+| `gm_repos` | Registry, clone, update, publish, prune | `gm_process`, `toml`, system `git` | MIT |
+| `gm_author` | Turns declarations into scenes with templates, draws maps, checks that texts can be read | `gm_scene`, `gm_layout`, `gm_index`, RaTeX for the size of formulas | MIT |
 | `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
 | `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
 | `gm_compute` | Backend probe, calibration, dispatch | `rayon`; `cubecl` behind a feature | MIT |
@@ -109,7 +114,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Rust | 1.100.0, as in Zed's `rust-toolchain.toml` |
 | Lean for the pilots | `leanprover/lean4:v4.34.1`; `riemann-hypothesis` uses `v4.38.0-rc2` |
 | Lean for Aeneas | `leanprover/lean4:v4.38.0-rc2`, Aeneas `f06cd91e`, Charon at the commit in Aeneas's `charon-pin` |
-| wry 0.58, tauri 2.13, wgpu 31.0, cubecl 0.11, petgraph 0.8, redb 5.0, rayon 1.12, blake3 1.8, tree-sitter 0.27 | crates.io |
+| wry 0.58, tauri 2.13, wgpu 31.0, cubecl 0.11, rayon 1.12 | crates.io |
 | react 19.3, motion 15.1, @nivo 0.99, @react-three/fiber 9.8, three 0.188, @xyflow/react 13.1, d3 7.9, katex 0.19, vite 8.4, typescript 7.1, zod 4.6 | npm |
 
 ## 4. The shell
@@ -135,12 +140,15 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Language | Support |
 |---|---|
 | Rust | Zed's built-in support with rust-analyzer |
-| Lean 4 | New, in the overlay: `tree-sitter-lean4` grammar, `lake serve` as language server, infoview panel, abbreviation input (`\alpha` → `α`) |
+| Lean 4 | New, in the overlay: `tree-sitter-lean` grammar, `lake serve` as language server behind the relay of D21, goals in the Lens, abbreviation input (`\alpha` → `α`) with the table of `vscode-lean4` |
 | JavaScript, TypeScript, JSX, TSX, JSON, CSS, Markdown | Zed's built-in support |
 
 `GM-LEAN-1` The infoview must use Lean's own requests `$/lean/plainGoal` and `$/lean/plainTermGoal` first, and `$/lean/rpc/*` in phase 4 for interactive widgets.
 `GM-LEAN-2` The Lean server runs with the toolchain of the file's own repository.
-`GM-LEAN-3` Opening a file in a pilot repository must not start a build. The learner sees the cost and decides.
+`GM-LEAN-3` Opening a file in a pilot repository must not start a build. The learner sees the cost and decides. `grandmath --lean-server` is the relay that sets `dependencyBuildMode` to `never` and passes everything else on. "Build imports" in the Lens says how many modules that means, and only then sends the one request that builds.
+`GM-LEAN-4` Lean is looked for in the learner's shell, on the app's own search path and in `~/.elan/bin`. If it or the version that a project wants is missing, the Lens says which command installs it. GrandMath does not install it.
+`GM-LEAN-5` Zed asks whether to trust a folder before any language server starts in it. Without trust a file can be read and animated, and Lean does not run.
+`GM-LEAN-6` For a function that calls itself the Lens offers "Try it with". After a question Lean runs it on the learner's inputs, and `T-recursion` shows the calls beside the code.
 
 ### 4.3 Layout
 
@@ -151,7 +159,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Right dock | **Lens** (statement in words, goals, axioms, status) or the agent |
 | Bottom dock | Terminal, diagnostics, **Jobs** |
 
-Actions are in the namespace `grandmath`: `OpenStage`, `AnimateDeclaration`, `TogglePlay`, `StepForward`, `StepBack`, `ToggleAtlas`, `ToggleLens`, `AddRepository`, `UpdateRepositories`, `RustToLean`, `CheckProof`, `OpenInStudio`. Default keys: `space` plays when the stage has focus, arrow keys step, `cmd-alt-a` animates the declaration under the cursor.
+Actions are in the namespace `grandmath`: `OpenStage`, `AnimateDeclaration`, `TogglePlay`, `StepForward`, `StepBack`, `ToggleAtlas`, `ToggleLens`, `AddRepository`, `AttachFolder`, `BuildImports`, `RustToLean`, `CheckProof`, `OpenInStudio`. Default keys: `space` plays when the stage has focus, arrow keys step, `cmd-alt-a` (`ctrl-alt-a` on Linux and Windows) animates the declaration under the cursor.
 
 ## 5. Scene format, version 1
 
@@ -270,6 +278,7 @@ Reads `.lean` files without building. Parses the module header exactly (nested c
 | Widest layer | 4,076 | 13,672 | 36 |
 
 `GM-IDX-1` The full scan of a pilot must finish in 5 minutes on a laptop, and a rescan after an update must read only changed files.
+`research/index_pilots.py` measures this on the real libraries; its results are in `research/data/index_pilots.csv`.
 `GM-IDX-2` Tier S results are labelled "from source text". They must not be used for a proof status.
 `GM-IDX-3` Prefer ready-made maps: `comparator.json` in gln and `riemann-hypothesis`, `lean/formalization.yaml` and `lean/ComparatorChallenges/*.json` in `openai/math`.
 
@@ -554,7 +563,7 @@ trust = "ask"
 
 `GM-REPO-1` Update = fetch → verify → swap → prune. Readers follow one pointer file that is replaced by an atomic rename. A failed or interrupted update leaves the old revision in use.
 `GM-REPO-2` Check for new commits with `git ls-remote` at most once a day, or on request. Show the number of changed Lean files before updating.
-`GM-REPO-3` First clone is `--filter=blob:none` with a sparse set, and says how large a full clone is. `gln` alone is about 1.8 GB.
+`GM-REPO-3` GrandMath fetches one commit without its history (`--depth 1`), and only the Lean files and the files that describe the project. The Atlas says what it is fetching and can stop. The Riemann hypothesis repository takes 41 MB this way; a full clone of `gln` takes about 1.8 GB.
 `GM-REPO-4` An existing local clone may be attached read-only. GrandMath must not write into it.
 `GM-REPO-5` URLs must be `https` or `ssh`. Names that start with `-` are refused, `--` separates arguments, hooks and submodules are off, Git LFS is not fetched by default.
 `GM-REPO-6` Adding a repository asks for a URL only. Root, toolchain and index files are detected.
@@ -685,6 +694,7 @@ C1 to C4 are played together in `spec/examples/riemann-squeeze.scene.json`, whic
 | Risk | Response |
 |---|---|
 | Lean code written by a model must run in a sandbox, and each system needs its own | Without a sandbox the Lean tools stay off (`GM-AGT-9`) |
+| There is no sandbox for Lean on Windows yet, and Apple calls `sandbox-exec` deprecated although it still works | On Windows the tools that compile a model's code stay off. On macOS, check each new system before release |
 | A Lean statement can compile and say something else than was meant | The learner compares the two and decides (`GM-AGT-29`) |
 | Zed's crates are not published as a stable library | Pin; two-weekly bump; G0 fallback. Theorem `overlay_conflict_free` covers text conflicts only, not interface changes |
 | The overlay has not been built on Windows | Phase 5; the macOS and Linux builds run in CI from phase 0 |

@@ -16,7 +16,14 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Install Lean for the tests that ask it
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.34.1
+          echo "$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin" >> "$GITHUB_PATH"
       - run: cargo test --workspace --locked
+        env:
+          GRANDMATH_NEEDS_LEAN: 1
       - name: Compare the evaluator with the reference on random scenes
         run: python3 spec/differential.py target/debug/grandmath-cli 100
   licences:
