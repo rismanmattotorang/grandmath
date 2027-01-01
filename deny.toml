@@ -1,0 +1,19 @@
+# GM-ARCH-1: no crate of this workspace may depend on a crate of Zed's repository, and the
+# linked result of every one of them stays MIT.
+[graph]
+all-features = true
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# GPUI (Apache-2.0) is the one Git source that may be added here, for gm_native.
+allow-git = []
