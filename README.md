@@ -84,14 +84,15 @@ To help build it, start with [CLAUDE.md](CLAUDE.md) and the [first issues for ph
 
 ## First libraries
 
-GrandMath starts with two public collections of Lean code. Both are large, recent, and released under Apache 2.0.
+GrandMath starts with three public collections of Lean code. All are large, recent, and released under Apache 2.0.
 
 | Library | What it holds |
 |---|---|
 | [openai/math](https://github.com/openai/math) | 821 manuscripts in 386 families, produced by an OpenAI model. Its authors say about 42% of the top-line results are formalized in Lean, and that some of the rest could have issues. |
 | [constantterm/gln](https://github.com/constantterm/gln) | About 129,000 Lean files on the Langlands programme for GL<sub>n</sub> and related topics, published anonymously. |
+| [leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis) | A Lean proof of the Riemann hypothesis by Levent Alpöge with Claude, released in November 2026 and kept by the Lean community. The Lean FRO and the Mathlib Initiative certified the first release as correct. We have not checked this shorter version ourselves, and found no completed journal review. |
 
-Counts are from late December 2026. The results are their authors' claims, and GrandMath has not checked them independently.
+Counts are from late December 2026. GrandMath has not checked any of these results itself.
 
 ## Credits and licence
 

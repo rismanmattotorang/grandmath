@@ -1,28 +1,36 @@
-//! The Atlas: where a learner finds something to look at. For now it holds the one scene
-//! that ships with GrandMath; repositories and topics arrive in phase 2.
+//! The Atlas: where a learner finds something to look at. For now it holds the lessons
+//! that ship with GrandMath; repositories and topics arrive in phase 2.
+
+use std::sync::Arc;
 
 use gm_scene::{Scene, SceneError};
 use gpui::{
     Action, App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, Pixels, Render,
-    Window, px,
+    WeakEntity, Window, px,
 };
 use ui::{Divider, prelude::*};
+use workspace::Workspace;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 
-use crate::{EUCLID, OpenStage, ToggleAtlas};
+use crate::{LESSONS, Stage, ToggleAtlas};
 
 pub struct Atlas {
     focus_handle: FocusHandle,
     position: DockPosition,
-    scene: Result<Scene, SceneError>,
+    lessons: Vec<Result<Arc<Scene>, SceneError>>,
+    workspace: WeakEntity<Workspace>,
 }
 
 impl Atlas {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(workspace: WeakEntity<Workspace>, cx: &mut Context<Self>) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
             position: DockPosition::Left,
-            scene: Scene::from_json(EUCLID),
+            lessons: LESSONS
+                .iter()
+                .map(|lesson| Scene::from_json(lesson).map(Arc::new))
+                .collect(),
+            workspace,
         }
     }
 }
@@ -85,12 +93,16 @@ impl Panel for Atlas {
 
 impl Render for Atlas {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = match &self.scene {
-            Ok(scene) => scene_card(scene).into_any_element(),
-            Err(error) => Label::new(format!("This scene cannot be shown. {error}"))
-                .color(Color::Error)
-                .into_any_element(),
-        };
+        let lessons = self
+            .lessons
+            .iter()
+            .enumerate()
+            .map(|(index, lesson)| match lesson {
+                Ok(scene) => self.lesson(index, scene).into_any_element(),
+                Err(error) => Label::new(format!("This scene cannot be shown. {error}"))
+                    .color(Color::Error)
+                    .into_any_element(),
+            });
         v_flex()
             .id("atlas")
             .track_focus(&self.focus_handle)
@@ -101,32 +113,39 @@ impl Render for Atlas {
             .bg(cx.theme().colors().panel_background)
             .child(Headline::new("Atlas").size(HeadlineSize::Small))
             .child(Divider::horizontal())
-            .child(content)
+            .children(lessons)
     }
 }
 
-fn scene_card(scene: &Scene) -> impl IntoElement {
-    v_flex()
-        .gap_2()
-        .child(Label::new(scene.title.clone()))
-        .children(scene.summary.clone().map(|summary| {
-            Label::new(summary)
-                .color(Color::Muted)
-                .size(LabelSize::Small)
-        }))
-        .child(
-            Label::new(scene.source.status.label())
-                .color(Color::Accent)
-                .size(LabelSize::Small),
-        )
-        .child(
-            h_flex().child(
-                Button::new("open-stage", "Play")
-                    .style(ButtonStyle::Filled)
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenStage), cx)),
-            ),
-        )
-        .children(scene.steps.iter().enumerate().map(|(index, step)| {
-            Label::new(format!("{}. {}", index + 1, step.title)).size(LabelSize::Small)
-        }))
+impl Atlas {
+    fn lesson(&self, index: usize, scene: &Arc<Scene>) -> impl IntoElement {
+        let (workspace, opened) = (self.workspace.clone(), scene.clone());
+        v_flex()
+            .gap_1()
+            .pb_3()
+            .child(Label::new(scene.title.clone()))
+            .children(scene.summary.clone().map(|summary| {
+                Label::new(summary)
+                    .color(Color::Muted)
+                    .size(LabelSize::Small)
+            }))
+            .child(
+                Label::new(scene.source.status.label())
+                    .color(Color::Accent)
+                    .size(LabelSize::Small),
+            )
+            .child(
+                h_flex().child(
+                    Button::new(("open-lesson", index), "Play")
+                        .style(ButtonStyle::Outlined)
+                        .on_click(move |_, window, cx| {
+                            workspace
+                                .update(cx, |workspace, cx| {
+                                    Stage::open(workspace, opened.clone(), window, cx);
+                                })
+                                .ok();
+                        }),
+                ),
+            )
+    }
 }

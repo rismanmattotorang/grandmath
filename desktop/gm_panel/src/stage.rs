@@ -138,12 +138,15 @@ impl Stage {
         });
         let Ok(Some(opening)) = found else {
             self.notice = Some(
-                match &scene.source.toolchain {
-                    Some(toolchain) => format!(
+                match (&scene.source.repo, &scene.source.toolchain) {
+                    (Some(repo), _) => {
+                        format!("Open a copy of {repo} to see {}.", anchor.path)
+                    }
+                    (None, Some(toolchain)) => format!(
                         "{} is not on this computer. It comes with Lean: elan toolchain install {toolchain}",
                         anchor.path
                     ),
-                    None => format!("{} is not in the open project.", anchor.path),
+                    (None, None) => format!("{} is not in the open project.", anchor.path),
                 }
                 .into(),
             );

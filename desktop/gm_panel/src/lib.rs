@@ -19,7 +19,7 @@ actions!(
     [
         /// Shows or hides the Atlas.
         ToggleAtlas,
-        /// Opens the scene that ships with GrandMath.
+        /// Opens the first lesson.
         OpenStage,
         /// Plays or pauses the scene.
         TogglePlay,
@@ -30,7 +30,11 @@ actions!(
     ]
 );
 
-pub(crate) const EUCLID: &[u8] = include_bytes!("../../../spec/examples/euclid-gcd.scene.json");
+/// The scenes that ship with GrandMath, the first one for the start.
+pub(crate) const LESSONS: [&[u8]; 2] = [
+    include_bytes!("../../../spec/examples/euclid-gcd.scene.json"),
+    include_bytes!("../../../spec/examples/riemann-squeeze.scene.json"),
+];
 
 /// Registers GrandMath's actions with every workspace that opens.
 pub fn init(cx: &mut App) {
@@ -46,14 +50,28 @@ pub fn init(cx: &mut App) {
     stage::bind_keys(cx);
 }
 
-/// Opens the scene that ships with GrandMath.
+/// Opens the first lesson.
 pub fn open_first_scene(
     workspace: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
-    match Scene::from_json(EUCLID) {
+    match Scene::from_json(LESSONS[0]) {
         Ok(scene) => Stage::open(workspace, Arc::new(scene), window, cx),
         Err(error) => workspace.show_error(error.to_string(), cx),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_lesson_can_be_drawn_in_full() {
+        for lesson in LESSONS {
+            let scene = Arc::new(Scene::from_json(lesson).unwrap());
+            let drawing = gm_native::Drawing::new(scene.clone());
+            assert!(drawing.not_drawn().is_empty(), "{}", scene.id);
+        }
     }
 }

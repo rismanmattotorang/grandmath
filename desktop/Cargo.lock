@@ -3244,11 +3244,13 @@ version = "0.1.0"
 dependencies = [
  "gm_scene",
  "gpui",
+ "gpui_platform",
  "ratex-font",
  "ratex-katex-fonts",
  "ratex-layout",
  "ratex-parser",
  "ratex-types",
+ "serde_json",
  "ttf-parser",
 ]
 
@@ -3311,6 +3313,7 @@ dependencies = [
  "gpui_shared_string",
  "gpui_sum_tree",
  "gpui_util",
+ "hdrhistogram",
  "heapless",
  "icu_segmenter",
  "image",
@@ -3870,6 +3873,16 @@ dependencies = [
  "foldhash 0.2.0",
  "serde",
  "serde_core",
+]
+
+[[package]]
+name = "hdrhistogram"
+version = "7.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f49d1053f4708f0af3cf9fc5bffc7e68a914a3c45becb231c80068c9c3f78bea"
+dependencies = [
+ "byteorder",
+ "num-traits",
 ]
 
 [[package]]

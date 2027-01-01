@@ -10,6 +10,7 @@ cd proofs && lake build && lake env lean Axioms.lean
 
 # Scenes
 python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000
+python3 spec/make_riemann_scene.py spec/examples/riemann-squeeze.scene.json   # needs mpmath
 
 # Paper
 cd paper && latexmk -pdf grandmath.tex

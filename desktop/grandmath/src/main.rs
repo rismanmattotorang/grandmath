@@ -269,7 +269,8 @@ fn prepare_windows(cx: &mut App) {
         // The workspace is still being built here.
         window.defer(cx, move |window, cx| {
             workspace.update(cx, |workspace, cx| {
-                let atlas = cx.new(Atlas::new);
+                let handle = cx.entity().downgrade();
+                let atlas = cx.new(|cx| Atlas::new(handle, cx));
                 workspace.add_panel(atlas, window, cx);
             });
         });

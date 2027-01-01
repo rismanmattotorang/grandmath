@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn finds_a_file_in_the_lean_library_and_nowhere_else() {
-        let scene = Scene::from_json(crate::EUCLID).unwrap();
+        let scene = Scene::from_json(crate::LESSONS[0]).unwrap();
         let home = std::env::temp_dir().join(format!("grandmath-anchor-{}", std::process::id()));
         let library = home.join(".elan/toolchains/leanprover--lean4---v4.34.1/src/lean/Init");
         std::fs::create_dir_all(&library).unwrap();

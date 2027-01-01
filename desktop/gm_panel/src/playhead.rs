@@ -127,7 +127,7 @@ mod tests {
 
     /// Steps at 0 (with a question), 2000, 5000, 7000 and 9500; 11000 ticks long.
     fn euclid() -> Scene {
-        Scene::from_json(crate::EUCLID).unwrap()
+        Scene::from_json(crate::LESSONS[0]).unwrap()
     }
 
     fn after(start: Instant, milliseconds: u64) -> Instant {
