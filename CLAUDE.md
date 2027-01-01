@@ -45,7 +45,9 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |
+| `lean/gate` | The part of the proof gate that runs in Lean |
 | `lean/extractor` | Lean declarations to JSON lines |
+| `evals/` | Task set for live runs of the assistant |
 | `spec/` | Scene schema, reference evaluator, golden files |
 | `proofs/` | Lean proofs of the design theorems |
 | `research/` | Scripts and data behind every number in the specification and paper |

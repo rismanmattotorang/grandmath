@@ -1,5 +1,6 @@
 //! `grandmath-cli`: GrandMath's functions without a window.
 
+mod ai;
 mod author;
 mod index;
 mod repo;
@@ -18,13 +19,37 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 4] = [scene::GROUP, repo::GROUP, index::GROUP, author::GROUP];
+const GROUPS: [Group; 6] = [
+    scene::GROUP,
+    repo::GROUP,
+    index::GROUP,
+    author::GROUP,
+    Group {
+        name: "ai",
+        usage: "  grandmath-cli ai                            the assistant: its commands and settings",
+        run: |rest, output| assistant("ai", rest, output),
+    },
+    Group {
+        name: "mcp",
+        usage: "  grandmath-cli mcp [--in <folder>]           serve the library and Lean to a local agent",
+        run: |rest, output| assistant("mcp", rest, output),
+    },
+];
+
+fn assistant(name: &str, rest: &[&str], mut output: &mut dyn Write) -> Result<(), Failure> {
+    let arguments: Vec<&str> = std::iter::once(name).chain(rest.iter().copied()).collect();
+    ai::run(&arguments, &ai::World::real(), &mut output).map_err(|problem| match problem {
+        ai::Problem::Write(error) => Failure::Write(error),
+        problem => Failure::Ai(problem),
+    })
+}
 
 enum Failure {
     Usage(String),
     /// Something the user can read and act on.
     Problem(String),
     Write(io::Error),
+    Ai(ai::Problem),
 }
 
 impl Failure {
@@ -46,6 +71,7 @@ impl fmt::Display for Failure {
             Self::Usage(problem) => write!(formatter, "{problem}\n\n{}", usage()),
             Self::Problem(problem) => formatter.write_str(problem),
             Self::Write(error) => write!(formatter, "cannot write the result: {error}"),
+            Self::Ai(problem) => problem.fmt(formatter),
         }
     }
 }
@@ -70,7 +96,7 @@ fn main() -> ExitCode {
         Err(failure) => {
             eprintln!("{failure}");
             match failure {
-                Failure::Usage(_) => ExitCode::from(2),
+                Failure::Usage(_) | Failure::Ai(ai::Problem::Usage(_)) => ExitCode::from(2),
                 _ => ExitCode::FAILURE,
             }
         }

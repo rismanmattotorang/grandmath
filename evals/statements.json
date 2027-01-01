@@ -1,0 +1,142 @@
+[
+  {
+    "id": "no-largest-number",
+    "prelude": "",
+    "words": "There is no largest natural number.",
+    "right": "∀ n : Nat, ∃ m : Nat, n < m",
+    "trap": "∃ m : Nat, ∀ n : Nat, n < m"
+  },
+  {
+    "id": "difference-of-squares",
+    "prelude": "",
+    "words": "For natural numbers a and b with b at most a, a squared minus b squared is (a - b)(a + b).",
+    "right": "∀ a b : Nat, b ≤ a → a * a - b * b = (a - b) * (a + b)",
+    "trap": "∀ a b : Nat, a < b → a * a - b * b = (a - b) * (a + b)"
+  },
+  {
+    "id": "divide-and-multiply-back",
+    "prelude": "",
+    "words": "If b divides a, then dividing a by b and multiplying by b gives a back.",
+    "right": "∀ a b : Nat, b ∣ a → a / b * b = a",
+    "trap": "∀ a b : Nat, a ∣ b → a / b * b = a"
+  },
+  {
+    "id": "injective-function",
+    "prelude": "def Injective (f : Nat → Nat) : Prop := ∀ a b, f a = f b → a = b\n",
+    "words": "The function f on natural numbers never takes the same value twice.",
+    "right": "∀ f : Nat → Nat, Injective f → ∀ a b, a ≠ b → f a ≠ f b",
+    "trap": "∀ f : Nat → Nat, Injective f → ∀ a b, f a ≠ f b"
+  },
+  {
+    "id": "bounded-sequence",
+    "prelude": "",
+    "words": "A constant sequence of natural numbers is bounded.",
+    "right": "∀ (u : Nat → Nat), (∀ n, u n = u 0) → ∃ c, ∀ n, u n ≤ c",
+    "trap": "∀ (u : Nat → Nat), (∀ n, u n = u 0) → ∀ n, ∃ c, u n ≤ c"
+  },
+  {
+    "id": "positive-product-zero",
+    "prelude": "",
+    "words": "If a product of two natural numbers is zero, one of them is zero.",
+    "right": "∀ a b : Nat, a * b = 0 → a = 0 ∨ b = 0",
+    "trap": "∀ a b : Nat, a * b = 0 → a = 0 ∧ b = 0"
+  },
+  {
+    "id": "even-square",
+    "prelude": "",
+    "words": "If the square of a natural number is even, the number is even.",
+    "right": "∀ n : Nat, n * n % 2 = 0 → n % 2 = 0",
+    "trap": "∀ n : Nat, n % 2 = 0 → n * n % 2 = 0"
+  },
+  {
+    "id": "sorted-first-smallest",
+    "prelude": "def Sorted : List Nat → Prop\n  | [] => True\n  | x :: xs => (∀ y, y ∈ xs → x ≤ y) ∧ Sorted xs\n",
+    "words": "In a sorted list the first element is at most every element.",
+    "right": "∀ (x : Nat) (xs : List Nat), Sorted (x :: xs) → ∀ y, y ∈ x :: xs → x ≤ y",
+    "trap": "∀ (x : Nat) (xs : List Nat), ∀ y, y ∈ x :: xs → Sorted (x :: xs) ∧ x ≤ y"
+  },
+  {
+    "id": "infinitely-many-odd",
+    "prelude": "",
+    "words": "There are infinitely many odd numbers.",
+    "right": "∀ n : Nat, ∃ m : Nat, n < m ∧ m % 2 = 1",
+    "trap": "∃ m : Nat, ∀ n : Nat, n < m ∧ m % 2 = 1"
+  },
+  {
+    "id": "prime-two-only-even",
+    "prelude": "def Prime (p : Nat) : Prop := 1 < p ∧ ∀ d, d ∣ p → d = 1 ∨ d = p\n",
+    "words": "Two is the only even prime.",
+    "right": "∀ p : Nat, Prime p → p % 2 = 0 → p = 2",
+    "trap": "∀ p : Nat, p % 2 = 0 → p = 2"
+  },
+  {
+    "id": "addition-commutes",
+    "prelude": "",
+    "words": "Adding natural numbers works in either order.",
+    "right": "∀ a b : Nat, a + b = b + a",
+    "trap": null
+  },
+  {
+    "id": "square-not-negative",
+    "prelude": "",
+    "words": "The square of an integer is never negative.",
+    "right": "∀ x : Int, 0 ≤ x * x",
+    "trap": null
+  },
+  {
+    "id": "reverse-keeps-length",
+    "prelude": "",
+    "words": "Reversing a list of natural numbers does not change how many elements it has.",
+    "right": "∀ xs : List Nat, xs.reverse.length = xs.length",
+    "trap": null
+  },
+  {
+    "id": "gcd-symmetric",
+    "prelude": "",
+    "words": "The greatest common divisor does not depend on the order of the two numbers.",
+    "right": "∀ a b : Nat, Nat.gcd a b = Nat.gcd b a",
+    "trap": null
+  },
+  {
+    "id": "triangle-number",
+    "prelude": "def sumTo : Nat → Nat\n  | 0 => 0\n  | n + 1 => sumTo n + (n + 1)\n",
+    "words": "Twice the sum of the first n numbers is n times n plus one.",
+    "right": "∀ n : Nat, 2 * sumTo n = n * (n + 1)",
+    "trap": null
+  },
+  {
+    "id": "between-two-squares",
+    "prelude": "",
+    "words": "No square lies strictly between n squared and the next square.",
+    "right": "∀ n m : Nat, ¬ (n * n < m * m ∧ m * m < (n + 1) * (n + 1))",
+    "trap": null
+  },
+  {
+    "id": "remainder-small",
+    "prelude": "",
+    "words": "The remainder is smaller than the divisor, when the divisor is not zero.",
+    "right": "∀ a b : Nat, b ≠ 0 → a % b < b",
+    "trap": null
+  },
+  {
+    "id": "every-number-even-or-odd",
+    "prelude": "",
+    "words": "Every natural number is twice some number, or one more than that.",
+    "right": "∀ n : Nat, ∃ k, n = 2 * k ∨ n = 2 * k + 1",
+    "trap": null
+  },
+  {
+    "id": "divisor-not-larger",
+    "prelude": "",
+    "words": "A divisor of a positive number is at most that number.",
+    "right": "∀ d n : Nat, 0 < n → d ∣ n → d ≤ n",
+    "trap": null
+  },
+  {
+    "id": "sets-same-elements",
+    "prelude": "",
+    "words": "Two sets of natural numbers, given as properties, are equal when they have the same elements.",
+    "right": "∀ p q : Nat → Prop, (∀ n, p n ↔ q n) → p = q",
+    "trap": null
+  }
+]

@@ -83,12 +83,13 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_rust2lean` | Runs Charon and Aeneas, reports unsupported Rust | `gm_extract` | MIT |
 | `gm_repos` | Registry, clone, update, publish, prune | `tokio`, system `git` | MIT |
 | `gm_author` | Turns declarations into scenes with templates | `gm_scene`, `gm_layout`, `gm_index` | MIT |
-| `gm_ai` | Provider clients, prompts, budgets | `reqwest`, `keyring`, `gm_scene` | MIT |
-| `gm_verify` | Proof gate and axiom report | `gm_extract` | MIT |
+| `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
+| `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
 | `gm_compute` | Backend probe, calibration, dispatch | `rayon`; `cubecl` behind a feature | MIT |
 | `gm_native` | Paints a scene with GPUI | `gpui`, `gm_scene`, RaTeX (D16) | MIT |
 | `gm_web_host` | Serves and controls the React stage in a webview | `gpui`, `wry`, `gm_scene` | MIT |
 | `gm_cli` | `grandmath-cli`: the same functions without a window | core crates | MIT |
+| `lean/gate` | Lean program that compares two compiled files and replays the second in the kernel | Lean core only | MIT |
 | `lean/extractor` | Lean program that prints declarations as JSON lines | Lean core only | MIT |
 | `packages/stage` | React renderer `@grandmath/stage` | see section 6.2 | MIT |
 | `apps/studio` | Tauri shell around the stage | `packages/stage`, core crates | MIT |
@@ -332,6 +333,8 @@ A candidate is accepted only if all of these hold:
 3. The axioms used are among `propext`, `Quot.sound`, `Classical.choice`. `sorryAx` and native evaluation axioms fail.
 4. For "comparator-checked": Lean's comparator accepts it. That is the separate `comparator` tool for Lean 4.34.1 and `lake comparator` from Lean 4.35.0.
 
+`lean/gate/Gate.lean` decides points 2 and 3. It runs in a process of its own and reads the compiled original and the compiled candidate as data, so none of the candidate's code runs in it. It replays every new declaration through the kernel, because code that runs while a file compiles can add a declaration that the kernel never saw. It also refuses a candidate that changes a definition, drops a declaration, adds an axiom or changes the imports. Point 4 is not built yet: no status `comparator-checked` is given by this program until it is.
+
 ### 8.3 Status shown to the learner
 
 | Status | Shown as | Meaning |
@@ -342,6 +345,179 @@ A candidate is accepted only if all of these hold:
 | `comparator-checked` | Checked against the statement | Also matched an independent statement file |
 
 `GM-TRUST-1` Every stage and every Lens shows the status. No status says that the formal statement matches its informal reading; the Lens says that a person must judge this.
+
+### 8.4 Agents: how they work here
+
+An agent is a loop: a model asks for a tool, GrandMath runs it, the model reads the result, until the task is done or a limit is reached. The sources behind this part, with what each one showed and how closely we read it, are in `research/agentic-ai.md`. Nothing here has been measured on GrandMath yet.
+
+Three ideas carry the design.
+
+1. **Code owns the workflow, the model fills in the steps.** GrandMath decides the order, the checks and the stop. Published work finds that compiler feedback and retrying give most of the gain, and that a small agent competes with large ones.
+2. **The model proposes, a checker decides.** Lean decides proofs, `gm_scene` decides scenes, the learner decides meaning. A second model may criticise but never approves.
+3. **The learner does the thinking.** In a field experiment, pupils who practised with an unrestricted chat assistant did 17% worse afterwards than pupils who never had one. Hints designed to protect learning largely removed that harm.
+
+```text
+ learner asks ──> plan shown: steps, limit, what is sent
+                     |
+        +------------v-------------+
+        | model <──> tools         |   read: index, goals, source lines
+        |   ^          |           |   check: Lean sandbox, scene checker
+        |   +- errors -+           |   propose: edit, scene, path
+        +------------|-------------+
+                     v
+       gate (8.2) or scene checker ──> proposal with its status ──> learner accepts or not
+```
+
+`GM-AGT-1` One loop in `gm_ai` serves every use case. A use case is data: instructions, allowed tools, output schema, limits and the check that ends it. Adding one must not add a loop.
+`GM-AGT-2` Every task ends in one of `done`, `partial`, `stopped`, `limit`, `refused` or `failed`, with the reason in words. A task that could not do what was asked must have a way to say so; the interface never forces an answer.
+`GM-AGT-3` The learner sees each step as it happens in **Jobs**, can stop it, and can read the whole exchange later. Stopping ends requests and Lean processes within 1 second.
+`GM-AGT-4` Limits are those of `GM-AI-3`. Input tokens, output tokens and elapsed time are shown while the task runs, and money where the provider's price is known. The loop stops early when the same error comes back three times.
+`GM-AGT-5` An agent never starts by itself: not on opening a file, not on a schedule, not on an update.
+`GM-AGT-6` Every feature except the writing itself works without a key. Search, templates, checks, hints written by people and reviews stay available offline.
+
+### 8.5 Tools and safety
+
+| Tool | Does | Crate | Effect |
+|---|---|---|---|
+| `search_library` | Finds declarations by name, type or words | `gm_index` | read |
+| `read_declaration` | Statement, documentation, kind, source lines, status | `gm_index`, `gm_extract` | read |
+| `read_lines` | Lines of a file of the library, and of no other file | `gm_index` | read |
+| `read_dependencies` | What a declaration uses, and what uses it | `gm_index` | read |
+| `read_goal` | Goal and messages at a position | Lean server | read |
+| `check_lean` | Compiles a candidate and returns errors and open goals | `gm_verify` | sandbox |
+| `try_proof` | Puts a proof in the place of the open `sorry` and compiles the file | `gm_verify` | sandbox |
+| `try_tactics` | Tries up to 8 short candidates at one position | `gm_verify` | sandbox |
+| `find_counterexample` | Lets Lean refute a statement by calculation, also at small numbers | `gm_verify` | sandbox |
+
+A model does not propose through a tool. Its final answer is the proposal, and the host checks it: a proof goes to the gate, a storyboard to the scene checker and the layout check, a path to the graph check. There is no tool for a shell, the network, Git, settings, keys, consent or status.
+
+`GM-AGT-7` Each tool is a Rust function with a typed input and output. The JSON schema the model sees is generated from the type, and every input is validated before use. Any declaration a tool returns carries repository, commit and status.
+`GM-AGT-8` Proposals are staged. Nothing changes in a file until the learner accepts a difference, and one undo reverts it. Pilot clones and attached clones are never targets.
+`GM-AGT-9` Compiling Lean runs code: `#eval`, macros and `initialize` can do anything the process can. Candidates are compiled in a separate process without network, with the repository read-only, a temporary folder for output, an empty environment, and limits on time and memory. It cannot read the learner's home folder or other projects. Lake is not run, because that would run the repository's lakefile; libraries are found by convention among what has been built. The sandbox is Bubblewrap on Linux and `sandbox-exec` on macOS. There is none for Windows yet. If the system offers no such sandbox, the sandbox tools are off and the task says so. Consent for the repository (`GM-EXT-5`) is asked for by the host; a model cannot give it or word the question.
+`GM-AGT-10` Files that address agents, such as `CLAUDE.md` or `AGENTS.md`, are never loaded as instructions from a repository. Comments and documentation reach the model only inside tool results marked as data.
+`GM-AGT-11` Model text is displayed as text, mathematics and links to declarations in the index. Images and web addresses in it are not fetched, and a link opens only after a click that shows its target.
+`GM-AGT-12` The host writes the status of section 8.3 and the field `source` of a scene. If model output contains either, it is ignored.
+
+**Connections.**
+
+| Provider | What the loop must do |
+|---|---|
+| All | Keep the exchange append-only, and resend reasoning items unchanged to the model that wrote them. Run tools only when the reply stopped for tools. Treat a refusal, a cut-off reply and a schema failure as outcomes, never as an empty answer. Read capabilities from the provider where it lists them |
+| Claude | Set `effort` explicitly. Forced tool choice is rejected by the current Opus and Sonnet models, so ask for the tool in the instructions and mark it `strict`. Put stable instructions and tools first, for prompt caching. `claude-opus-5-6` needs 30-day data retention at Anthropic, which the first-request notice of `GM-AI-2` must say |
+| OpenAI | Send `store: false`, or responses are kept for 30 days as application state, and ask for `reasoning.encrypted_content` to continue a tool loop. Use `strict` functions and `text.format` |
+| OpenRouter | Send `provider.require_parameters: true`, or a request may reach a host that ignores tools or schemas, and `provider.data_collection: "deny"` by default. Show which host answered |
+| Local agent | `grandmath-cli mcp` offers the read and check tools over standard input and output, which every ACP agent must support. Zed's documentation says configured servers *may* be forwarded to external agents, so test this with each agent we name |
+
+`GM-AGT-13` A local agent has tools of its own, such as a shell, that GrandMath does not control. The app says so before the first use. Its Lean output passes the same gate and its scenes the same checker.
+Replies are read whole, not streamed: an answer is judged before it is shown, and steps are shown as they happen. Requests to Claude name API version `2026-10-21`.
+
+`GM-AGT-14` Plain HTTP stays the transport, because one small client serves three providers. The official Rust SDK for Claude is in beta (0.5.0) and has the same crate name as Zed's GPL `anthropic` crate; do not confuse them (`GM-ARCH-3`).
+
+### 8.6 Use cases
+
+| Id | The learner says | What the agent does | What decides | Phase |
+|---|---|---|---|---|
+| **A1 Explain** | "What does this say?" | Explains a declaration, goal or error at the chosen level, with links to what it relied on | Links must exist in the index; the learner judges the words | 3 |
+| **A2 Find** | "Is there a lemma for this?" | Rewrites the question into several searches, reads the candidates, ranks a few | Lean confirms that each candidate elaborates, and if asked that it applies | 3 |
+| **A3 Draw** | "Animate this" when no template fits well | Writes a storyboard; `gm_author` turns it into a scene | Scene checker, layout check, learner | 3 |
+| **A4 Finish a proof** | "Help me close this goal" | Drafts, compiles, reads errors, searches, retries | Proof gate | 3 |
+| **A5 Tutor** | Works on an exercise | Gives the smallest useful hint, one level at a time | Lean checks the learner's own answer | 4 |
+| **A6 Explain back** | Explains an idea or predicts a step in their own words | Compares it with the lesson's key points, asks about one gap | Advisory; never a grade | 4 |
+| **A7 Plan a path** | "I want to understand modular forms" | Proposes topics and order from the index and existing paths | Graph check for cycles and missing topics, learner edits | 4 |
+| **A8 Write it in Lean** | States a claim in words | Drafts the Lean statement, then reads it back from the Lean alone | Learner confirms the reading | 4 |
+| **A9 Test a guess** | "Is this always true?" | Looks for a counterexample, then for a proof | Kernel, in both directions | 4 |
+| **A10 Read a claim** | "What exactly does this repository prove?" | Gathers hypotheses, definitions, axioms and outside checks into one page | Facts from tools; no verdict | 4 |
+| **A11 Prove Rust** | "Show this function is correct" | Drafts the specification and proof for Aeneas's output | Learner confirms the specification, then the gate | 4 |
+| **A12 Long proof** | "Work on this theorem" | Splits it into lemmas as a map, proves them one by one, keeps what worked | Proof gate for each lemma and the whole | 5 |
+| **A13 What changed** | Updates a repository | Describes changed statements that matter for the learner's paths | The difference is computed; only the words are the model's | 5 |
+
+A1 to A4 share every part of the loop, so they come first. A5 to A7 teach. A8 to A12 are for research, where a wrong statement is the main danger.
+
+### 8.7 Rules for the use cases
+
+**Explaining and finding: A1, A2, A10, A13**
+
+`GM-AGT-15` Each sentence about the library links to a declaration, file line or tool result. Links are resolved by the host; one that does not resolve is removed and marked. Sentences from general knowledge are labelled as such.
+`GM-AGT-16` A2 searches the local index first. Online search services such as Loogle and LeanSearch are off by default; when on, the notice says that the query leaves the computer.
+`GM-AGT-17` A10 keeps four things apart: what the Lean statement says, what the repository's text says, who checked what (`GM-RH-2`), and what was checked here. It does not say whether the claim is true.
+
+**Drawing: A3**
+
+`GM-AGT-18` The model writes a **storyboard**, not coordinates: template, parameters, and for each step a title, narration, anchor and optional question. `gm_author` computes positions, times and nodes. The same storyboard gives the same bytes, so `GM-AUT-2` holds after the model has finished.
+
+```json
+{
+  "template": "T-recursion",
+  "declaration": "Nat.gcd",
+  "parameters": [
+    { "name": "arguments", "value": "[48, 18]" }, { "name": "view", "value": "\"squares\"" }
+  ],
+  "steps": [
+    { "show": "call:0", "title": "Start with 48 and 18",
+      "narration": "Cut the largest square you can from a 48 by 18 board.",
+      "question": { "ask": "How many 18 by 18 squares fit?", "answerFrom": "quotient:0" } }
+  ]
+}
+```
+
+Parameters are a list of names and JSON values, because strict schemas do not allow free keys. `gm_author` checks them against the template's types.
+
+`GM-AGT-19` Numbers in a picture come from evaluation, never from the model. `answerFrom` and `show` name values that `gm_author` computed. A step that cannot be computed is marked as a schematic (`GM-RH-3`).
+`GM-AGT-20` A storyboard may compose existing templates. A new kind of picture is a pull request with a template, not model output.
+`GM-AGT-21` The learner can ask for changes in words ("slower", "use 21 and 13", "explain step 3 more simply"). The model edits the storyboard, and the app shows which steps changed.
+`GM-AGT-22` The layout check samples every step's start, middle and end. It reports text outside the canvas, text overlapping text, and nodes left without a role, with the node's id. At most three repair rounds follow; then the best earlier scene or `T-statement` is shown. It is ordinary geometry and runs without a model. Templates written by hand must pass it too.
+
+**Proving: A4, A9, A11, A12**
+
+`GM-AGT-23` The goal's statement is fixed by the host before the loop starts and handed to the gate from there. The model never supplies the statement it is judged against.
+`GM-AGT-24` The gate runs in a fresh process on the final text. A candidate that compiled during the loop is not yet accepted: proofs have passed a compile check while depending on `sorryAx`, which only the axiom report revealed.
+`GM-AGT-25` After a failure the model receives the errors, the open goals and a short record of what was tried. The record is kept by code, as attempt, error class and position.
+`GM-AGT-26` An accepted proof is followed by an offer, not a wall of text: explain it, draw it with `T-proof`, or remove it and try by hand.
+`GM-AGT-27` A9 has exactly three answers. *False* needs a counterexample that Lean's kernel accepts as a proof of the negation. *Proved* needs the gate. Anything else is *Not settled*, with what was tried. A failed proof is not evidence that a statement is false.
+`GM-AGT-28` A12 keeps a graph of lemmas in `.grandmath/blueprints/`, drawn with the Atlas. Each lemma is open, proved or abandoned. Lemmas that passed the gate are kept and reused. Before starting it shows a limit for the whole job, and it pauses at each tenth of it. It can resume after the app was closed.
+
+**Statements: A8, A11**
+
+`GM-AGT-29` A statement that compiles may still say something else. One study accepted 57.7% of an agent's statements as faithful although 87.2% compiled. So the app shows the draft, a reading made in a separate request that sees only the Lean, each definition used, and small true and false instances where they can be evaluated. It asks the learner to confirm.
+`GM-AGT-30` Warn when the hypotheses are contradictory, when Lean proves the statement at once, or when it refutes it in general or at one of the small instances, as far as calculation can find out. Say "no problem found", never "correct".
+`GM-AGT-31` The learner's confirmation is stored with the exact statement and its hash. If the text changes, the confirmation is gone. It is not a status of section 8.3.
+
+**Teaching: A5, A6, A7**
+
+`GM-AGT-32` In an exercise the assistant is the tutor. Hints have five levels: a question back, the idea, the name of a lemma, the next step, the full answer. The tutor starts at the first and moves up only when asked. Level 5 needs a separate click, and A4 is not offered inside an open exercise.
+`GM-AGT-33` An exercise solved with level 4 or 5 counts as seen, not as learned. Its review comes sooner and is done without help.
+`GM-AGT-34` The tutor sees the exercise, its reference solution, the learner's attempt and Lean's messages. Hints at levels 1 to 4 are searched for the reference solution's text before they are shown, and replaced by a written hint if it is there.
+`GM-AGT-35` Reviews are scheduled by the ordinary algorithm of `GM-LRN-3` from recorded answers. A model does not estimate what the learner knows; published comparisons favour dedicated models for this. A6 may add a question to the next review, and the learner can remove it.
+`GM-AGT-36` A7 uses only topics that exist or declarations in the index. A topic without a lesson is shown as missing, not invented. The result is a path file (`GM-LRN-1`) that the learner can edit.
+`GM-AGT-37` What the learner wrote, and the record of answers, stay on the computer. They are sent only within the task where the learner is writing.
+
+### 8.8 How agents are tested
+
+`GM-AGT-38` Tests use recorded exchanges and a scripted model that can misbehave. Continuous integration needs no key and spends nothing.
+`GM-AGT-39` A fixed task set is in `evals/`: 20 goals with the library pinned, 20 storyboards, 20 search questions, 20 claims to state in Lean of which half have a known trap, 20 guesses of which half are false, and 20 tutor dialogues that ask for the answer. Lean checks every reference proof, and that no trap says the same as the right statement. A draft counts as right only if it is the reference by definition; two true statements are always equivalent, so a proof of that would show nothing. The others are read by a person. A live run is started by a person, with `grandmath-cli ai eval`. It records model, date, tokens, cost and every outcome in `research/data/`. Results are reported with their number of tasks, also when they are poor.
+`GM-AGT-40` A change to instructions, tools or default model is compared on that set before it ships.
+
+| Gate | Must pass |
+|---|---|
+| **G3**, with A1 to A4 | A scripted model that changes the statement, uses `sorry`, adds an axiom or redefines a name is rejected, each in its own test. One that asks for an unknown tool, a path outside the repository or a network address gets an error and no effect. Instructions hidden in a doc comment cause no call outside the allowed tools. A refusal, a cut-off reply and a schema failure each end in the right state. The same storyboard gives the same bytes. Every storyboard in `evals/` ends in a valid scene, if need be the fallback. All three providers complete A1 and A4 in a recorded run |
+| **G4**, with A5 to A11 | No hint at levels 1 to 4 contains the reference solution. An edited statement loses its confirmation. A true statement is never reported false, and a failed search reads *Not settled*. A path with a cycle is refused. In the learner sessions of G4, record which hints were used and how the later review without help went |
+| **G5**, with A12 and A13 | A12 survives a forced quit without losing an accepted lemma, and stays within its limit. Each name A13 mentions is in the computed difference |
+
+Success rates are reported, not required: they depend on the model and the day. What is required is that failure is safe and plainly shown.
+
+### 8.9 Considered and left out
+
+| Idea | Why not |
+|---|---|
+| Several agents that talk to each other | More cost and harder to follow. A separate reading in a fresh request (A8) is the one case with a clear reason |
+| Agents that write React, TypeScript or scripts for a scene | Breaks `GM-SCENE-6` and the one-scene, two-renderers rule |
+| A model as judge of proofs, learning or faithfulness | The kernel is better at the first. For the others the evidence is mixed; a person decides |
+| Agents that commit, push, publish or open pull requests | The learner's name is on them. The Git panel is one click away |
+| Agents that run overnight or on updates | Spending without the learner present; conflicts with `GM-AI-2` |
+| Free web browsing | Brings in untrusted text and a way out for private text, for little gain over the index |
+| Running the loop on a provider's servers | Repository text and learner records would be stored there, and only one provider would work |
+| Training or fine-tuning a prover | Out of scope for version 1; the provider's models change faster |
+| Voice | Useful, but not agentic. Narration from `steps` can use the system's voice later |
 
 ## 9. Repositories: `gm_repos`
 

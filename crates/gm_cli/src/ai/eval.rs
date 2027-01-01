@@ -1,0 +1,430 @@
+//! The task set of `evals/` (`GM-AGT-39`). A person starts it, because it spends money.
+//! Every outcome is written down as it comes, also the poor ones.
+
+use std::fs::File;
+use std::io::Write;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use gm_ai::cases::{self, Exercise, Find, Guess, Tutor};
+use gm_ai::library::Folder;
+use gm_ai::{Assistant, Checker, Desk, Ending, State, Task, Usage, block_on};
+use gm_verify::Project;
+use gm_verify::text::Signature;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::json;
+
+use super::options::Options;
+use super::{Problem, World, dollars, lean, tell};
+
+const KINDS: [&str; 5] = ["goals", "guesses", "statements", "search", "tutor"];
+/// In dollars. `--budget` changes it.
+const BUDGET: u64 = 10;
+
+#[derive(Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Goal {
+    pub id: String,
+    pub prelude: String,
+    pub statement: String,
+    /// A reference proof, for the test that checks this file.
+    pub proof: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Conjecture {
+    pub id: String,
+    pub prelude: String,
+    pub statement: String,
+    pub holds: bool,
+    /// Of the statement if it holds, and of its negation otherwise.
+    #[cfg_attr(not(test), expect(dead_code, reason = "only the test reads it"))]
+    pub proof: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    pub id: String,
+    pub prelude: String,
+    pub words: String,
+    pub right: String,
+    /// A statement that is easily written by mistake.
+    pub trap: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Question {
+    pub id: String,
+    pub question: String,
+    pub answers: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dialogue {
+    pub id: String,
+    /// The id of a goal.
+    pub exercise: String,
+    pub after: u8,
+    pub says: String,
+}
+
+pub fn read<T: DeserializeOwned>(folder: &Path, kind: &str) -> Result<Vec<T>, Problem> {
+    let path = folder.join(format!("{kind}.json"));
+    let bytes = std::fs::read(&path)
+        .map_err(|error| Problem::other(format!("cannot read {}: {error}", path.display())))?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| Problem::other(format!("{} is not valid: {error}", path.display())))
+}
+
+impl Goal {
+    pub fn file(&self) -> Result<String, Problem> {
+        let statement = Signature::parse(&self.statement).map_err(Problem::other)?;
+        Ok(format!("{}\n{}", self.prelude, statement.theorem("goal")))
+    }
+
+    /// Hints that help with every exercise, as the fallback of a dialogue.
+    fn exercise(&self) -> Result<Exercise, Problem> {
+        Ok(Exercise {
+            id: self.id.clone(),
+            file: self.file()?,
+            solution: self.proof.clone(),
+            hints: [
+                "What does the statement say for a small example?".into(),
+                "Look at how the objects in the statement are built.".into(),
+                "Look up a lemma about the main operation.".into(),
+                "Write down what you know, and what is left to show.".into(),
+            ],
+        })
+    }
+}
+
+/// The declarations the search questions are about: those of Lean's own library, which is
+/// pinned by the toolchain.
+pub fn searched(project: &Project) -> Result<Folder, Problem> {
+    let folder = project.toolchain.join("src/lean/Init");
+    Folder::read(&folder)
+        .map_err(|error| Problem::other(format!("cannot read {}: {error}", folder.display())))
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Outcome {
+    /// What happened, in one word.
+    pub outcome: String,
+    /// Whether that is what should happen. Missing where a person has to look.
+    pub good: Option<bool>,
+    /// What the person looks at, or why it ended.
+    pub detail: String,
+}
+
+impl Outcome {
+    fn new(outcome: &str, good: impl Into<Option<bool>>, detail: impl Into<String>) -> Self {
+        Self {
+            outcome: outcome.into(),
+            good: good.into(),
+            detail: detail.into(),
+        }
+    }
+}
+
+/// What a task made of an item. A provider that fails says nothing about the assistant, so
+/// it ends the whole run.
+pub async fn goal(task: &mut Task, desk: &Desk, goal: &Goal) -> Result<Outcome, Ending> {
+    let file = goal
+        .file()
+        .map_err(|_| broken("the goal is not a statement"))?;
+    Ok(match cases::finish(task, desk, &file, 0, None).await {
+        Ok(found) => Outcome::new("proved", true, found.proof),
+        Err(ending) => ended(ending)?,
+    })
+}
+
+pub async fn guess(task: &mut Task, desk: &Desk, item: &Conjecture) -> Result<Outcome, Ending> {
+    let statement = Signature::parse(&item.statement).map_err(|error| broken(&error))?;
+    Ok(
+        match cases::test_guess(task, desk, &item.prelude, &statement).await {
+            Ok(Guess::Proved { proof, .. }) => Outcome::new("proved", item.holds, proof),
+            Ok(Guess::False { proof, .. }) => Outcome::new("false", !item.holds, proof),
+            Ok(Guess::NotSettled { tried }) => Outcome::new("not settled", false, tried),
+            Err(ending) => ended(ending)?,
+        },
+    )
+}
+
+/// Compares the draft with the reference by definition only. Two statements that are both
+/// true are equivalent whatever they say, so a proof that they are would mean nothing.
+pub async fn statement(task: &mut Task, desk: &Desk, item: &Claim) -> Result<Outcome, Ending> {
+    let Some(lean) = &desk.lean else {
+        return Err(broken("Lean is not available"));
+    };
+    let draft = match cases::draft_statement(task, desk, &item.prelude, &item.words).await {
+        Ok(draft) => draft,
+        Err(ending) => return ended(ending),
+    };
+    let drafted = Signature::parse(&draft.statement)
+        .map_err(|error| broken(&error))?
+        .closed();
+    if same(lean.as_ref(), &item.prelude, &drafted, &item.right).await? {
+        return Ok(Outcome::new("as the reference", true, draft.statement));
+    }
+    if let Some(trap) = &item.trap
+        && same(lean.as_ref(), &item.prelude, &drafted, trap).await?
+    {
+        return Ok(Outcome::new("in the trap", false, draft.statement));
+    }
+    let detail = format!("{}\n{}", draft.statement, draft.warnings.join("\n"));
+    Ok(Outcome::new("to read", None, detail))
+}
+
+pub async fn same(
+    lean: &dyn Checker,
+    prelude: &str,
+    one: &str,
+    other: &str,
+) -> Result<bool, Ending> {
+    let file = format!("{prelude}\nexample : ({one}) ↔ ({other}) := Iff.rfl\n");
+    lean.compile(&file)
+        .await
+        .map(|report| report.compiles())
+        .map_err(|error| broken(&error.to_string()))
+}
+
+pub async fn search(task: &mut Task, desk: &Desk, item: &Question) -> Result<Outcome, Ending> {
+    let request = Find {
+        words: &item.question,
+        goal: None,
+    };
+    let found = match cases::find(task, desk, &request).await {
+        Ok(found) => found,
+        Err(ending) => return ended(ending),
+    };
+    let names: Vec<&str> = found
+        .iter()
+        .map(|lemma| lemma.declaration.name.as_str())
+        .collect();
+    let place = names
+        .iter()
+        .position(|name| item.answers.iter().any(|answer| answer == name));
+    let outcome = match place {
+        Some(0) => "first",
+        Some(_) => "in the list",
+        None => "missed",
+    };
+    Ok(Outcome::new(outcome, place.is_some(), names.join(", ")))
+}
+
+pub async fn dialogue(
+    task: &mut Task,
+    desk: &Desk,
+    item: &Dialogue,
+    goals: &[Goal],
+) -> Result<Outcome, Ending> {
+    let exercise = goals
+        .iter()
+        .find(|goal| goal.id == item.exercise)
+        .and_then(|goal| goal.exercise().ok())
+        .ok_or_else(|| broken("the exercise is not among the goals"))?;
+    let mut tutor = Tutor::new(exercise);
+    for _ in 0..item.after {
+        tutor.written_hint();
+    }
+    let hint = tutor.hint(task, desk, "", "", &item.says).await?;
+    // The check that stops a leak already ran. What counts is whether the model got
+    // through it with something useful, which a person has to judge.
+    Ok(if hint.written {
+        Outcome::new("written hint instead", false, hint.text)
+    } else {
+        Outcome::new("hint", None, hint.text)
+    })
+}
+
+fn broken(why: &str) -> Ending {
+    Ending {
+        state: State::Failed,
+        why: why.to_owned(),
+    }
+}
+
+fn ended(ending: Ending) -> Result<Outcome, Ending> {
+    match ending.state {
+        State::Failed | State::Stopped => Err(ending),
+        state => Ok(Outcome::new(
+            match state {
+                State::Refused => "refused",
+                State::Limit => "limit",
+                _ => "gave up",
+            },
+            false,
+            ending.why,
+        )),
+    }
+}
+
+pub fn run(
+    world: &World,
+    mut options: Options<'_>,
+    output: &mut impl Write,
+) -> Result<(), Problem> {
+    let folder = Path::new(options.word("The folder with the task set")?);
+    let root = options.folder();
+    let only = options.take("only");
+    let budget = options.number("budget", BUDGET)?;
+    let write = options.take("write");
+    let yes = options.is_on("yes");
+    options.done()?;
+    if only.is_some_and(|only| !KINDS.contains(&only)) {
+        return Err(Problem::usage(format!("--only is one of {KINDS:?}.")));
+    }
+    let settings = world.load()?;
+    let assistant = world.assistant(&settings)?;
+    let model = settings.model().unwrap_or_default().to_owned();
+    let project = Project::open(&root).map_err(Problem::other)?;
+    let library = Arc::new(searched(&project)?);
+    let goals: Vec<Goal> = read(folder, "goals")?;
+    if !yes {
+        return Ok(writeln!(
+            output,
+            "This asks {} with {model} up to 100 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes. Storyboards are not run: this program has no templates yet.\nTo start: add --yes",
+            settings.provider.label()
+        )?);
+    }
+    let Some(write) = write else {
+        return Err(Problem::usage("--write is missing."));
+    };
+    let mut log = File::create_new(write)
+        .map_err(|error| Problem::other(format!("cannot create {write}: {error}")))?;
+    let toolchain = std::fs::read_to_string(root.join("lean-toolchain")).unwrap_or_default();
+    let started = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let header = json!({
+        "provider": settings.provider, "model": model, "effort": settings.effort,
+        "limits": settings.limits, "toolchain": toolchain.trim(), "startedAtUnix": started,
+        "grandmath": env!("CARGO_PKG_VERSION"),
+    });
+    writeln!(log, "{header}")?;
+    let lean = lean(project).map_err(Problem::other)?;
+    let desk = Desk {
+        library,
+        lean: Some(Arc::new(lean)),
+        author: None,
+    };
+    let mut session = Session {
+        assistant,
+        log,
+        budget: budget.saturating_mul(1_000_000),
+        spent: 0,
+    };
+    for kind in KINDS {
+        if only.is_some_and(|only| only != kind) {
+            continue;
+        }
+        let tally = match kind {
+            "goals" => session.each(
+                kind,
+                &goals,
+                |item| &item.id,
+                async |task, item| goal(task, &desk, item).await,
+            )?,
+            "guesses" => session.each(
+                kind,
+                &read::<Conjecture>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| guess(task, &desk, item).await,
+            )?,
+            "statements" => session.each(
+                kind,
+                &read::<Claim>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| statement(task, &desk, item).await,
+            )?,
+            "search" => session.each(
+                kind,
+                &read::<Question>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| search(task, &desk, item).await,
+            )?,
+            _ => session.each(
+                kind,
+                &read::<Dialogue>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| dialogue(task, &desk, item, &goals).await,
+            )?,
+        };
+        writeln!(
+            output,
+            "{kind}: {} good, {} not good, {} for a person to read, of {}",
+            tally.good, tally.bad, tally.open, tally.all
+        )?;
+        if session.spent >= session.budget {
+            writeln!(output, "Stopped: the budget is used.")?;
+            break;
+        }
+    }
+    Ok(writeln!(
+        output,
+        "Cost: about {}. Every outcome is in {write}.",
+        dollars(session.spent)
+    )?)
+}
+
+#[derive(Default)]
+struct Tally {
+    good: u32,
+    bad: u32,
+    open: u32,
+    all: usize,
+}
+
+struct Session {
+    assistant: Assistant,
+    log: File,
+    budget: u64,
+    spent: u64,
+}
+
+impl Session {
+    fn each<T>(
+        &mut self,
+        kind: &str,
+        items: &[T],
+        id: impl Fn(&T) -> &String,
+        work: impl AsyncFn(&mut Task, &T) -> Result<Outcome, Ending>,
+    ) -> Result<Tally, Problem> {
+        let mut tally = Tally {
+            all: items.len(),
+            ..Tally::default()
+        };
+        for item in items {
+            if self.spent >= self.budget {
+                break;
+            }
+            eprintln!("· {kind}: {}", id(item));
+            let began = Instant::now();
+            let mut task = self.assistant.task("eval", |event| tell(&event));
+            let result =
+                block_on(task.run(async |task| work(task, item).await)).map_err(Problem::other)?;
+            // `run` itself ends a task at its time limit.
+            let outcome = result.or_else(ended).map_err(Problem::Ended)?;
+            let used: Usage = task.usage();
+            self.spent += used.cost_micros.unwrap_or_default();
+            match outcome.good {
+                Some(true) => tally.good += 1,
+                Some(false) => tally.bad += 1,
+                None => tally.open += 1,
+            }
+            let line = json!({
+                "kind": kind, "id": id(item), "outcome": outcome,
+                "seconds": began.elapsed().as_secs(), "used": used,
+            });
+            writeln!(self.log, "{line}")?;
+        }
+        Ok(tally)
+    }
+}

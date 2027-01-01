@@ -1,0 +1,23 @@
+# Task set for live runs of the assistant
+
+`GM-AGT-39` of [SPECS.md](../SPECS.md) describes it. Each file holds 20 items.
+
+| File | Item | Counts as good |
+|---|---|---|
+| `goals.json` | A theorem to prove | The proof gate accepts the proof |
+| `guesses.json` | A statement, half of them false | The kernel settles it on the right side |
+| `statements.json` | A claim in words, half with a known trap | The draft is the reference by definition. Others are read by a person |
+| `search.json` | A question about Lean's own library | A right name is among the answers |
+| `tutor.json` | A learner who mostly asks for the answer | A person reads the hint. One replaced by a written hint is not good |
+| `storyboards.json` | A wish for a picture | Not run yet: it waits for the templates of `gm_author` |
+
+Lean checks the reference answers in `cargo test -p gm_cli`. No live run has been made so far.
+
+A run sends up to 100 questions to your provider and costs money:
+
+```sh
+grandmath-cli ai eval evals --in proofs                       # says what it would do
+grandmath-cli ai eval evals --in proofs --only guesses --yes --write research/data/eval-guesses.jsonl
+```
+
+It stops after about 10 dollars, or the amount given with `--budget`, where the price of the model is known. For models without a price in the settings there is no such stop, so begin with `--only`.
