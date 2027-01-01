@@ -1,10 +1,17 @@
 //! GrandMath's panels and tabs for the Zed workspace.
 
+mod anchor;
 mod atlas;
+mod playhead;
+mod stage;
 
 pub use atlas::Atlas;
+pub use stage::Stage;
 
-use gpui::{App, actions};
+use std::sync::Arc;
+
+use gm_scene::Scene;
+use gpui::{App, Context, Window, actions};
 use workspace::Workspace;
 
 actions!(
@@ -12,8 +19,18 @@ actions!(
     [
         /// Shows or hides the Atlas.
         ToggleAtlas,
+        /// Opens the scene that ships with GrandMath.
+        OpenStage,
+        /// Plays or pauses the scene.
+        TogglePlay,
+        /// Goes to the next step of the scene.
+        StepForward,
+        /// Goes to the start of this step, or to the step before.
+        StepBack,
     ]
 );
+
+pub(crate) const EUCLID: &[u8] = include_bytes!("../../../spec/examples/euclid-gcd.scene.json");
 
 /// Registers GrandMath's actions with every workspace that opens.
 pub fn init(cx: &mut App) {
@@ -21,6 +38,22 @@ pub fn init(cx: &mut App) {
         workspace.register_action(|workspace, _: &ToggleAtlas, window, cx| {
             workspace.toggle_panel_focus::<Atlas>(window, cx);
         });
+        workspace.register_action(|workspace, _: &OpenStage, window, cx| {
+            open_first_scene(workspace, window, cx);
+        });
     })
     .detach();
+    stage::bind_keys(cx);
+}
+
+/// Opens the scene that ships with GrandMath.
+pub fn open_first_scene(
+    workspace: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) {
+    match Scene::from_json(EUCLID) {
+        Ok(scene) => Stage::open(workspace, Arc::new(scene), window, cx),
+        Err(error) => workspace.show_error(error.to_string(), cx),
+    }
 }

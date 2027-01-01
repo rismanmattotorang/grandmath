@@ -389,7 +389,7 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 | Id | Target | How it is measured |
 |---|---|---|
 | `GM-PERF-1` | Frame time p95 ≤ 8.3 ms, p99 ≤ 16.7 ms with 2,000 painted nodes | `cargo bench -p gm_native`, and a recorded trace on the reference laptop |
-| `GM-PERF-2` | Scene evaluation ≤ 20 ns per track of up to 8 keys | `cargo bench -p gm_scene`; measured 5.8 ns with 2 keys, 14.8 ns with 8 and 70 ns with 64, where the time goes to reading 38 MB of keys |
+| `GM-PERF-2` | Scene evaluation ≤ 20 ns per track of up to 8 keys | `cargo bench -p gm_scene`; measured 6.1 ns with 2 keys, 14.3 ns with 8 and 63 ns with 64, where the time goes to reading 38 MB of keys |
 | `GM-PERF-3` | `AnimateDeclaration` to first frame ≤ 300 ms when indexed | integration test |
 | `GM-PERF-4` | Cold start ≤ 1.5 s, no more than 1.2 × Zed of the same commit | script |
 | `GM-PERF-5` | Atlas opens either pilot in ≤ 1 s once indexed, ≤ 1.5 GB memory | script |

@@ -8,8 +8,12 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+editor.workspace = true
+gm_native.workspace = true
 gm_scene.workspace = true
 gpui.workspace = true
+language.workspace = true
+paths.workspace = true
 ui.workspace = true
 workspace.workspace = true
 

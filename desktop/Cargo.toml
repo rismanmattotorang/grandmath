@@ -2,7 +2,7 @@
 # Zed's patch table, neither of which may reach the MIT crates next door (GM-ARCH-1).
 [workspace]
 resolver = "2"
-members = ["grandmath", "gm_panel"]
+members = ["gm_native", "gm_panel", "grandmath"]
 exclude = ["patches"]
 
 [workspace.package]
@@ -13,11 +13,19 @@ repository = "https://github.com/rismanmattotorang/grandmath"
 publish = false
 
 [workspace.dependencies]
+gm_native = { path = "gm_native" }
 gm_panel = { path = "gm_panel" }
 gm_scene = { path = "../crates/gm_scene" }
 anyhow = "1"
 futures = "0.3"
 log = "0.4"
+# TeX layout with KaTeX's metrics and fonts. Pinned together: they share types.
+ratex-font = "=0.1.16"
+ratex-katex-fonts = "=0.1.16"
+ratex-layout = { version = "=0.1.16", default-features = false }
+ratex-parser = { version = "=0.1.16", default-features = false }
+ratex-types = "=0.1.16"
+ttf-parser = "0.25"
 uuid = { version = "1", features = ["v4"] }
 
 # Zed 1.36.0. Every entry must name the same commit (GM-SHELL-1).
@@ -27,6 +35,7 @@ db = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66ad
 editor = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 fs = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 language = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+open_path_prompt = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 paths = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 project = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 release_channel = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }

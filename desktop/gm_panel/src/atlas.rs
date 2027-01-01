@@ -9,9 +9,7 @@ use gpui::{
 use ui::{Divider, prelude::*};
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 
-use crate::ToggleAtlas;
-
-const EUCLID: &[u8] = include_bytes!("../../../spec/examples/euclid-gcd.scene.json");
+use crate::{EUCLID, OpenStage, ToggleAtlas};
 
 pub struct Atlas {
     focus_handle: FocusHandle,
@@ -120,6 +118,13 @@ fn scene_card(scene: &Scene) -> impl IntoElement {
             Label::new(scene.source.status.label())
                 .color(Color::Accent)
                 .size(LabelSize::Small),
+        )
+        .child(
+            h_flex().child(
+                Button::new("open-stage", "Play")
+                    .style(ButtonStyle::Filled)
+                    .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenStage), cx)),
+            ),
         )
         .children(scene.steps.iter().enumerate().map(|(index, step)| {
             Label::new(format!("{}. {}", index + 1, step.title)).size(LabelSize::Small)

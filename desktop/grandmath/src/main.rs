@@ -14,19 +14,22 @@ use anyhow::{Context as _, Result};
 use arguments::{Arguments, USAGE};
 use assets::Assets;
 use client::{Client, UserStore};
-use editor::Editor;
 use fs::{Fs, RealFs};
 use gm_panel::Atlas;
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
+    App, AppContext as _, AsyncApp, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
     TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 use language::LanguageRegistry;
 use network::WithoutZed;
+use open_path_prompt::OpenPathPrompt;
 use project::{Project, trusted_worktrees};
 use reqwest_client::ReqwestClient;
 use session::{AppSession, Session};
-use settings::{DEFAULT_KEYMAP_PATH, KeymapFile, SettingsStore};
+use settings::{
+    DEFAULT_KEYMAP_PATH, KeymapFile, ReduceMotionMode, RegisterSetting, Settings, SettingsContent,
+    SettingsStore,
+};
 use util::ResultExt as _;
 use uuid::Uuid;
 use workspace::{
@@ -168,6 +171,7 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
 
     bind_keys(cx)?;
     set_menus(cx);
+    follow_reduced_motion(cx);
     prepare_windows(cx);
     open_first_window(paths, app_state, cx);
     cx.activate(true);
@@ -200,7 +204,10 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Save", workspace::Save { save_intent: None }),
             MenuItem::action("Close Window", CloseWindow),
         ]),
-        Menu::new("View").items([MenuItem::action("Atlas", gm_panel::ToggleAtlas)]),
+        Menu::new("View").items([
+            MenuItem::action("Atlas", gm_panel::ToggleAtlas),
+            MenuItem::action("Stage", gm_panel::OpenStage),
+        ]),
     ]);
 }
 
@@ -227,10 +234,37 @@ fn build_window_options(display: Option<Uuid>, cx: &mut App) -> WindowOptions {
     }
 }
 
+/// The setting `reduce_motion`. Zed's own type for it is in its binary.
+#[derive(RegisterSetting)]
+struct ReducedMotion(bool);
+
+impl Settings for ReducedMotion {
+    fn from_settings(content: &SettingsContent) -> Self {
+        Self(content.reduce_motion == Some(ReduceMotionMode::On))
+    }
+}
+
+/// Lessons show steps without movement when the learner asks for that (GM-A11Y-2).
+fn follow_reduced_motion(cx: &mut App) {
+    let apply = |cx: &mut App| {
+        let reduced = ReducedMotion::get_global(cx).0;
+        cx.set_reduce_motion(reduced);
+    };
+    apply(cx);
+    cx.observe_global::<SettingsStore>(apply).detach();
+}
+
 /// Adds GrandMath to every window, and asks about unsaved work before one closes.
 fn prepare_windows(cx: &mut App) {
-    cx.observe_new(|_: &mut Workspace, window, cx| {
+    cx.observe_new(|workspace: &mut Workspace, window, cx| {
         let Some(window) = window else { return };
+        // For systems without a file dialog of their own. Without it, Open would crash.
+        OpenPathPrompt::register(workspace, Some(window), cx);
+        OpenPathPrompt::register_new_path(workspace, Some(window), cx);
+        // An empty pane would otherwise greet the learner with Zed's name and logo.
+        workspace.active_pane().clone().update(cx, |pane, _| {
+            pane.set_should_display_welcome_page(false);
+        });
         let workspace = cx.entity();
         // The workspace is still being built here.
         window.defer(cx, move |window, cx| {
@@ -277,22 +311,7 @@ fn prepare_windows(cx: &mut App) {
 
 fn open_first_window(paths: Vec<PathBuf>, app_state: Arc<AppState>, cx: &mut App) {
     cx.spawn(async move |cx| {
-        let opened = if paths.is_empty() {
-            cx.update(|cx| {
-                workspace::open_new(
-                    OpenOptions::default(),
-                    app_state,
-                    cx,
-                    |workspace, window, cx| Editor::new_file(workspace, &NewFile, window, cx),
-                )
-            })
-            .await
-        } else {
-            cx.update(|cx| workspace::open_paths(&paths, app_state, OpenOptions::default(), cx))
-                .await
-                .map(|_| ())
-        };
-        match opened {
+        match open_window(paths, app_state, cx).await {
             // `check_window.py` waits for this line.
             Ok(()) => log::info!("the first window is open"),
             Err(error) => {
@@ -302,4 +321,24 @@ fn open_first_window(paths: Vec<PathBuf>, app_state: Arc<AppState>, cx: &mut App
         }
     })
     .detach();
+}
+
+/// Opens the given paths, or the first lesson when there are none.
+async fn open_window(
+    paths: Vec<PathBuf>,
+    app_state: Arc<AppState>,
+    cx: &mut AsyncApp,
+) -> Result<()> {
+    let show_lesson = paths.is_empty();
+    let opened = cx
+        .update(|cx| workspace::open_paths(&paths, app_state, OpenOptions::default(), cx))
+        .await?;
+    opened.window.update(cx, |_, window, cx| {
+        window.activate_window();
+        if show_lesson {
+            opened.workspace.update(cx, |workspace, cx| {
+                gm_panel::open_first_scene(workspace, window, cx);
+            });
+        }
+    })
 }
