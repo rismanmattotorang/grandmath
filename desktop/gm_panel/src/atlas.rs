@@ -12,7 +12,7 @@ use gpui::{
     WeakEntity, Window, px,
 };
 use project::DirectoryLister;
-use ui::{Divider, ListItem, Tooltip, prelude::*};
+use ui::{Divider, ListItem, ListItemSpacing, Tooltip, prelude::*};
 use ui_input::InputField;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{OpenPathPromptMode, Workspace};
@@ -495,6 +495,7 @@ impl Atlas {
                     format!("Builds on: {}", needs.join(", "))
                 };
                 ListItem::new(("topic", at))
+                    .spacing(ListItemSpacing::Sparse)
                     .start_slot(Icon::new(icon).size(IconSize::Small).color(color))
                     .child(Label::new(title).size(LabelSize::Small).truncate())
                     .end_slot(Label::new(says).size(LabelSize::XSmall).color(color))
@@ -515,6 +516,7 @@ impl Atlas {
             .gap_3()
             .child(
                 h_flex()
+                    .items_start()
                     .gap_1()
                     .child(
                         IconButton::new("leave-path", IconName::ArrowLeft)
@@ -524,7 +526,12 @@ impl Atlas {
                                 cx.notify();
                             })),
                     )
-                    .child(Headline::new(path.title.clone()).size(HeadlineSize::Small)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Headline::new(path.title.clone()).size(HeadlineSize::Small)),
+                    ),
             )
             .child(
                 Label::new(path.summary.clone())

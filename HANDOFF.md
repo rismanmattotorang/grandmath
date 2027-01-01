@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, with the first version of this file.*
+*Last update: 1 January 2027, 15:25 UTC. The app compiles again; paths and sliders work in a real window.*
 
 ## Start here
 
@@ -39,12 +39,11 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## In progress
 
-Sliders, paths and reviews in the desktop app, in `desktop/gm_panel`:
+Sliders, paths and reviews in the desktop app, in `desktop/gm_panel` (`learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`):
 
-- `learner.rs`: the record of answers, in `learning.json` of the app's data folder.
-- `study.rs`: the column next to a lesson's picture. `exercise.rs`: the exercise in the editor and the gate.
-- `stage.rs`: `Stage::open_lesson` and `follow`. `atlas.rs`: paths, topics, reviews due.
-- Not compiled or looked at yet in this commit. Next: `cargo check`, run the tests, and extend `desktop/check_lessons.py` with a path, a slider and an exercise.
+- Done: it compiles. In a real window a path opens from the Atlas, its topic opens with a picture and a column of study, and the slider changes the picture. The core tests pass, with Lean.
+- Not tried yet: "Open", "Check", "Hint" and "Show a solution" of an exercise, the answer and its grades, and the "Review" button. Desktop clippy and the desktop tests have not run since the repair.
+- Next: put path, slider and exercise into `desktop/check_lessons.py` or `check_atlas.py` (the exercise needs Lean and bubblewrap), then the assistant's panel.
 
 ## Left to do
 
@@ -82,6 +81,8 @@ node apps/studio/pictures.mjs <dist> '<jobs>'  # pictures of Studio, usage in th
 GRANDMATH_REQUIRE_LEAN=1 cargo test -p gm_verify --test exercises   # needs Lean 4.34.1 and bubblewrap
 ```
 
+- Where `release.lean-lang.org` is blocked: download `lean-4.34.1-linux.tar.zst` from the releases of `leanprover/lean4` on GitHub, unpack it, and run `elan toolchain link leanprover/lean4:v4.34.1 <folder>`. Put the folder's `bin` before `~/.elan/bin` on the search path.
+- `GRANDMATH_REQUIRE_LEAN=1` also needs `lake build` in `proofs/` first.
 - Look at every picture that a change touches, in light and dark. Most faults of the lessons were only visible there.
 - Full test runs are slow. While fixing, run only what failed. Run everything once before a merge.
 - The first desktop build needs about 13 GB and, on 4 cores, 5 minutes or more.
