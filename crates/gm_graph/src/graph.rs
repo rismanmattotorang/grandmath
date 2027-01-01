@@ -248,29 +248,32 @@ impl Graph {
         found(all, count)
     }
 
-    /// Leaves out what says the same for another type, such as `UInt8.add_comm` after
-    /// `Nat.add_comm`, unless the question names that type. A reader of ten results learns
-    /// more from ten different ones.
+    /// Leaves out what only says the same for a number type of machines, such as
+    /// `UInt8.add_comm` beside `Nat.add_comm`, unless the question names the type. There are a
+    /// dozen of those, and a reader of ten results learns more from ten different ones.
     pub fn without_copies(&self, question: &str, found: Vec<Found>) -> Vec<Found> {
+        const MACHINE: [&str; 14] = [
+            "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Int8", "Int16", "Int32", "Int64",
+            "ISize", "Float", "Float32", "Char", "Dyadic",
+        ];
+        let parts = |found: &Found| -> Option<(&str, &str)> {
+            self.node(found.node)?.declaration.name.split_once('.')
+        };
         let asked = question.to_lowercase();
-        let mut seen: HashSet<String> = HashSet::new();
-        found
-            .into_iter()
-            .filter(|found| {
-                let Some(node) = self.node(found.node) else {
-                    return false;
-                };
-                match node.declaration.name.rsplit_once('.') {
-                    Some((space, last)) => {
-                        seen.insert(last.to_owned())
-                            || space
-                                .split('.')
-                                .any(|part| part.len() > 2 && asked.contains(&part.to_lowercase()))
-                    }
-                    None => true,
-                }
+        let others: HashSet<&str> = found
+            .iter()
+            .filter_map(&parts)
+            .filter(|(space, _)| !MACHINE.contains(space))
+            .map(|(_, rest)| rest)
+            .collect();
+        let keep = |found: &Found| {
+            parts(found).is_none_or(|(space, rest)| {
+                !MACHINE.contains(&space)
+                    || !others.contains(rest)
+                    || asked.contains(&space.to_lowercase())
             })
-            .collect()
+        };
+        found.iter().copied().filter(keep).collect()
     }
 
     fn is_theorem(&self, at: u32) -> bool {
@@ -514,6 +517,27 @@ theorem Num.double_comm (a b : Nat) : Num.double (a * b) = Num.double (b * a) :=
         let found = graph.search("regrouping a product", &[], true, 3);
         assert_eq!(names(&graph, &found)[0], "Num.mul_assoc");
         assert!(graph.search("regrouping", &[], false, 3).is_empty());
+    }
+
+    #[test]
+    fn copies_for_machine_types_are_left_out() {
+        let folder = std::env::temp_dir().join("gm-graph-copies");
+        fs::create_dir_all(&folder).unwrap();
+        let text = "theorem Int8.add_comm : a := b\ntheorem Nat.add_comm : a := b\ntheorem use : c := Nat.add_comm\n";
+        fs::write(folder.join("A.lean"), text).unwrap();
+        let graph = Graph::of(&Library::scan(&folder).unwrap()).unwrap();
+        fs::remove_dir_all(folder).unwrap();
+        let all = ["Int8.add_comm", "Nat.add_comm"];
+        let found = || {
+            all.iter().map(|name| Found {
+                node: graph.at(name).unwrap(),
+                score: 1.0,
+            })
+        };
+        let kept =
+            |question: &str| names(&graph, &graph.without_copies(question, found().collect()));
+        assert_eq!(kept("adding in the other order"), ["Nat.add_comm"]);
+        assert_eq!(kept("adding int8 in the other order"), all);
     }
 
     #[test]

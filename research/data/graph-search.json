@@ -1,9 +1,9 @@
 {
  "library": "Init of Lean 4.34.1",
  "made by": "crates/gm_graph/examples/measure.rs and premises.rs",
- "builtInMilliseconds": 925,
+ "builtInMilliseconds": 947,
  "declarations": 29636,
- "fromNamesInMilliseconds": 61,
+ "fromNamesInMilliseconds": 67,
  "ideas": 103,
  "namedInProofs": 18718,
  "namedInStatements": 8242,
@@ -12,8 +12,8 @@
    "first": 3,
    "in10": 7,
    "in5": 6,
-   "in50": 8,
-   "microseconds": 702,
+   "in50": 9,
+   "microseconds": 780,
    "questions": 20,
    "set": "held out",
    "ways": "words"
@@ -23,7 +23,7 @@
    "in10": 15,
    "in5": 14,
    "in50": 18,
-   "microseconds": 2555,
+   "microseconds": 2485,
    "questions": 20,
    "set": "held out",
    "ways": "words and ideas"
@@ -33,7 +33,7 @@
    "in10": 1,
    "in5": 1,
    "in50": 3,
-   "microseconds": 650,
+   "microseconds": 676,
    "questions": 20,
    "set": "held out once",
    "ways": "words"
@@ -43,7 +43,7 @@
    "in10": 17,
    "in5": 17,
    "in50": 19,
-   "microseconds": 3409,
+   "microseconds": 3417,
    "questions": 20,
    "set": "held out once",
    "ways": "words and ideas"
@@ -53,7 +53,7 @@
    "in10": 1,
    "in5": 1,
    "in50": 4,
-   "microseconds": 386,
+   "microseconds": 414,
    "questions": 20,
    "set": "task set",
    "ways": "words"
@@ -61,9 +61,9 @@
   {
    "first": 9,
    "in10": 18,
-   "in5": 16,
+   "in5": 18,
    "in50": 19,
-   "microseconds": 4190,
+   "microseconds": 4255,
    "questions": 20,
    "set": "task set",
    "ways": "words and ideas"
@@ -73,17 +73,17 @@
    "in10": 6,
    "in5": 5,
    "in50": 16,
-   "microseconds": 752,
+   "microseconds": 782,
    "questions": 40,
    "set": "tuned",
    "ways": "words"
   },
   {
    "first": 17,
-   "in10": 28,
+   "in10": 29,
    "in5": 26,
    "in50": 35,
-   "microseconds": 3548,
+   "microseconds": 3599,
    "questions": 40,
    "set": "tuned",
    "ways": "words and ideas"

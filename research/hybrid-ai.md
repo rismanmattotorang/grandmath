@@ -56,7 +56,7 @@ On `Init` of Lean 4.34.1, 29,636 declarations, graph built in 0.9 seconds (`rese
 | Questions in plain words | Right answer in the first 5, words alone | With ideas |
 |---|---|---|
 | 20 held out | 6 | **14** |
-| 20 of the task set | 1 | 16 |
+| 20 of the task set | 1 | 18 |
 | 40 used while writing the list | 5 | 26 |
 | 20 held out until a first change | 1 | 17 |
 

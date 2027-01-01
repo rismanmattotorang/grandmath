@@ -40,13 +40,28 @@ fn main() {
                 .map(|question| {
                     let asked = question["question"].as_str().unwrap();
                     let answers = question["answers"].as_array().unwrap();
-                    let found = graph.search(asked, &[], ideas, 50);
-                    found.iter().position(|found| {
+                    let found = graph.search(asked, &[], ideas, 150);
+                    let found = graph.without_copies(asked, found);
+                    found.iter().take(50).position(|found| {
                         let name = &graph.node(found.node).unwrap().declaration.name;
                         answers.iter().any(|answer| answer == name)
                     })
                 })
                 .collect();
+            if ideas && std::env::var_os("SHOW").is_some() {
+                for (question, place) in questions.iter().zip(&places) {
+                    if place.is_none_or(|at| at > 4) {
+                        let asked = question["question"].as_str().unwrap();
+                        let found =
+                            graph.without_copies(asked, graph.search(asked, &[], ideas, 30));
+                        let names = found.iter().take(4);
+                        let names: Vec<&str> = names
+                            .map(|it| graph.node(it.node).unwrap().declaration.name.as_str())
+                            .collect();
+                        eprintln!("{place:?} {asked} {} {names:?}", question["answers"]);
+                    }
+                }
+            }
             let took = start.elapsed().as_micros() / questions.len() as u128;
             let within = |most: usize| places.iter().flatten().filter(|at| **at < most).count();
             results.push(json!({
