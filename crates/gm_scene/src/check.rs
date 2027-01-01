@@ -7,7 +7,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use crate::model::{Node, Scene, Source, Status, Step, Track};
+use crate::model::{Node, Prop, Scene, Source, Status, Step, Track};
 
 pub(crate) const FORMAT: &str = "grandmath.scene";
 pub(crate) const VERSION: u32 = 1;
@@ -204,12 +204,18 @@ impl<'limits> Checker<'limits> {
         self.require(value >= 1, path, "must be at least 1");
     }
 
-    fn per_mille(&mut self, path: impl Into<String>, value: Option<i32>) {
-        self.require(
-            value.is_none_or(|value| (0..=1000).contains(&value)),
-            path,
-            "must be from 0 to 1000",
-        );
+    /// A tweened value never leaves the range of its two keys (theorem `lerp_bounds`), so
+    /// it is enough to check what the document writes down.
+    fn in_range(&mut self, path: impl Into<String>, prop: Prop, value: i32) {
+        match prop {
+            Prop::Opacity | Prop::Draw => {
+                self.require((0..=1000).contains(&value), path, "must be from 0 to 1000");
+            }
+            Prop::W | Prop::H | Prop::R | Prop::StrokeWidth => {
+                self.require(value >= 0, path, "must not be negative");
+            }
+            Prop::X | Prop::Y | Prop::Rotate | Prop::Scale => {}
+        }
     }
 
     fn source(&mut self, source: &Source) {
@@ -267,8 +273,11 @@ impl<'limits> Checker<'limits> {
                     );
                 }
             }
-            self.per_mille(path("opacity"), node.opacity);
-            self.per_mille(path("draw"), node.draw);
+            for prop in Prop::ALL {
+                if let Some(value) = node.field(prop) {
+                    self.in_range(path(prop.name()), prop, value);
+                }
+            }
             if let Some(size) = node.size {
                 self.positive(path("size"), size);
             }
@@ -321,6 +330,9 @@ impl<'limits> Checker<'limits> {
                 format!("{}.{} already has a track", track.node, track.prop.name()),
             );
             self.require(!track.keys.is_empty(), keys_path.as_str(), "needs a key");
+            for (position, key) in track.keys.iter().enumerate() {
+                self.in_range(format!("{keys_path}[{position}].v"), track.prop, key.v);
+            }
             self.times(&keys_path, track.keys.iter().map(|key| key.t), duration);
         }
     }

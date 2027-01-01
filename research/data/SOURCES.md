@@ -8,3 +8,11 @@
 | openai/math | a2bbc6fd79ca59f967fa6599169d1e688ca75185 |
 | AeneasVerif/aeneas | f06cd91e15348b9f52dd41a932ba96f5c3cfbb95 |
 | AeneasVerif/charon | ac765a197d9a88336cc8ffb5d79782616d236996 (Aeneas pins bea3fcc2) |
+
+# Measured on the code of phase 0
+
+| File | Command |
+|---|---|
+| `evaluate_track.csv` | `cargo bench -p gm_scene --bench evaluate` |
+| `evaluator_agreement.txt` | `python3 spec/differential.py target/debug/grandmath-cli 100` |
+| `desktop_build.txt` | `cargo build` in `desktop/`, as the file says |

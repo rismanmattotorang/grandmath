@@ -1,0 +1,2 @@
+# python3 spec/differential.py target/debug/grandmath-cli 100
+ok: 100 scenes, 293580 values equal, seed 1

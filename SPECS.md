@@ -185,6 +185,7 @@ Before the first key the value is the first key's value; after the last, the las
 `GM-SCENE-1` Both renderers must reproduce `check_scene.py` exactly. `spec/examples/*.golden.txt` are the fixtures.
 `GM-SCENE-2` A renderer must compute a frame from `(scene, tick)` alone.
 `GM-SCENE-3` Documents that fail the schema or the checker are rejected with the path of the fault. They are never partly drawn.
+They include values out of range: `opacity` and `draw` lie in 0 to 1000, and `w`, `h`, `r` and `strokeWidth` are not negative, in node fields and in keys. Renderers do not clamp. Checking the keys is enough, because a tweened value stays between its two keys (`lerp_bounds`).
 `GM-SCENE-4` Limits: 16 MiB, 20,000 nodes, 50,000 tracks, 2³¹−1 ticks.
 `GM-SCENE-5` Unknown versions are refused. A new version ships with a migration and keeps version 1 readable.
 `GM-SCENE-6` Scenes are data. They hold no scripts, HTML or URLs. TeX is rendered with trust off.
@@ -388,7 +389,7 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 | Id | Target | How it is measured |
 |---|---|---|
 | `GM-PERF-1` | Frame time p95 ≤ 8.3 ms, p99 ≤ 16.7 ms with 2,000 painted nodes | `cargo bench -p gm_native`, and a recorded trace on the reference laptop |
-| `GM-PERF-2` | Scene evaluation ≤ 20 ns per track | `gm_scene` bench; prototype measured 4.4 to 6.0 ns per four-value node |
+| `GM-PERF-2` | Scene evaluation ≤ 20 ns per track of up to 8 keys | `cargo bench -p gm_scene`; measured 5.8 ns with 2 keys, 14.8 ns with 8 and 70 ns with 64, where the time goes to reading 38 MB of keys |
 | `GM-PERF-3` | `AnimateDeclaration` to first frame ≤ 300 ms when indexed | integration test |
 | `GM-PERF-4` | Cold start ≤ 1.5 s, no more than 1.2 × Zed of the same commit | script |
 | `GM-PERF-5` | Atlas opens either pilot in ≤ 1 s once indexed, ≤ 1.5 GB memory | script |

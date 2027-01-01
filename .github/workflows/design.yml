@@ -29,3 +29,9 @@ jobs:
           pip install --quiet jsonschema
           python3 -c "import json,jsonschema;jsonschema.Draft202012Validator(json.load(open('spec/scene.schema.json'))).validate(json.load(open('spec/examples/euclid-gcd.scene.json')))"
           python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000 | diff - spec/examples/euclid-gcd.golden.txt
+      - name: Check that the schema and the reference refuse the bad scenes
+        run: |
+          for scene in spec/examples/refused/*.scene.json; do
+            if python3 spec/check_scene.py "$scene"; then exit 1; fi
+            if python3 -c "import json,sys,jsonschema;sys.exit(not jsonschema.Draft202012Validator(json.load(open('spec/scene.schema.json'))).is_valid(json.load(open(sys.argv[1]))))" "$scene"; then exit 1; fi
+          done
