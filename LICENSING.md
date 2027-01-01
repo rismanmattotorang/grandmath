@@ -12,7 +12,7 @@ What this means in practice:
 
 - Anyone may reuse GrandMath's own source under MIT, including in closed products.
 - Anyone who distributes the desktop app must offer its complete source under GPL-3.0-or-later. MIT does not remove that duty, because only Zed's copyright holders can relicense Zed.
-- Code copied from a Zed GPL crate stays GPL-3.0-or-later. It is not allowed in the MIT crates. If a patch to Zed is ever needed, it lives under `patches/zed/` with a GPL header.
-- Only `crates/grandmath` and `crates/gm_panel` may depend on Zed's GPL crates. `cargo deny` checks this.
+- Code copied from a Zed GPL crate stays GPL-3.0-or-later. It is not allowed in the MIT crates. If a patch to Zed is ever needed, it lives under `desktop/patches/zed/` with a GPL header.
+- Only `desktop/grandmath` and `desktop/gm_panel` may depend on Zed's GPL crates. `cargo deny` checks this.
 
 This describes how the project is organised. It is not legal advice.

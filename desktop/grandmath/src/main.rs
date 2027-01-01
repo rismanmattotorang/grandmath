@@ -1,0 +1,305 @@
+//! The GrandMath desktop app: an overlay that links Zed's crates at one pinned commit and
+//! starts only the parts GrandMath needs (`SPECS.md`, section 4).
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod arguments;
+mod network;
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use anyhow::{Context as _, Result};
+use arguments::{Arguments, USAGE};
+use assets::Assets;
+use client::{Client, UserStore};
+use editor::Editor;
+use fs::{Fs, RealFs};
+use gm_panel::Atlas;
+use gpui::{
+    App, AppContext as _, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
+    TitlebarOptions, WindowBounds, WindowOptions, px, size,
+};
+use language::LanguageRegistry;
+use network::WithoutZed;
+use project::{Project, trusted_worktrees};
+use reqwest_client::ReqwestClient;
+use session::{AppSession, Session};
+use settings::{DEFAULT_KEYMAP_PATH, KeymapFile, SettingsStore};
+use util::ResultExt as _;
+use uuid::Uuid;
+use workspace::{
+    AppState, CloseWindow, MultiWorkspace, NewFile, OpenOptions, Workspace, WorkspaceStore,
+};
+use zed_actions::Quit;
+
+const NAME: &str = "GrandMath";
+const IDENTIFIER: &str = "id.gaussian.grandmath";
+
+fn main() -> ExitCode {
+    let arguments = match Arguments::parse(std::env::args_os().skip(1)) {
+        Ok(arguments) => arguments,
+        Err(problem) => {
+            eprintln!("{problem}\n{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match start(arguments) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("GrandMath could not start: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn start(arguments: Arguments) -> Result<()> {
+    prepare_folders(arguments.data_dir)?;
+    start_log();
+
+    gpui_platform::application()
+        .with_assets(Assets)
+        .run(move |cx| {
+            if let Err(error) = open(arguments.paths, cx) {
+                log::error!("GrandMath could not start: {error:#}");
+                eprintln!("GrandMath could not start: {error:#}");
+                cx.quit();
+            }
+        });
+    Ok(())
+}
+
+fn prepare_folders(data_dir: Option<PathBuf>) -> Result<()> {
+    // Must come before anything else reads a path (GM-SHELL-3).
+    if let Some(folder) = data_dir {
+        let folder = folder
+            .to_str()
+            .with_context(|| format!("{} is not valid Unicode", folder.display()))?;
+        std::fs::create_dir_all(folder).with_context(|| format!("cannot create {folder}"))?;
+        paths::set_custom_data_dir(folder);
+    }
+    for folder in [
+        paths::config_dir(),
+        paths::database_dir(),
+        paths::languages_dir(),
+        paths::logs_dir(),
+        paths::temp_dir(),
+    ] {
+        std::fs::create_dir_all(folder)
+            .with_context(|| format!("cannot create {}", folder.display()))?;
+    }
+    Ok(())
+}
+
+fn start_log() {
+    zlog::init();
+    if let Err(error) = zlog::init_output_file(paths::log_file(), Some(paths::old_log_file())) {
+        eprintln!("cannot write the log: {error}");
+    }
+}
+
+/// Starts the kept parts of Zed in the order its own start-up uses, then opens a window.
+/// Left out on purpose: sign-in, telemetry, crash upload, updates and collaboration
+/// (GM-SHELL-7).
+fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
+    cx.set_global(db::AppDatabase::new());
+    let trusted = workspace::WorkspaceDb::global(cx)
+        .fetch_trusted_worktrees()
+        .log_err()
+        .unwrap_or_default();
+    trusted_worktrees::init(trusted, cx);
+    release_channel::init(
+        release_channel::AppVersion::load(env!("CARGO_PKG_VERSION"), None, None),
+        cx,
+    );
+    cx.set_app_identity(IDENTIFIER, NAME);
+    settings::init(cx);
+
+    let fs = RealFs::new(None, cx.background_executor().clone());
+    <dyn Fs>::set_global(fs.clone(), cx);
+    cx.update_global(|store: &mut SettingsStore, cx| {
+        store.update_default_settings(cx, |defaults| {
+            let telemetry = defaults.telemetry.get_or_insert_default();
+            telemetry.diagnostics = Some(false);
+            telemetry.metrics = Some(false);
+        });
+        store.watch_settings_files(fs.clone(), cx, |_, result, _| {
+            if let Some(error) = result.parse_error() {
+                log::error!("the settings file has a mistake: {error}");
+            }
+        });
+    });
+
+    let http = ReqwestClient::user_agent(&format!("{NAME}/{}", env!("CARGO_PKG_VERSION")))?;
+    cx.set_http_client(Arc::new(WithoutZed::new(http)));
+    let client = Client::production(cx);
+    cx.set_http_client(client.http_client());
+    Client::set_global(client.clone(), cx);
+
+    let managed_resources = AppState::create_managed_resources(fs.clone(), cx);
+    let mut languages = LanguageRegistry::new(cx.background_executor().clone());
+    languages.set_language_server_download_dir(paths::languages_dir().clone());
+    let languages = Arc::new(languages);
+    Project::init(&client, cx);
+    client::init(&client, cx);
+
+    let session = cx.foreground_executor().block_on(Session::new(
+        Uuid::new_v4().to_string(),
+        db::kvp::KeyValueStore::global(cx),
+    ));
+    let app_state = Arc::new(AppState {
+        managed_resources,
+        languages: languages.clone(),
+        user_store: cx.new(|cx| UserStore::new(client.clone(), cx)),
+        workspace_store: cx.new(|cx| WorkspaceStore::new(client.clone(), cx)),
+        client,
+        fs,
+        build_window_options,
+        session: cx.new(|cx| AppSession::new(session, cx)),
+    });
+    AppState::set_global(app_state.clone(), cx);
+
+    theme_settings::init(theme::LoadThemes::All(Box::new(Assets)), cx);
+    Assets.load_fonts(cx)?;
+    editor::init(cx);
+    workspace::init(app_state.clone(), cx);
+    gm_panel::init(cx);
+
+    bind_keys(cx)?;
+    set_menus(cx);
+    prepare_windows(cx);
+    open_first_window(paths, app_state, cx);
+    cx.activate(true);
+    Ok(())
+}
+
+fn bind_keys(cx: &mut App) -> Result<()> {
+    // The keymap names actions of parts that GrandMath leaves out; those bindings are
+    // skipped and the rest are kept.
+    cx.bind_keys(KeymapFile::load_asset_allow_partial_failure(
+        DEFAULT_KEYMAP_PATH,
+        cx,
+    )?);
+    let quit = if cfg!(target_os = "macos") {
+        "cmd-q"
+    } else {
+        "ctrl-q"
+    };
+    cx.bind_keys([KeyBinding::new(quit, Quit, None)]);
+    Ok(())
+}
+
+fn set_menus(cx: &mut App) {
+    cx.set_menus(vec![
+        Menu::new(NAME).items([MenuItem::action("Quit GrandMath", Quit)]),
+        Menu::new("File").items([
+            MenuItem::action("New", NewFile),
+            MenuItem::action("Open…", workspace::Open::default()),
+            MenuItem::separator(),
+            MenuItem::action("Save", workspace::Save { save_intent: None }),
+            MenuItem::action("Close Window", CloseWindow),
+        ]),
+        Menu::new("View").items([MenuItem::action("Atlas", gm_panel::ToggleAtlas)]),
+    ]);
+}
+
+fn build_window_options(display: Option<Uuid>, cx: &mut App) -> WindowOptions {
+    let display_id = display.and_then(|wanted| {
+        cx.displays()
+            .into_iter()
+            .find(|display| display.uuid().ok() == Some(wanted))
+            .map(|display| display.id())
+    });
+    WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some(NAME.into()),
+            ..TitlebarOptions::default()
+        }),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            display_id,
+            size(px(1280.), px(800.)),
+            cx,
+        ))),
+        display_id,
+        app_id: Some(IDENTIFIER.into()),
+        ..WindowOptions::default()
+    }
+}
+
+/// Adds GrandMath to every window, and asks about unsaved work before one closes.
+fn prepare_windows(cx: &mut App) {
+    cx.observe_new(|_: &mut Workspace, window, cx| {
+        let Some(window) = window else { return };
+        let workspace = cx.entity();
+        // The workspace is still being built here.
+        window.defer(cx, move |window, cx| {
+            workspace.update(cx, |workspace, cx| {
+                let atlas = cx.new(Atlas::new);
+                workspace.add_panel(atlas, window, cx);
+            });
+        });
+    })
+    .detach();
+
+    cx.observe_new(|_: &mut MultiWorkspace, window, cx| {
+        let Some(window) = window else { return };
+        let this = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            this.update(cx, |this, cx| this.close_window(&CloseWindow, window, cx))
+                .is_err()
+        });
+    })
+    .detach();
+
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
+        }
+    })
+    .detach();
+
+    // Each window asks about its unsaved work; the last one to close ends the app.
+    cx.on_action(|_: &Quit, cx| {
+        cx.defer(|cx| {
+            for window in cx.windows() {
+                if let Some(window) = window.downcast::<MultiWorkspace>() {
+                    window
+                        .update(cx, |this, window, cx| {
+                            this.close_window(&CloseWindow, window, cx)
+                        })
+                        .log_err();
+                }
+            }
+        });
+    });
+}
+
+fn open_first_window(paths: Vec<PathBuf>, app_state: Arc<AppState>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let opened = if paths.is_empty() {
+            cx.update(|cx| {
+                workspace::open_new(
+                    OpenOptions::default(),
+                    app_state,
+                    cx,
+                    |workspace, window, cx| Editor::new_file(workspace, &NewFile, window, cx),
+                )
+            })
+            .await
+        } else {
+            cx.update(|cx| workspace::open_paths(&paths, app_state, OpenOptions::default(), cx))
+                .await
+                .map(|_| ())
+        };
+        match opened {
+            // `check_window.py` waits for this line.
+            Ok(()) => log::info!("the first window is open"),
+            Err(error) => {
+                log::error!("the first window could not open: {error:#}");
+                cx.update(|cx| cx.quit());
+            }
+        }
+    })
+    .detach();
+}

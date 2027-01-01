@@ -1,0 +1,6 @@
+# Zed's code needs this flag.
+[target.'cfg(all())']
+rustflags = ["--cfg", "tokio_unstable"]
+
+[env]
+MACOSX_DEPLOYMENT_TARGET = "12.0"

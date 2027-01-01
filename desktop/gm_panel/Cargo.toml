@@ -1,0 +1,17 @@
+[package]
+name = "gm_panel"
+description = "GrandMath's panels for the Zed workspace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gm_scene.workspace = true
+gpui.workspace = true
+ui.workspace = true
+workspace.workspace = true
+
+[lints]
+workspace = true

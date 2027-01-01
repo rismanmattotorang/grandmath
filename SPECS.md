@@ -27,7 +27,7 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 
 | Id | Decision | Support |
 |---|---|---|
-| D1 | Build an **overlay**: our own binary crate links Zed's crates at a pinned commit. Do not edit Zed's tree. | Proved: `overlay_conflict_free`. Measured: 142 of 1,179 upstream commits in three months touched a file an in-tree fork would edit. Assumed: the overlay links (gate G0) |
+| D1 | Build an **overlay**: our own binary crate links Zed's crates at a pinned commit. Do not edit Zed's tree. | Proved: `overlay_conflict_free`. Measured: 142 of 1,179 upstream commits in three months touched a file an in-tree fork would edit. Measured: the overlay links and opens a window on Linux; macOS is checked in CI (gate G0) |
 | D2 | A plain Zed extension is not enough for the stage. Offer one only as a launcher for Studio. | Proved: `effect_confined`, applied to extension API 0.8.0, which imports no drawing function |
 | D3 | Keep only the dependency closure of the components we need. | Proved: `closure_least`. Measured: 222 to 164 workspace crates |
 | D4 | One scene document, two renderers. Numbers are integers, evaluation is integer arithmetic. | Proved: `round_trip`, `enc_injective`, `lerp_bounds` |
@@ -41,6 +41,7 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D12 | AI output counts as proved only after the gate in section 8. | Proved: `gate_sound`, given a sound kernel |
 | D13 | The processor is always available; a device is used only above a measured size. | Proved: `pick_optimal`, `offload_iff`, `chunked_reduce`. Measured: threads pay above 16,000 to 64,000 nodes |
 | D14 | GrandMath code is MIT. The built desktop app is GPL-3.0-or-later. | Licence texts; see `LICENSING.md` |
+| D15 | The desktop app is a second Cargo workspace, `desktop/`. | Cargo shares one patch table, one lockfile and one set of features in a workspace. Apart, the MIT crates build in seconds and cannot pick up a Zed crate |
 
 ## 3. Architecture
 
@@ -71,7 +72,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 |---|---|---|---|
 | `grandmath` | Start-up, menus, settings defaults, brand, panel registration | Zed crates, all `gm_*` | GPL |
 | `gm_panel` | Zed `Item` and `Panel` implementations | Zed crates, `gm_native`, `gm_web_host`, core | GPL |
-| `gm_scene` | Scene types, validation, integer evaluator, codec | `serde`, `serde_json` | MIT |
+| `gm_scene` | Scene types, validation, integer evaluator, codec | `serde`, `serde_json`, `serde_path_to_error` | MIT |
 | `gm_layout` | Layering, ordering, clusters, tree and matrix layout | `gm_scene`, `petgraph` | MIT |
 | `gm_index` | Source scanner, import graph, declaration store, search | `gm_scene`, `redb`, `blake3`, `tree-sitter`, `rayon` | MIT |
 | `gm_extract` | Runs the Lean extractor, parses its JSON lines | `gm_index`, `tokio` | MIT |
@@ -87,6 +88,8 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `lean/extractor` | Lean program that prints declarations as JSON lines | Lean core only | MIT |
 | `packages/stage` | React renderer `@grandmath/stage` | see section 6.2 | MIT |
 | `apps/studio` | Tauri shell around the stage | `packages/stage`, core crates | MIT |
+
+`grandmath` and `gm_panel` are in `desktop/`, the other crates in `crates/`.
 
 `GM-ARCH-1` Core crates must not depend on any crate of Zed's repository. `cargo deny` must enforce it.
 `GM-ARCH-2` Every core crate must compile and pass its tests without a display.
@@ -108,18 +111,18 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 
 ### 4.1 Overlay on Zed
 
-`GM-SHELL-1` `crates/grandmath` must depend on Zed crates by Git URL and the pinned commit. GPUI must resolve to exactly the commit that Zed pins, or GPUI types will not match.
-`GM-SHELL-2` The root `Cargo.toml` must repeat Zed's `[patch.crates-io]` table, because Cargo ignores patches declared by dependencies.
-`GM-SHELL-3` Call `paths::set_custom_data_dir` before anything else. Zed's `APP_NAME` is a constant, so without this call GrandMath would share settings, database and extensions with an installed Zed.
+`GM-SHELL-1` `desktop/grandmath` must depend on Zed crates by Git URL and the pinned commit. GPUI must resolve to exactly the commit that Zed pins, or GPUI types will not match.
+`GM-SHELL-2` `desktop/Cargo.toml` must repeat the entries of Zed's `[patch.crates-io]` table that the app uses, because Cargo ignores patches declared by dependencies. `desktop/Cargo.lock` starts from Zed's own, so that shared dependencies keep the versions Zed tests. Zed's `util` needs the feature `debug-embed`, or a debug build looks for Zed's assets in the folder it runs from.
+`GM-SHELL-3` GrandMath must share no folder with an installed Zed. Zed's `APP_NAME` names the data, settings, log and cache folders, so `desktop/patches/zed/paths` changes that constant. `paths::set_custom_data_dir` alone is not enough: on macOS it leaves logs and caches in Zed's folders. It serves the `--data-dir` option, and must then be called before anything else.
 `GM-SHELL-4` Start-up follows the order in Zed's `crates/zed/src/main.rs`, leaving out removed components. Logic in `crates/zed/src/zed.rs` is in a binary crate and cannot be imported; GrandMath writes its own `initialize_workspace`. It is written against public interfaces, not copied.
-`GM-SHELL-5` If a Zed crate must change, use `[patch."https://github.com/zed-industries/zed"]` with a copy under `patches/zed/<crate>`, keep its GPL header and record why in `patches/zed/README.md`. Each patch needs an issue for its removal. `release_channel`, which holds the display name "Zed", is the one expected case.
+`GM-SHELL-5` If a Zed crate must change, use `[patch."https://github.com/zed-industries/zed"]` with a copy under `desktop/patches/zed/<crate>`, keep its GPL header and record why in `desktop/patches/zed/README.md`. Each patch needs an issue for its removal. `paths` is patched (`GM-SHELL-3`). `release_channel`, which holds the display name "Zed", is the next expected case.
 `GM-SHELL-6` `xtask zed-bump` moves the pin: it updates the commit, the patch table and the GPUI commit, builds, runs the tests and opens a pull request. Run it every two weeks. The pin never follows `main` automatically.
 
 **Kept roots:** `workspace editor project lsp language languages language_extension extension_host theme_settings settings_ui project_panel terminal_view file_finder command_palette search diagnostics git_ui markdown_preview agent_ui language_models vim`. Their closure is 164 of Zed's 222 crates.
 
 **Not initialised:** `collab_ui`, `call`, `channel`, `notifications`, `auto_update`, `auto_update_ui`, `onboarding`, `feedback`, `crashes`, `debugger_ui`, `dap_adapters`, `dev_container`, `journal`, `repl`, `edit_prediction_ui`, `copilot_ui`, `web_search_providers`. Some remain linked because a kept crate depends on them. They must stay inactive.
 
-`GM-SHELL-7` No telemetry, no crash upload, no Zed sign-in and no update check against Zed's servers. A network test must show that a fresh start opens no connection.
+`GM-SHELL-7` No telemetry, no crash upload, no Zed sign-in and no update check against Zed's servers. Linking `workspace` is enough to send usage data: the first build tried to reach `api.zed.dev` at start, although nothing started telemetry. So the defaults turn it off, and the shared web client refuses `zed.dev`. `desktop/check_window.py` must show that a fresh start asks for no web address.
 `GM-SHELL-8` Name "GrandMath", bundle identifier `id.gaussian.grandmath`, icons and theme from `brand/`. The Zed name and logo must not appear except in credits. `brand/zed-overlay/` mirrors Zed's icon paths.
 
 ### 4.2 Languages
@@ -435,7 +438,7 @@ A phase ends when its gate passes, not on a date. Durations are planning estimat
 | Risk | Response |
 |---|---|
 | Zed's crates are not published as a stable library | Pin; two-weekly bump; G0 fallback. Theorem `overlay_conflict_free` covers text conflicts only, not interface changes |
-| The overlay build has not been tried | First work of phase 0 |
+| The overlay has not been built on Windows | Phase 5; the macOS and Linux builds run in CI from phase 0 |
 | Webview stacking and keyboard focus | Native stage is the default; React stage is optional inside the IDE |
 | Aeneas and the pilots need different Lean versions | Separate processes, JSON between them |
 | The pilots' claims are new and not yet reviewed by mathematicians | Status labels; scenes say whose claim it is |
