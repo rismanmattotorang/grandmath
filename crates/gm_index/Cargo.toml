@@ -1,0 +1,17 @@
+[package]
+name = "gm_index"
+description = "Finds modules, imports and declarations in Lean source text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+memchr.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
