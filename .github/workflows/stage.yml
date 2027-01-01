@@ -18,6 +18,17 @@ jobs:
       - name: Compare the evaluator with the reference on random scenes
         run: python3 spec/differential.py packages/stage/bin-eval.mjs 60
       - run: npm run build
+      - name: Make a scene in the editor, in a real browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node apps/studio/test/editor.e2e.mjs apps/studio/dist editor
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editor
+          path: editor
+          if-no-files-found: ignore
       - name: Build Studio as an app, and look at it
         run: |
           sudo apt-get update -q

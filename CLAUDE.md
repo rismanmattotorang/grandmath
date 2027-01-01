@@ -36,8 +36,9 @@ cd apps/studio && npx tauri build                                  # Studio as a
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
 cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 
-# React, once it exists (phase 3)
-npm ci && npm run typecheck && npm test
+# React
+npm ci && npm run typecheck && npm test && npm run build
+node apps/studio/test/editor.e2e.mjs apps/studio/dist      # needs Playwright
 ```
 
 Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100.0.

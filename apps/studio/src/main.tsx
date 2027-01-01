@@ -1,12 +1,16 @@
 import { loadScene, Parameters, type Scene, SceneError, Stage } from "@grandmath/stage";
 import "@grandmath/stage/style.css";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { EMPTY, MOST_NODES } from "./edit.ts";
 import { type Core, type Grade, loadCore, type Path, type Plan, type Topic } from "./core.ts";
 import { reason, startScene } from "./app.ts";
 import { SCENES } from "./scenes.ts";
 import { Study } from "./Study.tsx";
 import "./studio.css";
+
+// Most learners never open it.
+const Editor = lazy(() => import("./Editor.tsx").then((module) => ({ default: module.Editor })));
 
 function useHash(): string {
   return useSyncExternalStore(
@@ -121,6 +125,7 @@ function Studio({ core, start }: { core: Core; start: Start }) {
   const [chosen, setChosen] = useState<boolean>();
   const dark = chosen ?? system;
   const [opened, setOpened] = useState(start.scene);
+  const [edited, setEdited] = useState<Scene>();
   const [problem, setProblem] = useState(start.problem);
   const picker = useRef<HTMLInputElement>(null);
   const { plan, answer } = useRecord(core);
@@ -138,12 +143,22 @@ function Studio({ core, start }: { core: Core; start: Start }) {
     if (!file) return;
     try {
       setOpened(loadScene(await file.text()));
+      setEdited(undefined);
       setProblem(undefined);
     } catch (error) {
       setProblem(`${file.name} cannot be shown. ${error instanceof SceneError ? error.message : "It could not be read."}`);
     }
   };
+  const edit = (scene: Scene) => {
+    if (scene.nodes.length > MOST_NODES) {
+      setProblem(`This scene has ${scene.nodes.length} parts. The editor takes up to ${MOST_NODES}.`);
+      return;
+    }
+    setProblem(undefined);
+    setEdited(scene);
+  };
   const close = () => {
+    setEdited(undefined);
     setOpened(undefined);
     window.location.hash = "";
   };
@@ -151,7 +166,7 @@ function Studio({ core, start }: { core: Core; start: Start }) {
   return (
     <div className="studio">
       <header>
-        {title ? (
+        {title || edited ? (
           <button type="button" onClick={close}>
             ← All lessons
           </button>
@@ -159,6 +174,11 @@ function Studio({ core, start }: { core: Core; start: Start }) {
           <h1>GrandMath Studio</h1>
         )}
         <span />
+        {scene && !edited && (
+          <button type="button" onClick={() => edit(scene)}>
+            Edit
+          </button>
+        )}
         <button type="button" onClick={() => picker.current?.click()}>
           Open a scene
         </button>
@@ -168,7 +188,18 @@ function Studio({ core, start }: { core: Core; start: Start }) {
         </button>
       </header>
       {problem && <p role="alert">{problem}</p>}
-      {topic ? (
+      {edited ? (
+        <Suspense fallback={<p className="due">The editor is loading.</p>}>
+          <Editor
+            scene={edited}
+            dark={dark}
+            onDone={(scene) => {
+              setEdited(undefined);
+              setOpened(scene);
+            }}
+          />
+        </Suspense>
+      ) : topic ? (
         <Lesson key={topic.id} core={core} topic={topic} dark={dark} onGrade={(grade) => answer(topic.id, grade)} />
       ) : scene ? (
         <main className="play">
@@ -190,6 +221,10 @@ function Studio({ core, start }: { core: Core; start: Start }) {
               <p>Made from a file, and the same in the desktop app.</p>
             </header>
             <div className="shelf">
+              <button type="button" onClick={() => edit(EMPTY)}>
+                <strong>Make a scene</strong>
+                <span>Draw shapes, words and formulas, and let them move.</span>
+              </button>
               {SCENES.map((scene) => (
                 <a key={scene.id} href={`#${scene.id}`}>
                   <strong>{scene.title}</strong>

@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 16:35 UTC. Rust to Lean works in the app and on the command line; the scene editor is next.*
+*Last update: 1 January 2027, 16:50 UTC. The scene editor works in Studio; packages, updates and accessibility are next.*
 
 ## Start here
 
@@ -43,7 +43,7 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## In progress
 
-The scene editor in Studio.
+Phase 5: packages for Linux and Windows, the updater, the accessibility audit.
 
 ## Left to do
 
@@ -51,7 +51,7 @@ The scene editor in Studio.
 2. **`desktop/gm_web_host`** is built and used (`gm_panel/src/web_stage.rs`). On Linux it was played in a window and in Chromium. On macOS a job plays a lesson in a webview; nobody has looked at that tab yet. On Windows it only passes the type check.
 3. **`apps/studio/src-tauri`** is built: Studio in a window of its own, with a scene named at the start and a command to save a scene. `check_app.py` looks at it on Linux.
 4. **`crates/gm_rust2lean`** is built, with `desktop/gm_panel/src/rust.rs`, `grandmath-cli rust` and `spec/rust_to_lean.py`. The real Charon and Aeneas were run here on Linux. That Lean accepts the translation is checked only in the job `rust-to-lean`, because Mathlib's files cannot be downloaded in every sandbox. Open: running a translated function on sample numbers (`T-recursion`).
-5. **Scene editor** in Studio (`@xyflow/react`).
+5. **The scene editor** is built (`apps/studio/src/Editor.tsx`, `edit.ts`), with unit tests and `test/editor.e2e.mjs` in a real browser.
 6. **Phase 5:** Linux and Windows packages, our own updater, an accessibility audit with tests, long proofs and "what changed" in the app, the PJRT experiment, `xtask zed-bump`.
 7. **Documents:** `SPECS.md` (surfaces, `wgpu` instead of CubeCL as a decision row, `gm_explore`, `gm_learn`, `gm_wasm`, and path B, whose proof has no finite checks), the boxes of `ROADMAP.md`, the map in `CLAUDE.md`, `LICENSING.md`, `deny.toml` for the new dependencies, and a CI job that runs the graphics tests with lavapipe.
 8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then ask the owner to merge.

@@ -252,6 +252,10 @@ For composite kinds `draw` means: the share of the characters of `code` that is 
 `GM-WEB-2` On macOS and Windows the stage is a tab of its own, opened with the arrow next to the timeline, or with "Show all of it" when the native stage leaves something out. macOS shows the view through GPUI's `NativeView`, Windows as a child window below the element's bounds. On Linux, where GPUI can show no webview, the same button opens Studio in the browser. It comes from a small server inside the app that answers only this computer, only under an address with a random secret, and only requests that name that address as their host.
 `GM-WEB-3` A webview may draw over GPUI content, so menus and palettes must hide it or must be drawn by a path shown to stack correctly.
 
+`GM-EDIT-1` Studio has an editor for scenes (`apps/studio/src/Editor.tsx`, on `@xyflow/react`). It shows the same picture as the stage at one moment, with a handle on each part. Everything it does is a function from a scene to a scene in `edit.ts`, and the result passes the same check as a file before it is taken.
+`GM-EDIT-2` A scene that was edited has the origin `hand` and the status "illustration". It can no longer claim what a repository claims or what Lean has checked.
+`GM-EDIT-3` Each change can be undone as a whole. Parts can be chosen, moved and changed by keyboard. The editor takes up to 400 parts.
+
 ### 6.3 Rust libraries considered
 
 | Library | Use |
