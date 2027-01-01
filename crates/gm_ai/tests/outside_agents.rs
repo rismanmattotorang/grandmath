@@ -1,4 +1,5 @@
 //! The tools for agents the learner already has.
+#![allow(clippy::unwrap_used, reason = "a failed step is a failed test")]
 
 mod common;
 

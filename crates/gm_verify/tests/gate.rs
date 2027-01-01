@@ -1,5 +1,6 @@
 //! The gate against proofs that try to cheat. Needs Lean and a sandbox. Without them the
 //! tests pass without checking anything, unless `GRANDMATH_REQUIRE_LEAN` is set, as in CI.
+#![allow(clippy::unwrap_used, reason = "a failed step is a failed test")]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

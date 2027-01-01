@@ -51,6 +51,21 @@ pub trait Library: Send + Sync {
     fn source(&self, path: &str, first: usize, last: usize) -> Option<String>;
 }
 
+/// What to say about a name that the library does not have. People often leave out the
+/// namespace, or write another one.
+pub fn not_here(library: &dyn Library, name: &str) -> String {
+    let mut text = format!("{name} is not in this library.");
+    let similar: Vec<String> = library
+        .search(name.rsplit('.').next().unwrap_or(name), 3)
+        .into_iter()
+        .map(|found| found.name)
+        .collect();
+    if !similar.is_empty() {
+        text.push_str(&format!(" Similar names: {}.", similar.join(", ")));
+    }
+    text
+}
+
 /// The Lean files of a folder, read as text. Names, kinds and places are close to right;
 /// what Lean makes of them is not known (`GM-IDX-2`).
 #[derive(Debug)]

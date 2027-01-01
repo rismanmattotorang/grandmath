@@ -1,0 +1,47 @@
+# The proof gate and the assistant with the real Lean and the real sandbox of each system.
+# No key is used and nothing is sent to a provider (GM-AGT-38).
+name: gate
+on:
+  pull_request:
+    paths: ["crates/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
+  push:
+    branches: [main]
+    paths: ["crates/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # A missing Lean or sandbox fails the tests instead of skipping them.
+  GRANDMATH_REQUIRE_LEAN: 1
+jobs:
+  lean:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install the sandbox
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: lake build
+        working-directory: proofs
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p gm_verify -p gm_ai -p gm_cli
+      - name: Store a key in the keychain and remove it
+        if: runner.os == 'macOS'
+        run: cargo test --locked -p gm_ai --test keychain -- --ignored

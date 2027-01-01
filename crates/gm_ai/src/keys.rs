@@ -55,6 +55,11 @@ fn entry(provider: ProviderId) -> Result<keyring::Entry, KeyError> {
 }
 
 fn unavailable(error: keyring::Error) -> KeyError {
+    // The reason is where the keychain was first opened, not in the error that follows.
+    let error = match (&error, keyring::Entry::store_status()) {
+        (keyring::Error::NoDefaultStore, Err(reason)) => reason,
+        _ => &error,
+    };
     KeyError(format!("the system keychain is not available: {error}"))
 }
 

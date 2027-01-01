@@ -10,6 +10,7 @@ use gm_verify::text::{Hole, Signature};
 use gm_verify::{Report, VerifyError};
 
 use crate::desk::{Desk, LocalFuture};
+use crate::library::not_here;
 use crate::{ToolSpec, quick, schema};
 
 const LONGEST_RESULT: usize = 20_000;
@@ -164,7 +165,7 @@ impl<'a> Tools<'a> {
             "Gives the statement, documentation, place and status of one declaration.",
             move |input: Name| {
                 let output = library.declaration(&input.name).map_or_else(
-                    || Output::error(format!("{} is not in this library.", input.name)),
+                    || Output::error(not_here(library.as_ref(), &input.name)),
                     |declaration| {
                         Output::ok(
                             &json!({ "origin": library.origin(), "declaration": declaration }),
@@ -180,7 +181,7 @@ impl<'a> Tools<'a> {
             "Gives what a declaration uses and what uses it.",
             move |input: Name| {
                 let output = library.dependencies(&input.name).map_or_else(
-                    || Output::error(format!("{} is not in this library.", input.name)),
+                    || Output::error(not_here(library.as_ref(), &input.name)),
                     |dependencies| Output::ok(&json!(dependencies)),
                 );
                 Box::pin(async move { output })

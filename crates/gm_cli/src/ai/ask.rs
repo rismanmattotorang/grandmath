@@ -10,7 +10,7 @@ use gm_ai::cases::{
     self, Blueprint, ChangeKind, ClaimFacts, Draft, Exercise, Explanation, Find, Guess, Level,
     Progress, RustFunction, Sentence, Subject, TopicKind, Tutor,
 };
-use gm_ai::library::Folder;
+use gm_ai::library::{Folder, not_here};
 use gm_ai::{Desk, Ending, Settings, Task, block_on};
 use gm_verify::text::Signature;
 use serde::Serialize;
@@ -220,7 +220,7 @@ pub fn run(
             let declaration = desk
                 .library
                 .declaration(name)
-                .ok_or_else(|| Problem::other(format!("{name} is not in this library")))?;
+                .ok_or_else(|| Problem::other(not_here(desk.library.as_ref(), name)))?;
             let facts = ClaimFacts {
                 declaration,
                 axioms: None,

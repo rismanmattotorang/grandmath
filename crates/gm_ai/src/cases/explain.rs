@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::unable;
 use crate::desk::Desk;
-use crate::library::{Declaration, Library};
+use crate::library::{Declaration, Library, not_here};
 use crate::shown::{data, plain};
 use crate::{Brief, Ending, Judgement, Task, Tools};
 
@@ -113,7 +113,7 @@ pub async fn explain(
             let declaration = desk
                 .library
                 .declaration(name)
-                .ok_or_else(|| Ending::failed(format!("{name} is not in this library.")))?;
+                .ok_or_else(|| Ending::failed(not_here(desk.library.as_ref(), name)))?;
             data("declaration", &json!(declaration).to_string())
         }
         Subject::Goal(goal) => data("goal in Lean", goal),

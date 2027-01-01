@@ -131,6 +131,16 @@ fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     assert!(text.contains("[double, Shop.lean:1]"), "{text}");
     assert!(text.contains("made.up was not found"), "{text}");
     assert!(!text.contains('\u{1b}'), "the terminal was steered");
+    let folder = here.folder.path().join("shop");
+    let arguments = [
+        "ai",
+        "explain",
+        "My.double",
+        "--in",
+        folder.to_str().unwrap(),
+    ];
+    let why = here.say(&arguments, "").unwrap_err();
+    assert!(why.contains("Similar names: double"), "{why}");
 }
 
 #[test]

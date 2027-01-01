@@ -1,4 +1,5 @@
 //! The loop against models, providers and repositories that misbehave (`GM-AGT-38`).
+#![allow(clippy::unwrap_used, reason = "a failed step is a failed test")]
 
 mod common;
 

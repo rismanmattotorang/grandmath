@@ -1,5 +1,6 @@
 //! The use cases, each with a model that helps and one that does not. Those that prove
 //! something use the real Lean.
+#![allow(clippy::unwrap_used, reason = "a failed step is a failed test")]
 
 mod common;
 

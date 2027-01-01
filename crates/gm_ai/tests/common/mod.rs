@@ -137,7 +137,10 @@ impl Transport for Script {
             }
         };
         Box::pin(async move {
-            match line.expect("the model was asked more often than the test expects") {
+            let Some(line) = line else {
+                panic!("the model was asked more often than the test expects");
+            };
+            match line {
                 Say::Never => std::future::pending().await,
                 Say::Offline => Err(TransportError("no network".into())),
                 Say::Http(status, retry_after) => Ok(HttpReply {
