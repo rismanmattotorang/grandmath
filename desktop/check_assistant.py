@@ -52,7 +52,7 @@ def check(app, file, has_lean):
         app.do("key", "Return"); app.expect("the assistant answered with", "Lean accepts a proof", 40); time.sleep(0.5); app.picture("proof")
         app.do("mousemove", 990, 481, "click", 1); app.expect("the learner took offer 0", "the learner puts the proof into the file (GM-AGT-8)"); time.sleep(0.3); app.picture("taken")
         app.do("mousemove", 600, 300, "click", 1, "key", "ctrl+s"); saved(file, "omega" , "the file has the proof")
-        app.do("key", "ctrl+z", "key", "ctrl+s"); saved(file, "sorry", "one undo takes it back (GM-AGT-26)")
+        time.sleep(0.7); app.do("key", "ctrl+z"); time.sleep(0.3); app.do("key", "ctrl+s"); saved(file, "sorry", "one undo takes it back (GM-AGT-26)")
         app.do("mousemove", 450, 118, "click", 1); time.sleep(0.8)
         app.do("mousemove", 1062, 62, "click", 1, "type", "what it says"); app.do("key", "Return")
         app.expect("the assistant answered with", "a wish becomes an animation", 40); time.sleep(0.5); app.picture("story")
