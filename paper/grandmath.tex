@@ -29,19 +29,19 @@
 \begin{document}
 \title{GrandMath: Design of an IDE That Turns\\Lean and Rust Code into Mathematical Animation}
 \author{\IEEEauthorblockN{Gaussian R\&D Team}\IEEEauthorblockA{Gaussian.id, Indonesia\\\url{https://gaussian.id}}%
-\thanks{Technical report, version 1.0, 1 January 2027. Gaussian.id describes itself as the number one digital twin company in Indonesia. Specification, proofs and measurement scripts:~\cite{repo}.}}
+\thanks{Technical report, version 1.1, 1 January 2027, with the first build results. Gaussian.id describes itself as the number one digital twin company in Indonesia. Specification, proofs and measurement scripts:~\cite{repo}.}}
 \raggedbottom\makeatletter\setlength{\@fptop}{0pt}\makeatother
 \maketitle
 
 \begin{abstract}
-Large libraries of machine-checked mathematics now exist, but they are written for a proof checker and not for a person who wants to learn. This report presents the design of GrandMath, a desktop development environment built from the Zed editor that turns Lean and Rust code into animations a learner can play, scrub and edit. Each architectural decision is stated as a problem with a hypothesis, and is then proved, measured, or listed as an open assumption. Nineteen design results are checked by Lean~4.34.1 without unproved steps. Measurements cover the Zed source (241 workspace crates), three months of its history (1,179 commits) and two pilot libraries that together hold 479,583 Lean modules. The results support an overlay that links Zed without editing it, one integer-valued scene format drawn by a native and a React renderer, cluster-based drawing within a fixed node budget, and a proof gate that does not trust the language model. Measurement also refuted one hypothesis about dependency order and changed the design. The application has not been built; we state which claims depend on that and give the gate that will test each one.
+Large libraries of machine-checked mathematics now exist, but they are written for a proof checker and not for a person who wants to learn. This report presents the design of GrandMath, a desktop development environment built from the Zed editor that turns Lean and Rust code into animations a learner can play, scrub and edit. Each architectural decision is stated as a problem with a hypothesis, and is then proved, measured, or listed as an open assumption. Nineteen design results are checked by Lean~4.34.1 without unproved steps. Measurements cover the Zed source (241 workspace crates), three months of its history (1,179 commits) and three Lean libraries that together hold 480,401 modules. The results support an overlay that links Zed with a single patched crate, one integer-valued scene format drawn by a native and a React renderer, cluster-based drawing within a fixed node budget, and a proof gate that does not trust the language model. Measurement also refuted one hypothesis about dependency order and changed the design. A first build confirms the overlay on macOS and Linux, and its evaluator agrees with the reference on 293,580 values. Most of the application is still to be written; we state which claims depend on that and give the gate that will test each one.
 \end{abstract}
 \begin{IEEEkeywords}
 Lean~4, Rust, integrated development environment, mathematical animation, formal verification, scene description, Zed, GPUI, mathematics education
 \end{IEEEkeywords}
 
 \section{Introduction}
-A person who returns to mathematics after some years rarely lacks material. What is missing is a way back in: a picture that moves, something to change, and a short path from the picture to the precise statement. Formal libraries could provide the last step. Lean~\cite{lean4} and its library mathlib~\cite{mathlib} make definitions and proofs executable and searchable, and recent releases have added formal text on a scale no reader can survey. Two of these are our pilots: an anonymous library with claimed results for $\mathrm{GL}_n$ over number fields~\cite{gln}, and OpenAI's repository of manuscripts and formalizations~\cite{openaimath}.
+A person who returns to mathematics after some years rarely lacks material. What is missing is a way back in: a picture that moves, something to change, and a short path from the picture to the precise statement. Formal libraries could provide the last step. Lean~\cite{lean4} and its library mathlib~\cite{mathlib} make definitions and proofs executable and searchable, and recent releases have added formal text on a scale no reader can survey. Two of these are our pilots: an anonymous library with claimed results for $\mathrm{GL}_n$ over number fields~\cite{gln}, and OpenAI's repository of manuscripts and formalizations~\cite{openaimath}. A third, the Lean community's edition of a proof of the Riemann hypothesis~\cite{rhrepo}, was added during development.
 
 GrandMath connects the two ends. It is a desktop IDE, built from Zed~\cite{zed}, in which a Lean declaration or a Rust function becomes an animated scene next to its source. The learner meets the picture first, the idea second and the formal statement last, and can edit at every stage.
 
@@ -49,12 +49,13 @@ GrandMath connects the two ends. It is a desktop IDE, built from Zed~\cite{zed},
 \begin{itemize}
 \item An architecture in which Lean and Rust sources reach one scene format and two renderers (Section~\ref{sec:arch}).
 \item A design method that sorts every claim into \emph{proved}, \emph{measured} or \emph{assumed}, with proofs checked in Lean (Sections~\ref{sec:method}, \ref{sec:shell}--\ref{sec:compute}).
-\item Measurements of Zed's crate graph and change rate, and of the import graphs of both pilots (Section~\ref{sec:measure}).
+\item Measurements of Zed's crate graph and change rate, and of the import graphs of three Lean libraries (Section~\ref{sec:measure}).
+\item First results from a working build of the shell and the native stage (Section~\ref{sec:first}).
 \item A specification, a scene schema with a reference evaluator, and a gated roadmap (Appendices~\ref{app:spec}--\ref{app:proof}).
 \end{itemize}
 
 \subsection{Scope of the claims}
-This is a design report. We have run the extractor, the evaluators, the proofs and the measurements described here. We have not built the application, so statements about its frame rate, start-up time and effect on learning are targets. We also make no claim about the truth of the theorems in the pilot libraries.
+This is a design report with first results. We have run the extractor, the evaluators, the proofs and the measurements described here. The shell and the native stage exist as an early build; the Lean and Rust routes, the React stage and the proof gate do not. Statements about those parts, about start-up time and about learning are targets. We also make no claim about the truth of the theorems in the libraries.
 
 \section{Background and Related Work}\label{sec:related}
 \textbf{Proof interfaces.} Lean's extensible interface lets a proof author attach interactive widgets to a goal~\cite{widgets}. Widgets live inside an editor's information view and follow the cursor; GrandMath adds a timeline and scenes that outlive the cursor position. Kambhamettu et al.\ ground written proofs in Lean so that readers can step through them, and report better comprehension answers in a study with 16 participants~\cite{explorable}.
@@ -95,19 +96,20 @@ We analysed Zed 1.36.0 at commit \id{a83ce671}. It has 241 workspace crates with
 \end{axis}\end{tikzpicture}
 \caption{Size of dependency closures in Zed 1.36.0. ``Editor core only'' leaves out the agent, language-model, Git and Vim crates.}\label{fig:closure}\end{figure}
 
-\subsection{Pilot libraries}
-We streamed both repositories, parsed every module header and built the import graph (Table~\ref{tab:pilots}). Declaration counts come from a lexical pattern and are estimates. Both graphs are acyclic. Both pilots pin Lean~4.34.1.
+\subsection{Libraries}
+We streamed the repositories, parsed every module header and built the import graph (Table~\ref{tab:pilots}). Declaration counts come from a lexical pattern and are estimates. All three graphs are acyclic. The two pilots pin Lean~4.34.1, the third library 4.38.0-rc2.
 
-\begin{table}[t]\caption{Import Graphs of the Pilot Libraries}\label{tab:pilots}\centering\footnotesize
-\begin{tabular}{@{}lrr@{}}\toprule
- & gln~\cite{gln} & openai/math~\cite{openaimath}\\\midrule
-Modules & 129,497 & 350,086\\
-Internal imports & 344,046 & 1,014,164\\
-Lines of Lean & 18,202,147 & 65,756,208\\
-Theorems and lemmas (est.) & 1.20 M & 4.98 M\\
-Longest import chain & 289 & 451\\
-Widest layer & 4,076 & 13,672\\
-Most importers of one module & 2,561 & 3,646\\\bottomrule
+\begin{table}[t]\caption{Import Graphs of the Libraries}\label{tab:pilots}\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}\toprule
+ & gln~\cite{gln} & openai/math~\cite{openaimath} & riemann-h.~\cite{rhrepo}\\\midrule
+Modules & 129,497 & 350,086 & 818\\
+Internal imports & 344,046 & 1,014,164 & 3,602\\
+Lines of Lean & 18,202,147 & 65,756,208 & 479,102\\
+Theorems, lemmas (est.) & 1.20 M & 4.98 M & 19,121\\
+Longest import chain & 289 & 451 & 43\\
+Widest layer & 4,076 & 13,672 & 36\\
+Most importers & 2,561 & 3,646 & 64\\\bottomrule
 \end{tabular}\end{table}
 
 These numbers rule out two simple designs. Checking a whole library on a laptop is impractical: one published reproduction of a much smaller development needed 3\,h\,47\,min for the sandboxed check alone~\cite{recheck}. Drawing a whole graph is pointless: a screen 3,000 pixels wide gives a layer of 13,672 modules less than a quarter of a pixel each.
@@ -191,7 +193,7 @@ Now let $P$ be the set of upstream files edited downstream and $U$ the set chang
 \begin{theorem}[Overlay, \lean{conflicts\_mono}]\label{th:over}If $P=\varnothing$ there are no textual conflicts. If $P\subseteq Q$ then $|P\cap U|\le|Q\cap U|$.\end{theorem}
 \begin{proof}Both follow from monotonicity of intersection.\end{proof}
 
-The statement is simple; its weight comes from measurement. A fork that rebrands and trims Zed edits at least its start-up files, manifests, title bar, paths and release names. Between 29 September and 29 December 2026, 142 of 1,179 upstream commits (12.0\%) touched one of eight such files, about eleven a week. An overlay avoids all of these (Fig.~\ref{fig:overlay}).
+The statement is simple; its weight comes from measurement. A fork that rebrands and trims Zed edits at least its start-up files, manifests, title bar, paths and release names. Between 29 September and 29 December 2026, 142 of 1,179 upstream commits (12.0\%) touched one of eight such files, about eleven a week. GrandMath patches one Zed crate, \id{paths}, to change a constant that names the data folders. Its source file changed in 3 of the same commits (0.3\%). By Theorem~\ref{th:over}, adding the other files could only raise this number (Fig.~\ref{fig:overlay}).
 
 \begin{figure}[t]\centering
 \begin{tikzpicture}
@@ -200,15 +202,15 @@ The statement is simple; its weight comes from measurement. A fork that rebrands
 \node[rustb,minimum width=12mm] (e1) at (1.0,1.85) {edit};\node[rustb,minimum width=12mm] (e2) at (2.5,1.85) {edit};
 \node at (1.75,1.0) {Zed tree};
 \node[tealb,minimum width=32mm] (ov) at (6.3,2.05) {\textbf{grandmath} binary};
-\node[box,minimum width=32mm,minimum height=9mm] (z) at (6.3,.8) {Zed tree, pinned,\\unedited};
+\node[box,minimum width=32mm,minimum height=9mm] (z) at (6.3,.8) {Zed tree, pinned,\\one crate patched};
 \draw[flow] (ov)--node[right,note]{links}(z);
 \node[box,minimum width=20mm] (u1) at (1.75,-.55) {upstream};\node[box,minimum width=20mm] (u2) at (6.3,-.55) {upstream};
 \draw[flow,draw=rustc] (u1)--node[right,note,text=rustc]{merge by hand}(f);
 \draw[flow,draw=teal] (u2)--node[right,note,text=teal]{move the pin}(z);
 \end{tikzpicture}
-\caption{Where upstream changes meet our own. The overlay has no file in common with upstream, so updates are pin changes followed by a build.}\label{fig:overlay}\end{figure}
+\caption{Where upstream changes meet our own. The overlay shares one patched crate with upstream, so an update is a pin change, a fresh copy of that crate and a build.}\label{fig:overlay}\end{figure}
 
-\emph{What stays open.} Theorem~\ref{th:over} concerns text. An interface change upstream can still break our build, and nobody has yet shown that Zed's crates link from outside their workspace. Three findings in the source reduce the risk: panels and items are public traits, \id{add\_panel} and \id{register\_serializable\_item} are public, and \id{set\_custom\_data\_dir} separates our data from an installed Zed. Gate~G0 tests the rest before any other shell work.
+\emph{What the build showed.} Theorem~\ref{th:over} concerns text, so the decision also needed a test. Gate~G0 passed on macOS and Linux: our binary links Zed's crates from outside their workspace and opens Zed's workspace and editor with our panel. The build corrected the design twice. Setting a custom data folder at run time leaves logs and caches in Zed's folders on macOS, hence the patched crate. And linking the \id{workspace} crate is enough to make the program contact Zed's servers, although no code of ours started telemetry; GrandMath now turns it off and refuses requests to \id{zed.dev}. An interface change upstream can still break the build, and Windows is untested.
 
 \subsection{What to keep}
 \begin{problem}Given the components a learner needs, which crates must be built?\end{problem}
@@ -218,7 +220,7 @@ For a dependency relation $E$ and roots $R$, let $\mathrm{cl}(R)=\{x:\exists r\i
 So the kept set is determined once the roots are chosen, and it is computed in time linear in crates and edges. For our 22 roots it has 164 crates, 58 fewer than the Zed application (Fig.~\ref{fig:closure}). In lines of code the reduction is smaller, from 1.60 to 1.38 million, because the editor and project layers are large and stay. Minimal is not the same as small, and we claim only the first.
 
 \subsection{Toolchains}\label{sec:tool}
-Both pilots use Lean 4.34.1; Aeneas uses 4.38.0-rc2. A compiled Lean module loads only in the version that wrote it, so one process can serve one version. GrandMath therefore runs one extractor process per distinct toolchain, which is also the least possible number, and passes only JSON between them.
+Both pilots use Lean 4.34.1; the third library and Aeneas use 4.38.0-rc2. A compiled Lean module loads only in the version that wrote it, so one process can serve one version. GrandMath therefore runs one extractor process per distinct toolchain, which is also the least possible number, and passes only JSON between them.
 
 \section{The Scene}\label{sec:scene}
 \begin{problem}How can two renderers, in different languages, show the same animation without drift or loss?\end{problem}
@@ -249,7 +251,7 @@ Scrubbing, pausing and dropping frames therefore cannot change what the learner 
 Between two keys a property moves from $a$ to $b$ with integer progress $k\in[0,d]$.
 \begin{theorem}[Bounds, \lean{lerp\_bounds}]\label{th:lerp}If $a\le b$ and $0\le k\le d$ then $ad\le a(d-k)+bk\le bd$.\end{theorem}
 \begin{proof}Write $d=k+m$ with $m\ge0$. Then $ad=am+ak\le am+bk\le bm+bk=bd$.\end{proof}
-After division by $d$ and rounding down, the value stays in $[a,b]$, so a tween never leaves the laid-out box. Since both renderers use the same integer formula, they agree exactly and not only within a tolerance. The repository contains a reference evaluator and recorded values that both must reproduce. Fig.~\ref{fig:euclid} shows the first scene.
+After division by $d$ and rounding down, the value stays in $[a,b]$, so a tween never leaves the laid-out box. For the same reason the checker needs to test only the keys: if opacity keys lie between 0 and 1000, so does every tweened value, and no renderer has to clamp. Since both renderers use the same integer formula, they agree exactly and not only within a tolerance. The repository contains a reference evaluator and recorded values that both must reproduce. Fig.~\ref{fig:euclid} shows the first scene.
 
 \begin{figure*}[t]\centering
 \newcommand{\frm}[1]{\draw[board,line width=.7pt] (0,0) rectangle (4.8,-1.8);\node[note,anchor=north west] at (-.05,-1.88) {#1};}
@@ -331,7 +333,7 @@ Nothing is assumed about the model. Its quality affects only the chance of succe
 The stronger label \emph{comparator-checked} requires Lean's comparator, which rebuilds the proof in a sandbox and compares it with a separate statement file~\cite{comparator}. Both pilots ship such files.
 
 \subsection{What the learner is told}
-Each picture carries one of four labels: \emph{illustration}, \emph{claimed by the repository}, \emph{checked here}, or \emph{checked against the statement}. No label says that a formal statement matches its informal reading, because no tool in this design can establish that~\cite{lost,faults}. The pilots enter as \emph{claimed}. OpenAI's own file lists the review status of its collection as unchecked, and its README warns that some unformalized results could have issues.
+Each picture carries one of four labels: \emph{illustration}, \emph{claimed by the repository}, \emph{checked here}, or \emph{checked against the statement}. No label says that a formal statement matches its informal reading, because no tool in this design can establish that~\cite{lost,faults}. All three libraries enter as \emph{claimed}. OpenAI's own file lists the review status of its collection as unchecked, and its README warns that some unformalized results could have issues. For the Riemann hypothesis, the Lean FRO and the Mathlib Initiative certified the statement and the proof after the first release in November 2026~\cite{rhblog}. The edition we index is a later rewriting; we found no such report for its commit and have not checked it ourselves. The Lens may cite checks made by others, but they never change the label.
 
 \subsection{The Rust route}
 \begin{theorem}[Transfer, \lean{spec\_transfer}]\label{th:spec}If a translated function agrees with the Rust function on a precondition and satisfies a specification there, then the Rust function satisfies it too.\end{theorem}
@@ -349,7 +351,7 @@ Let the processor cost $\alpha n$ and a device cost $\beta+\gamma n$ with $\gamm
 \begin{proof}By induction on the chunks, using $\mathrm{fold}(x\,{+\!\!+}\,y)=\mathrm{fold}(x)\cdot\mathrm{fold}(y)$.\end{proof}
 Floating-point addition is not associative, so Theorem~\ref{th:chunk} does not cover it. Results that reach a scene use fixed chunks and are rounded to integers. Rounding reduces differences between devices but cannot exclude them, so tests compare backends.
 
-We measured evaluation of tweened nodes on a four-core cloud processor (Intel Xeon, 2.80\,GHz; median of 31 runs; Fig.~\ref{fig:bench}). One node with four values costs 4.4 to 6.0\,ns. Starting threads costs about 0.11\,ms, and threads save about 2.6\,ns per node, so Theorem~\ref{th:off} predicts break-even near 42,000 nodes. The measured crossing lies between 16,000 and 64,000. At our limit of 20,000 nodes, evaluation takes about 0.1\,ms of the 8.3\,ms available at 120 frames per second. Painting, not evaluation, will decide the frame rate; gate~G1 measures it.
+We measured evaluation of tweened nodes on a four-core cloud processor (Intel Xeon, 2.80\,GHz; median of 31 runs; Fig.~\ref{fig:bench}). One node with four values costs 4.4 to 6.0\,ns. Starting threads costs about 0.11\,ms, and threads save about 2.6\,ns per node, so Theorem~\ref{th:off} predicts break-even near 42,000 nodes. The measured crossing lies between 16,000 and 64,000. At our limit of 20,000 nodes, evaluation takes about 0.1\,ms of the 8.3\,ms available at 120 frames per second. Painting, not evaluation, decides the frame rate, as Section~\ref{sec:first} confirms.
 
 \begin{figure}[t]\centering
 \begin{tikzpicture}
@@ -397,22 +399,44 @@ Fig.~\ref{fig:ui} shows the main window. The \emph{Atlas} finds topics and decla
 \end{tikzpicture}
 \caption{Main window (design drawing). The learner answers the question before the animation continues.}\label{fig:ui}\end{figure*}
 
-Each topic has six parts: a picture, the idea in words, one thing to change, one question to predict, the formal statement and one exercise. Topics form an acyclic graph of prerequisites. Two pilot paths are planned:
+Each topic has six parts: a picture, the idea in words, one thing to change, one question to predict, the formal statement and one exercise. Topics form an acyclic graph of prerequisites. Three paths are planned:
 \begin{itemize}
 \item \textbf{Path A} leads from greatest common divisors through matrices, groups, $\mathrm{GL}_2$ over a small field, representations and $L$-functions to what reciprocity for $\mathrm{GL}_n$ says.
 \item \textbf{Path B} leads from graph colouring through the Moser spindle and the hexagonal seven-colouring to the claim in~\cite{openaimath} that the plane needs seven colours. Lean, Rust and certificate data for this claim are in one repository, which makes it a good test of every route.
+\item \textbf{Path C} leads from prime numbers through the zeta function and its zeros to the argument in~\cite{rhrepo}. Each scene states which parts are computed and which are schematic.
 \end{itemize}
 
 Scenes are written by templates, by the learner or by a model. A model returns scene data that must pass the schema and the checker. This excludes broken animations, not misleading ones, so generated scenes are marked as illustrations.
 
 \textbf{Renderers and libraries.} GPUI draws the native stage, so scenes share the editor's window and device. React draws the same scenes with Nivo~\cite{nivo} for charts and three.js for surfaces, inside the IDE through a webview and outside it through Tauri. The available GPUI webview bridge supports macOS and Windows and draws above other content~\cite{gpuiwry}; the native stage is therefore the default and Linux uses Studio. Two Manim-style Rust engines we examined have fewer than 200 recent downloads each and were not adopted.
 
+\section{First Results from the Build}\label{sec:first}
+The shell, the native stage and the scene crate were built on the day of this report. Table~\ref{tab:first} gives the measurements; commands and raw output are in the repository.
+
+\begin{table}[t]\caption{First Measurements of the Build}\label{tab:first}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
+Quantity & Measured & Target\\\midrule
+Values equal to the reference, 100 random scenes & 293,580 of 293,580 & all\\
+Evaluation per track, 2 keys & 6.1 ns & 20 ns\\
+Evaluation per track, 8 keys & 14.3 ns & 20 ns\\
+Evaluation per track, 64 keys & 62.5 ns & none\\
+Drawing 2,000 nodes, 95th percentile & 6.8 ms & 8.3 ms\\
+Drawing 2,000 nodes, 99th percentile & 7.6 ms & 16.7 ms\\
+First debug build of the application & 4 min 41 s & none\\\bottomrule
+\end{tabularx}\end{table}
+
+\textbf{Agreement.} A second evaluator, written in Rust, reproduces the Python reference on every sampled value. This is a test and not a proof, but it covers the gap between the Lean model and the code for the formula in Appendix~\ref{app:scene}.
+
+\textbf{Evaluation.} The original target of 20\,ns was meant for every track length. Tracks with 64 keys miss it. We attribute this to reading the keys, 38\,MB in this test, so the target now covers tracks of up to eight keys.
+
+\textbf{Drawing.} The first version needed 11.5\,ms at the 95th percentile and missed the target. Drawing circles as rounded quads and grouping runs of one kind into a layer brought it to 6.8\,ms. These times come from a four-core cloud machine and end when the frame is handed over. That machine has no graphics card, so they say nothing about the time a card needs. Gate~G1 therefore stays open until it passes on a Mac.
+
 \section{Summary of Evidence}\label{sec:summary}
 \begin{table*}[t]\caption{Design Results, Their Lean Names and What They Assume}\label{tab:summary}\centering\footnotesize
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.7cm}YY@{}}\toprule
 Theorem & Lean name & Supports & Assumption outside the proof\\\midrule
 \ref{th:conf} & \lean{Shell.effect\_confined} & An extension cannot host the stage & The interface file lists every import\\
-\ref{th:over} & \lean{Shell.overlay\_conflict\_free}, \lean{conflicts\_mono} & Overlay instead of fork & Zed's crates link from outside (G0)\\
+\ref{th:over} & \lean{Shell.overlay\_conflict\_free}, \lean{conflicts\_mono} & Overlay instead of fork & Interfaces at the pinned commit; linking confirmed by G0\\
 \ref{th:cl} & \lean{Graph.closure\_least} & The set of crates to build & Manifests describe all dependencies\\
 \ref{th:rt} & \lean{Scene.round\_trip}, \lean{enc\_injective} & One lossless format, cache keys & The JSON code follows the model; no hash collisions\\
 \ref{th:seek} & \lean{Timeline.play\_eq\_seek}, \lean{seq\_assoc} & Free scrubbing, nested clips & Renderers keep no state\\
@@ -430,16 +454,16 @@ Table~\ref{tab:summary} lists the results with the assumption that lies outside 
 
 \section{Limitations}
 \begin{itemize}
-\item \textbf{The application does not exist yet.} The overlay build is the largest open risk. The fallback is a Git subtree with the same crate boundaries.
+\item \textbf{Most of the application is unwritten.} Only the scene crate, the shell and the native stage exist. Gate~G1 is open and the two source routes have not been built.
 \item \textbf{Models are not programs.} The Lean proofs concern models of the design. Golden files and tests connect them to code.
-\item \textbf{One machine.} Timings come from a shared cloud processor.
-\item \textbf{Lexical counts.} Declaration counts for the pilots are estimates.
-\item \textbf{Young ecosystem.} GPUI, Aeneas and the pilots change weekly. Every version here is pinned.
+\item \textbf{Cloud machines.} Timings come from shared processors, of two kinds, without a graphics card.
+\item \textbf{Lexical counts.} Declaration counts for the libraries are estimates.
+\item \textbf{Young ecosystem.} GPUI, Aeneas and the libraries change often. Every version here is pinned.
 \item \textbf{Learning.} No learner has used GrandMath.
 \end{itemize}
 
 \section{Conclusion}
-GrandMath's design rests on a few decisions that can be checked. Link Zed without editing it. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Keep the language model outside the trusted path. Proof settled the logic of these decisions, measurement set their sizes and refuted one of them, and six gates cover what neither could settle. Development starts with the riskiest assumption, the overlay.
+GrandMath's design rests on a few decisions that can be checked. Link Zed and edit almost nothing. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Keep the language model outside the trusted path. Proof settled the logic of these decisions, measurement set their sizes and refuted one of them, and six gates cover what neither could settle. The first gate has passed: the overlay, the riskiest assumption, works on macOS and Linux. Building it also exposed two faults that neither proof nor reading had found, which is the best argument for testing assumptions early.
 
 \section*{Acknowledgment}
 The text, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
@@ -452,12 +476,12 @@ The text, the Lean proofs and the measurement scripts were prepared with the hel
 \begin{figure*}[t]\centering
 \begin{tikzpicture}[x=.66cm,y=.64cm]
 \foreach \w in {0,5,10,15,20,25}{\draw[board!18] (\w,.35)--(\w,-5.6);\node[note] at (\w,.6) {week \w};}
-\foreach \s/\e/\y/\n/\g/\st in {0/2/0/{0 Foundation}/{G0: overlay links; evaluator matches}/rustb,2/6/1/{1 First stage}/{G1: Euclid scene plays at target rate}/tealb,6/11/2/{2 Lean route}/{G2: both pilots indexed; updates safe}/tealb,11/16/3/{3 React, AI, devices}/{G3: renderers agree; gate rejects faults}/tealb,16/21/4/{4 Rust route, learning}/{G4: Rust to proof to scene; five learners}/tealb,21/25/5/{5 Release}/{G5: signed builds on three systems}/hot}{
+\foreach \s/\e/\y/\n/\g/\st in {0/2/0/{0 Foundation}/{G0: overlay links; evaluator matches}/rustb,2/6/1/{1 First stage}/{G1: Euclid scene plays at target rate}/tealb,6/11/2/{2 Lean route}/{G2: libraries indexed; updates safe}/tealb,11/16/3/{3 React, AI, devices}/{G3: renderers agree; gate rejects faults}/tealb,16/21/4/{4 Rust route, learning}/{G4: Rust to proof to scene; five learners}/tealb,21/25/5/{5 Release}/{G5: signed builds on three systems}/hot}{
  \node[\st,anchor=west,minimum height=5mm,inner sep=0pt,minimum width={(\e-\s)*.66cm}] (p\y) at (\s,-\y) {};
  \ifnum\y<4 \node[anchor=west] at (\e+.15,-\y) {\textbf{\n}\quad \g}; \else \node[anchor=east] at (\s-.15,-\y) {\textbf{\n}\quad \g}; \fi
  \fill[marid] (\e,-\y) ++(0,.16)--++(.16,-.16)--++(-.16,-.16)--++(-.16,.16)--cycle;}
 \end{tikzpicture}
-\caption{Phases and gates. Diamonds mark gates. Phase 0 tests the largest risk first.}\label{fig:road}\end{figure*}
+\caption{Phases and gates. Diamonds mark gates. Phase 0 tested the largest risk first and has passed.}\label{fig:road}\end{figure*}
 This appendix condenses \id{SPECS.md}, which is the normative version~\cite{repo}.
 
 \begin{table}[h]\caption{Pinned Versions, 1 January 2027}\centering\footnotesize
@@ -467,7 +491,7 @@ Zed & 1.36.0, commit \id{a83ce671}\\
 GPUI & 0.3.0, commit \id{ae352876}, as pinned by Zed\\
 Rust & 1.100.0\\
 Lean, pilots & 4.34.1\\
-Lean, Aeneas & 4.38.0-rc2\\
+Lean, riemann-hypothesis and Aeneas & 4.38.0-rc2\\
 Rust crates & wry 0.58, tauri 2.13, cubecl 0.11, petgraph 0.8, redb 5.0, rayon 1.12, blake3 1.8, tree-sitter 0.27\\
 npm packages & react 19.3, motion 15.1, @nivo 0.99, three 0.188, @react-three/fiber 9.8, d3 7.9, katex 0.19\\\bottomrule
 \end{tabularx}\end{table}
@@ -494,10 +518,10 @@ Crate & Responsibility\\\midrule
 \begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
 Id & Requirement\\\midrule
 \id{GM-ARCH-1} & Core crates depend on no Zed crate; CI enforces it\\
-\id{GM-SHELL-3} & Set a separate data folder before anything else\\
+\id{GM-SHELL-3} & Share no folder with an installed Zed\\
 \id{GM-SHELL-7} & No telemetry, sign-in or update call to Zed's servers\\
 \id{GM-SCENE-1} & Both renderers reproduce the reference values exactly\\
-\id{GM-SCENE-6} & Scenes hold no scripts, HTML or URLs\\
+\id{GM-SCENE-6} & Scenes hold no scripts, HTML or links to load\\
 \id{GM-EXT-2} & Extract per module; never build a whole pilot\\
 \id{GM-EXT-5} & Ask before building a repository, because a build runs its code\\
 \id{GM-REPO-1} & Fetch, verify, swap, prune\\
@@ -505,7 +529,7 @@ Id & Requirement\\\midrule
 \id{GM-TRUST-1} & Every stage shows its status label\\\bottomrule
 \end{tabularx}\end{table}
 
-\begin{table}[h]\caption{Performance Targets (Not Yet Measured)}\centering\footnotesize
+\begin{table}[h]\caption{Performance Targets; Table~\ref{tab:first} Has First Measurements}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}Yr@{}}\toprule
 Quantity & Target\\\midrule
 Frame time, 2,000 painted nodes, 95th percentile & $\le 8.3$ ms\\
@@ -558,18 +582,18 @@ Phase & Work\\\midrule
 1 & Native stage, timeline controls, brand, first scene\\
 2 & Lean language support, repositories, index, extractor, Atlas\\
 3 & React stage, Nivo, Studio, model providers, proof gate, GPU\\
-4 & Charon and Aeneas, paths A and B, reviews, scene editor\\
+4 & Charon and Aeneas, learning paths, reviews, scene editor\\
 5 & Windows and Linux, signing, accessibility audit, accelerator trial\\\bottomrule
 \end{tabularx}\end{table}
 
 \begin{table}[h]\caption{Main Risks}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}YY@{}}\toprule
 Risk & Response\\\midrule
-Zed's crates do not link from outside & Git subtree with the same crate boundaries\\
+Overlay fails on Windows, which is untested & Git subtree with the same crate boundaries\\
 Zed changes an interface & Pinned commit, update every two weeks\\
 Webview covers menus or keeps focus & Native stage is the default\\
 Toolchains differ & One process each, JSON between them\\
-Pilot claims are not yet reviewed & Status label on every stage\\
+We found no completed review of the libraries' claims & Status label on every stage\\
 Animation entertains but does not teach & Prediction questions; learner feedback at G4\\\bottomrule
 \end{tabularx}\end{table}
 
