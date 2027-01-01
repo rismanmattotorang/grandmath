@@ -2,6 +2,7 @@
 //! (`SPECS.md`, section 4.2). Zed offers Lean only as an extension from its own registry,
 //! which GrandMath does not use.
 
+mod calls;
 mod lens;
 mod server;
 mod typing;

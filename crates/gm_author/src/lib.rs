@@ -14,7 +14,7 @@ mod recursion;
 mod statement;
 mod storyboard;
 
-pub use library::{Provenance, declaration_scene, subject, text_scene};
+pub use library::{Provenance, calls_itself, calls_scene, declaration_scene, subject, text_scene};
 pub use look::{Problem, Trouble, check_layout};
 pub use map::{Map, Place, clusters, library_map, start};
 pub use picture::{Moment, Picture};

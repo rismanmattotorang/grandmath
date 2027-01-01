@@ -1,6 +1,7 @@
 //! The Lens: what Lean says about the place where the cursor is. It asks Lean's own
 //! requests `plainGoal` and `plainTermGoal` (`GM-LEAN-1`).
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
 use ui::{Divider, prelude::*};
+use ui_input::InputField;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{Event, Workspace};
 
@@ -78,17 +80,25 @@ struct Place {
     needs_build: bool,
     /// Why there is no answer.
     advice: Option<SharedString>,
+    /// The function here calls itself, so its calls can be shown.
+    recursive: bool,
 }
 
 pub struct Lens {
     focus_handle: FocusHandle,
     position: DockPosition,
-    workspace: WeakEntity<Workspace>,
+    pub(super) workspace: WeakEntity<Workspace>,
     editor: Option<(WeakEntity<Editor>, Subscription)>,
     place: Option<Place>,
     asking: Task<()>,
     /// What the build says, while there is one.
-    building: Option<(SharedString, Arc<AtomicBool>)>,
+    pub(super) building: Option<(SharedString, Arc<AtomicBool>)>,
+    /// The numbers to run a function with.
+    pub(super) sample: Entity<InputField>,
+    /// What went wrong with them.
+    pub(super) refusal: Option<SharedString>,
+    /// Folders whose code the learner allowed to run, until the app closes.
+    pub(super) allowed: HashSet<PathBuf>,
     /// Opens by itself only once: for the first Lean file.
     shown: bool,
     _tabs: Option<Subscription>,
@@ -114,6 +124,9 @@ impl Lens {
             place: None,
             asking: Task::ready(()),
             building: None,
+            sample: cx.new(|cx| InputField::new(window, cx, "Its inputs, such as 48 18")),
+            refusal: None,
+            allowed: HashSet::new(),
             shown: false,
             _tabs: Some(tabs),
         }
@@ -158,7 +171,7 @@ impl Lens {
     }
 
     /// The file, the cursor in it, and the server that knows it.
-    fn here(&self, cx: &mut Context<Self>) -> Option<Here> {
+    pub(super) fn here(&self, cx: &mut Context<Self>) -> Option<Here> {
         let editor = self.editor.as_ref()?.0.upgrade()?;
         let workspace = self.workspace.upgrade()?;
         let (buffer, anchor) = {
@@ -185,6 +198,10 @@ impl Lens {
             file,
             server,
         })
+    }
+
+    pub(super) fn needs_build(&self) -> bool {
+        self.place.as_ref().is_some_and(|place| place.needs_build)
     }
 
     fn ask(&mut self, cx: &mut Context<Self>) {
@@ -248,10 +265,11 @@ impl Lens {
                 Some(counting) => counting.await,
                 None => None,
             };
-            let size = count.map_or_else(
-                || "Lean builds every file that this one needs.".to_owned(),
-                |count| format!("Lean builds up to {count} modules of this library."),
-            );
+            let size = match count {
+                None => "Lean builds every file that this one needs.".to_owned(),
+                Some(1) => "Lean builds one module of this library.".to_owned(),
+                Some(count) => format!("Lean builds up to {count} modules of this library."),
+            };
             let (mathlib, answers): (&str, &[&str]) = if uses_mathlib {
                 (
                     " Mathlib's built files are fetched first: several gigabytes on disk.",
@@ -303,10 +321,10 @@ impl Lens {
     }
 }
 
-struct Here {
-    buffer: Entity<Buffer>,
-    position: PointUtf16,
-    file: PathBuf,
+pub(super) struct Here {
+    pub(super) buffer: Entity<Buffer>,
+    pub(super) position: PointUtf16,
+    pub(super) file: PathBuf,
     server: Option<Arc<LanguageServer>>,
 }
 
@@ -321,17 +339,19 @@ async fn look(here: Here, cx: &mut gpui::AsyncApp) -> Option<Place> {
     let (line, file) = (here.position.row + 1, here.file.clone());
     let text = snapshot.text();
     let advised = here.server.is_none();
-    let (name, advice) = cx
+    let (name, recursive, advice) = cx
         .background_spawn(async move {
             let found = declaration_at(&text, line);
             let name = found.map(|found| format!("{} {}", found.kind.word(), found.name));
             let advice = advised.then(|| server::advice(&file)).flatten();
-            (name, advice)
+            let recursive = gm_author::calls_itself(&text, line).is_some();
+            (name, recursive, advice)
         })
         .await;
     let mut place = Place {
         name: name.map(Into::into),
         needs_build,
+        recursive,
         advice: advice.map(Into::into),
         ..Place::default()
     };
@@ -553,6 +573,9 @@ impl Render for Lens {
         let panel = v_flex()
             .id("lens")
             .key_context("GrandMathLens")
+            .on_action(
+                cx.listener(|this, _: &menu::Confirm, window, cx| this.run_sample(window, cx)),
+            )
             .track_focus(&self.focus_handle)
             .size_full()
             .overflow_y_scroll()
@@ -613,6 +636,7 @@ impl Render for Lens {
                             }),
                     )
             }))
+            .children(place.recursive.then(|| self.try_it(cx)))
             .children(build)
             .children(building)
             .child(Divider::horizontal())

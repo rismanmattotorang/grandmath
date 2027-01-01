@@ -239,6 +239,27 @@ impl<'a> Lean<'a> {
     }
 }
 
+/// Cuts what the learner wrote, such as `3 (n + 1) [1, 2]`, into arguments.
+pub fn arguments(written: &str) -> Vec<String> {
+    let mut found = vec![String::new()];
+    let (mut depth, mut in_text) = (0_usize, false);
+    for c in written.chars() {
+        match c {
+            '"' => in_text = !in_text,
+            '(' | '[' | '{' | '⟨' if !in_text => depth += 1,
+            ')' | ']' | '}' | '⟩' if !in_text => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if c.is_whitespace() && depth == 0 && !in_text {
+            found.push(String::new());
+        } else if let Some(last) = found.last_mut() {
+            last.push(c);
+        }
+    }
+    found.retain(|argument| !argument.is_empty());
+    found
+}
+
 /// Names become arguments of Lean and Lake, so nothing that looks like an option passes.
 fn name(text: &str) -> Result<&str, ExtractError> {
     let good = !text.is_empty()
@@ -340,6 +361,15 @@ mod tests {
             assert!(name(bad).is_err(), "{bad:?}");
         }
         assert!(name("Mathlib.Data.Nat.«odd»'").is_ok());
+    }
+
+    #[test]
+    fn what_stays_together_is_one_argument() {
+        assert_eq!(
+            arguments(" 3 (1 + 2)  [1, 2] \"a b\" "),
+            ["3", "(1 + 2)", "[1, 2]", "\"a b\""]
+        );
+        assert!(arguments("  ").is_empty());
     }
 
     #[test]

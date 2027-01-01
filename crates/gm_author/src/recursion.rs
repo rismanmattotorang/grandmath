@@ -7,7 +7,7 @@ use gm_scene::{Kind, Node, Prop, Role};
 use crate::listing::Listing;
 use crate::measure::{TEXT_LINE, count, share, shorten, text_width};
 use crate::picture::{HEIGHT, MARGIN, Picture, QUICK, WIDTH, first_sentence, node, text};
-use crate::statement::last_part;
+use crate::statement::{NARROW, last_part};
 use crate::{AuthorError, Subject};
 
 /// What happened when the function ran. The values come from running it, never from a
@@ -29,7 +29,9 @@ pub struct Call {
 const CODE_WIDTH: i32 = 690_000;
 const LEFT: i32 = MARGIN + CODE_WIDTH + 70_000;
 const MOST_CALLS: usize = 24;
-const TEXTS: [i32; 7] = [30_000, 27_000, 24_000, 21_000, 18_000, 16_000, 14_000];
+const TEXTS: [i32; 9] = [
+    38_000, 34_000, 30_000, 27_000, 24_000, 21_000, 18_000, 16_000, 14_000,
+];
 
 /// The picture of a recursion. `code` is the whole definition.
 pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture, AuthorError> {
@@ -37,7 +39,20 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
         return Err(AuthorError::Empty("a function that was not called"));
     }
     let name = last_part(&subject.name);
-    let room = [WIDTH - MARGIN - LEFT, HEIGHT - MARGIN * 2];
+    let code = code.trim_end();
+    // Short code stands above its calls, so that the picture is readable next to an editor.
+    let width = NARROW - MARGIN * 2;
+    let short = Listing::new(code, width, HEIGHT / 3);
+    let above = short.hidden == 0;
+    let (listing, code_width, left, top, room) = if above {
+        let top = MARGIN + short.height() + 50_000;
+        (short, width, MARGIN, top, [width, HEIGHT * 2 / 3])
+    } else {
+        let high = HEIGHT - MARGIN * 2;
+        let room = [WIDTH - MARGIN - LEFT, high];
+        let listing = Listing::new(code, CODE_WIDTH, high);
+        (listing, CODE_WIDTH, LEFT, MARGIN, room)
+    };
     let Arranged {
         text_size,
         labels,
@@ -47,10 +62,11 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
     } = arrange(name, &trace.calls, room);
     let calls = &trace.calls[..labels.len()];
     let hidden = trace.calls.len() - calls.len();
-    let code = code.trim_end();
-    let mut picture = Picture::default();
-    let listing = Listing::new(code, CODE_WIDTH, HEIGHT - MARGIN * 2);
-    let source = listing.node("code", [MARGIN, MARGIN], CODE_WIDTH, subject.language);
+    let mut picture = Picture {
+        size: above.then(|| [NARROW, top + layout.size[1] + MARGIN]),
+        ..Picture::default()
+    };
+    let source = listing.node("code", [MARGIN, MARGIN], code_width, subject.language);
     let writing = count(code.chars().count())
         .saturating_mul(10)
         .clamp(QUICK, 1_800);
@@ -66,8 +82,12 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
     // The middle of a box, seen from its top, minus half a line.
     let text_top = text_size - share(text_size, TEXT_LINE) / 2;
     let corner = [
-        LEFT + (room[0] - layout.size[0]) / 2,
-        MARGIN + ((room[1] - layout.size[1]) / 2).max(0),
+        left + (room[0] - layout.size[0]) / 2,
+        if above {
+            top
+        } else {
+            top + ((room[1] - layout.size[1]) / 2).max(0)
+        },
     ];
     for (index, route) in layout.routes.iter().enumerate() {
         picture.nodes.push(Node {

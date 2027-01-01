@@ -19,7 +19,7 @@ const CONCLUSION_HEIGHT: i32 = 230_000;
 const GLOW: i32 = 280;
 /// A short statement has its cards below it on a narrower canvas, because it is most often
 /// seen in half a window, next to its code.
-const NARROW: i32 = 1_100_000;
+pub(crate) const NARROW: i32 = 1_100_000;
 const LOWEST: i32 = 620_000;
 
 /// Where things go.

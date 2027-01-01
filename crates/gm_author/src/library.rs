@@ -6,7 +6,8 @@ use gm_index::{Declaration, Library, Uses};
 use gm_scene::{Scene, Status};
 
 use crate::proof::{Dependencies, Dependency, proof};
-use crate::statement::{is_theorem, statement};
+use crate::recursion::{Trace, recursion};
+use crate::statement::{is_theorem, last_part, statement};
 use crate::storyboard::scene;
 use crate::{AuthorError, Language, Subject};
 
@@ -48,9 +49,58 @@ pub fn declaration_scene(
 /// The scene of the declaration at a line of a text that belongs to no library. Nothing if
 /// there is none.
 pub fn text_scene(text: &str, path: &str, line: u32) -> Option<Result<Scene, AuthorError>> {
+    let about = text_subject(text, path, line)?;
+    Some(statement(&about).and_then(|picture| scene(&about, picture)))
+}
+
+/// The scene of the calls that the function at a line of a text made (`T-recursion`).
+pub fn calls_scene(
+    text: &str,
+    path: &str,
+    line: u32,
+    trace: &Trace,
+) -> Option<Result<Scene, AuthorError>> {
+    let about = text_subject(text, path, line)?;
+    let code = about.source.as_deref()?;
+    Some(recursion(&about, code, trace).and_then(|picture| scene(&about, picture)))
+}
+
+/// The function at a line of a text, if it uses its own name.
+pub fn calls_itself(text: &str, line: u32) -> Option<String> {
+    let found = gm_index::declaration_at(text, line)?;
+    if found.kind.is_theorem() {
+        return None;
+    }
+    let excerpt = gm_index::excerpt(text, found.line)?;
+    let code = without_comments(&excerpt.source);
+    let body = code
+        .split_whitespace()
+        .skip(1)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let name = last_part(&found.name);
+    let part_of_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '!' | '?');
+    let used = body
+        .split(|c: char| !part_of_name(c))
+        .filter(|word| *word == name)
+        .count();
+    // The first use is the one that gives it its name.
+    (used > 1).then_some(found.name)
+}
+
+/// Code without the comments to the end of a line.
+fn without_comments(code: &str) -> String {
+    let lines = code.lines();
+    lines
+        .map(|line| line.split("--").next().unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn text_subject(text: &str, path: &str, line: u32) -> Option<Subject> {
     let found = gm_index::declaration_at(text, line)?;
     let excerpt = gm_index::excerpt(text, found.line)?;
-    let about = Subject {
+    Some(Subject {
         name: found.name.clone(),
         word: found.kind.word().to_owned(),
         language: Language::Lean,
@@ -65,8 +115,7 @@ pub fn text_scene(text: &str, path: &str, line: u32) -> Option<Result<Scene, Aut
         toolchain: None,
         status: Status::Illustration,
         axioms: None,
-    };
-    Some(statement(&about).and_then(|picture| scene(&about, picture)))
+    })
 }
 
 /// What the index knows about a declaration. Its status is at most "claimed by the
@@ -173,4 +222,17 @@ fn dependencies(
             .collect(),
         hidden: hidden.len(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_a_function_that_calls_itself() {
+        let text = "namespace A\n\ndef fib : Nat → Nat\n  | 0 => 0\n  | n + 2 => fib n + fib (n + 1)\n\ndef twice (n : Nat) := n + n -- twice\n\ntheorem t : fib 0 = fib 0 := rfl\n";
+        assert_eq!(calls_itself(text, 4).as_deref(), Some("A.fib"));
+        assert_eq!(calls_itself(text, 7), None);
+        assert_eq!(calls_itself(text, 9), None);
+    }
 }
