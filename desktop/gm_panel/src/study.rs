@@ -12,8 +12,8 @@ use gm_learn::{Grade, Topic};
 use gm_scene::Scene;
 use gpui::{
     AnyElement, Bounds, Context, DispatchPhase, EventEmitter, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, SharedString, Subscription, Task,
-    WeakEntity, Window, canvas, fill, point, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollHandle, SharedString,
+    Subscription, Task, WeakEntity, Window, canvas, fill, point, px, size,
 };
 use ui::{Divider, Tooltip, prelude::*};
 use workspace::Workspace;
@@ -70,9 +70,12 @@ pub(crate) struct Study {
     tutor: Option<Tutor>,
     hints: Vec<Hint>,
     solution: bool,
+    /// The exercise is in the editor.
+    opened: bool,
     check: Check,
     checking: Task<()>,
     problem: Option<SharedString>,
+    scroll: ScrollHandle,
     workspace: WeakEntity<Workspace>,
     _answers: Subscription,
 }
@@ -101,9 +104,11 @@ impl Study {
             graded: None,
             hints: Vec::new(),
             solution: false,
+            opened: false,
             check: Check::NotAsked,
             checking: Task::ready(()),
             problem: None,
+            scroll: ScrollHandle::new(),
             workspace,
             _answers: cx.observe(&learner, |_, _, cx| cx.notify()),
         }
@@ -183,6 +188,10 @@ impl Study {
         let Some(topic) = self.subject.topic else {
             return;
         };
+        // The way to check it moves to the top, next to the file.
+        self.opened = true;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
         self.workspace
             .update(cx, |workspace, cx| {
                 exercise::open(workspace, topic, window, cx);
@@ -383,7 +392,7 @@ impl Study {
         };
         part("Prove it in Lean")
             .child(quiet("Replace sorry by a proof."))
-            .child(code(topic.file.trim(), cx))
+            .when(!self.opened, |part| part.child(code(topic.file.trim(), cx)))
             .child(
                 h_flex()
                     .flex_wrap()
@@ -489,19 +498,30 @@ impl Render for Study {
         let topic = self.subject.topic;
         let question = topic.map(|topic| self.question(topic, cx));
         let exercise = topic.map(|topic| self.exercise(topic, cx));
+        let (above, below) = if self.opened {
+            (exercise, None)
+        } else {
+            (None, exercise)
+        };
         let trouble = Learner::global(cx).read(cx).problem();
         let border = cx.theme().colors().border;
         v_flex()
             .id("study")
-            .h_full()
-            .w(px(320.))
-            .flex_none()
+            .size_full()
+            .track_scroll(&self.scroll)
             .overflow_y_scroll()
             .p_4()
             .gap_4()
             .border_l_1()
+            .border_t_1()
             .border_color(border)
             .bg(cx.theme().colors().panel_background)
+            .children(above.map(|exercise| {
+                v_flex()
+                    .gap_4()
+                    .child(exercise)
+                    .child(Divider::horizontal())
+            }))
             .children(topic.map(|topic| part("The idea").child(Label::new(topic.idea.clone()))))
             .child(
                 part("Change something")
@@ -521,7 +541,7 @@ impl Render for Study {
                     .child(Divider::horizontal())
                     .child(part("The statement").child(code(topic.formal.trim(), cx)))
             }))
-            .children(exercise)
+            .children(below)
     }
 }
 

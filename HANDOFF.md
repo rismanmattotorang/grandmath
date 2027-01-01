@@ -37,13 +37,11 @@ For whoever continues this work, with or without the earlier conversations. Ever
 - **`gm_learn`** and `lessons/*.toml`: three paths, 32 exercises whose solutions pass the real gate, reviews by SM-2. **`gm_wasm`** brings both to Studio, which shows paths, sliders, reviews, hints and solutions.
 - **`gm_ai`, `gm_verify`:** every use case A1 to A13 and the gate, on the command line (`grandmath-cli ai`). Tested with a scripted model only.
 
+- **Paths, sliders, exercises and reviews in the desktop app** (`gm_panel`: `learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`). `check_lessons.py` opens a path, a topic and moves a slider; `check_atlas.py` opens an exercise, sees `sorry` refused and a proof accepted by Lean.
+
 ## In progress
 
-Sliders, paths and reviews in the desktop app, in `desktop/gm_panel` (`learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`):
-
-- Done: it compiles. In a real window a path opens from the Atlas, its topic opens with a picture and a column of study, and the slider changes the picture. The core tests pass, with Lean.
-- Not tried yet: "Open", "Check", "Hint" and "Show a solution" of an exercise, the answer and its grades, and the "Review" button. Desktop clippy and the desktop tests have not run since the repair.
-- Next: put path, slider and exercise into `desktop/check_lessons.py` or `check_atlas.py` (the exercise needs Lean and bubblewrap), then the assistant's panel.
+The assistant in the app (item 1 below), starting with the crate that fills `gm_ai::Desk` from `gm_index` and `gm_author`.
 
 ## Left to do
 

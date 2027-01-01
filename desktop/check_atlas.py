@@ -5,8 +5,8 @@ usage: check_atlas.py <grandmath> [--pictures <folder>]
 The Lean part runs when `lake` is on the search path, and must run when GRANDMATH_NEEDS_LEAN is set.
 The rest of the gate, on the three real repositories, is in research/index_pilots.py.
 """
-import argparse, os, pathlib, shutil, sys, tempfile, time
-from check_lessons import App
+import argparse, json, os, pathlib, shutil, sys, tempfile, time
+from check_lessons import App, open_topic
 
 DOUBLE = """namespace Shelf
 
@@ -56,7 +56,8 @@ def home_with(folder, home):
 
 def check_library(app):
     app.opened("the window opens")
-    app.do("mousemove", 258, 531, "click", 1)
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("libraries")
+    app.do("mousemove", 254, 678, "click", 1)
     app.expect("the library shelf is open", "the Atlas opens a library"); time.sleep(0.5)
     app.do("type", "border"); app.expect("the search found 2 names", "the search finds names"); app.picture("search")
     app.do("key", "Return"); app.expect("shelf.border is a scene with 3 steps", "enter animates the first name")
@@ -89,6 +90,17 @@ def check_lean(app, folder):
     print(f"saved after {time.monotonic() - started:.1f} s")
     print("ok: \\alpha and \\to become symbols")
 
+def check_exercise(app):
+    app.opened("the window opens for an exercise"); open_topic(app)
+    app.do("mousemove", 1120, 600); app.do("click", "--repeat", 30, 5); time.sleep(0.5)
+    app.do("mousemove", 999, 741, "click", 1); app.expect("the exercise clock opens", "an exercise opens next to its lesson"); time.sleep(2)
+    app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: NotYet", "sorry is not a proof", 30); time.sleep(0.5); app.picture("not-yet")
+    app.do("mousemove", 780, 300, "click", 1); app.do("key", "ctrl+End", "Up", "End", "ctrl+shift+Left"); app.do("type", "omega"); time.sleep(0.5)
+    app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: Solved", "Lean accepts the learner's own proof", 30); time.sleep(0.5); app.picture("solved")
+    record = next(app.home.rglob("learning.json"), None)
+    if not record or "clock" not in json.dumps(json.loads(record.read_text())): sys.exit("the answer was not kept (GM-LRN-3)")
+    print("ok: the answer is kept")
+
 def run(part, binary, home, pictures, *arguments):
     app = App(binary, home, pictures, arguments)
     try: part(app)
@@ -108,6 +120,9 @@ def main():
         if shutil.which("lake"):
             area = folder / "Shelf/Shapes/Area.lean"
             run(lambda app: check_lean(app, folder), binary, home_with(folder, root / "second"), options.pictures, str(folder), str(area))
+            home = root / "third"; home.mkdir(); chains = home / ".elan/toolchains"; chains.mkdir(parents=True)
+            (chains / "leanprover--lean4---v4.34.1").symlink_to(pathlib.Path(shutil.which("lake")).resolve().parent.parent)
+            run(check_exercise, binary, home, options.pictures)
         elif "GRANDMATH_NEEDS_LEAN" in os.environ: sys.exit("lake is not on the search path")
         else: print("left out: Lean is not installed here")
     print("ok: every check of the Atlas and the Lens passed")

@@ -67,6 +67,8 @@ pub fn choose_defaults(defaults: &mut SettingsContent) {
     let languages = &mut defaults.project.all_languages.languages.0;
     let lean = languages.entry(LEAN.into()).or_default();
     lean.semantic_tokens = Some(SemanticTokens::Combined);
+    // Statements are long, and the picture takes half of the window.
+    lean.soft_wrap = Some(settings::SoftWrap::EditorWidth);
 }
 
 #[cfg(test)]

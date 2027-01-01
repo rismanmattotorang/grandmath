@@ -78,6 +78,16 @@ def check(app):
         app.do("key", "space"); app.expect(rf"riemann-squeeze stopped at {wait}", f"it plays on to {wait}", 40)
     app.picture("riemann")
 
+def open_topic(app):
+    """From a fresh start to the second topic of the first path, with its slider moved."""
+    app.do("mousemove", 150, 560, "click", 1); app.expect("the path reciprocity is open", "the Atlas opens a path"); time.sleep(0.5); app.picture("path")
+    app.do("mousemove", 150, 186, "click", 1); app.expect("the lesson clock-arithmetic opens", "the path opens a topic"); time.sleep(1); app.picture("topic")
+    app.do("mousemove", 1046, 329, "mousedown", 1, "mousemove", 1150, 329)
+    app.expect("clock-arithmetic follows its numbers", "the picture follows the slider"); app.do("mouseup", 1); app.picture("slider")
+
+def check_path(app):
+    app.opened("the window opens again"); open_topic(app)
+
 def timeline(app):
     """The timeline's height, found by its handle, the only round marigold mark below the picture."""
     if not hasattr(app, "height"):
@@ -92,13 +102,14 @@ def main():
     parser.add_argument("binary"); parser.add_argument("--pictures", type=pathlib.Path)
     options = parser.parse_args()
     if options.pictures: options.pictures.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as folder:
-        home = pathlib.Path(folder)
-        source = home / GCD; source.parent.mkdir(parents=True)
-        source.write_text("prelude\n\n\n/-- The greatest common divisor. -/\ndef gcd (m n : Nat) : Nat :=\n  m\n")
-        app = App(str(pathlib.Path(options.binary).resolve()), home, options.pictures)
-        try: check(app)
-        finally: app.close()
+    for part in (check, check_path):
+        with tempfile.TemporaryDirectory() as folder:
+            home = pathlib.Path(folder)
+            source = home / GCD; source.parent.mkdir(parents=True)
+            source.write_text("prelude\n\n\n/-- The greatest common divisor. -/\ndef gcd (m n : Nat) : Nat :=\n  m\n")
+            app = App(str(pathlib.Path(options.binary).resolve()), home, options.pictures)
+            try: part(app)
+            finally: app.close()
     print("ok: every lesson check passed")
 
 if __name__ == "__main__": main()

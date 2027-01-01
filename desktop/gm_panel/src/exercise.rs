@@ -7,7 +7,7 @@ use std::sync::Arc;
 use editor::Editor;
 use gm_learn::Topic;
 use gm_verify::{Lean, Limits, Project, Sandbox, VerifyError};
-use gpui::{App, Context, TaskExt as _, Window};
+use gpui::{App, Context, Window};
 use workspace::{OpenOptions, OpenVisible, Workspace};
 
 /// The version that every exercise was checked with.
@@ -55,15 +55,23 @@ pub(crate) fn open(
         }
     };
     let pane = workspace.adjacent_pane(window, cx);
-    window.focus(&gpui::Focusable::focus_handle(pane.read(cx), cx), cx);
     let options = OpenOptions {
         visible: Some(OpenVisible::None),
         ..OpenOptions::default()
     };
     log::debug!("the exercise {} opens", topic.id);
-    workspace
-        .open_abs_path(file, options, window, cx)
-        .detach_and_log_err(cx);
+    let opening = workspace.open_paths(vec![file], options, Some(pane.downgrade()), window, cx);
+    cx.spawn(async move |this, cx| {
+        for opened in opening.await.into_iter().flatten() {
+            if let Err(error) = opened {
+                this.update(cx, |workspace, cx| {
+                    workspace.show_error(format!("The exercise could not open: {error}"), cx);
+                })
+                .ok();
+            }
+        }
+    })
+    .detach();
 }
 
 /// What the learner has written: in the editor if it is open there, or else in the file.

@@ -22,6 +22,9 @@ use crate::{Catalog, OpenSource, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
 
+/// Below this width the picture stands above the study column instead of beside it.
+const BESIDE: Pixels = px(640.);
+
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("space", TogglePlay, Some(CONTEXT)),
@@ -45,6 +48,8 @@ pub struct Stage {
     playhead: Playhead,
     /// The learner is dragging the timeline.
     scrubbing: bool,
+    /// The width of the tab when it was last drawn.
+    width: Pixels,
     notice: Option<SharedString>,
     /// The sliders, and the topic if the lesson belongs to a path.
     study: Option<(Entity<Study>, Subscription)>,
@@ -62,6 +67,7 @@ impl Stage {
             playhead: Playhead::new(&scene),
             drawing: Arc::new(Drawing::new(scene)),
             scrubbing: false,
+            width: px(f32::MAX),
             notice: None,
             study: None,
             workspace,
@@ -462,6 +468,7 @@ impl Stage {
     fn question(&self, ask: String, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.theme().colors();
         h_flex()
+            .flex_wrap()
             .gap_3()
             .py_1()
             .pl_3()
@@ -598,9 +605,10 @@ impl Render for Stage {
             .on_action(cx.listener(Self::step_forward))
             .on_action(cx.listener(Self::step_back))
             .on_action(cx.listener(Self::open_source))
-            .h_full()
+            .when(self.width >= BESIDE, Styled::h_full)
             .flex_1()
             .min_w_0()
+            .min_h_0()
             .p_4()
             .gap_3()
             .bg(palette.paper)
@@ -628,10 +636,43 @@ impl Render for Stage {
                     .color(Color::Muted),
             );
         let study = self.study.as_ref().map(|(study, _)| study.clone());
-        h_flex()
+        let narrow = self.width < BESIDE;
+        let (this, known) = (cx.entity().downgrade(), self.width);
+        let measure = canvas(
+            move |bounds, _, cx| {
+                if bounds.size.width != known {
+                    let width = bounds.size.width;
+                    cx.defer(move |cx| {
+                        this.update(cx, |this, cx| {
+                            this.width = width;
+                            cx.notify();
+                        })
+                        .ok();
+                    });
+                }
+            },
+            |_, _, _, _| {},
+        );
+        div()
             .size_full()
-            .items_start()
+            .relative()
+            .flex()
+            .map(|stage| {
+                if narrow {
+                    stage.flex_col()
+                } else {
+                    stage.flex_row().items_start()
+                }
+            })
+            .child(measure.absolute().size_full())
             .child(player)
-            .children(study)
+            .children(study.map(|study| {
+                let column = div().flex_none().child(study);
+                if narrow {
+                    column.w_full().h(relative(0.42))
+                } else {
+                    column.h_full().w(px(320.))
+                }
+            }))
     }
 }
