@@ -6,7 +6,7 @@ use gm_author::{
     AuthorError, Call, Dependencies, Dependency, Language, Picture, StoryStep, Subject, Trace,
     Trouble, check_layout, moments, proof, recursion, scene, statement, told,
 };
-use gm_scene::{Kind, Scene, Status};
+use gm_scene::{Graph, Kind, Scene, Status, Vertex};
 
 fn subject(word: &str, statement: &str) -> Subject {
     Subject {
@@ -223,8 +223,21 @@ fn the_layout_check_finds_each_kind_of_trouble() {
     assert!(troubles(&covered).contains(&Trouble::Covers("call-3".into())));
 
     let mut small = good.clone();
-    small.nodes[at("call-4")].size = Some(90_000);
-    assert!(troubles(&small).contains(&Trouble::LabelTooWide("name 0 6".into())));
+    let label = Vertex {
+        id: "a".into(),
+        label: "too long for it".into(),
+        role: None,
+        x: 0,
+        y: 0,
+        w: 50_000,
+        h: 50_000,
+    };
+    let graph = Graph {
+        vertices: vec![label],
+        edges: Vec::new(),
+    };
+    small.nodes.push(graph.into_node("graph"));
+    assert!(troubles(&small).contains(&Trouble::LabelTooWide("too long for it".into())));
 
     let mut unseen = good.clone();
     let path = unseen

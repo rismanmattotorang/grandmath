@@ -2,7 +2,7 @@
 //! then back up with their values.
 
 use gm_layout::{Layout, Size, Spacing, layered};
-use gm_scene::{Graph, Kind, Node, Prop, Role, Vertex};
+use gm_scene::{Kind, Node, Prop, Role};
 
 use crate::listing::Listing;
 use crate::measure::{TEXT_LINE, count, share, shorten, text_width};
@@ -63,21 +63,17 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
     picture.now = writing;
     picture.rest();
 
+    // The middle of a box, seen from its top, minus half a line.
+    let text_top = text_size - share(text_size, TEXT_LINE) / 2;
     let corner = [
         LEFT + (room[0] - layout.size[0]) / 2,
         MARGIN + ((room[1] - layout.size[1]) / 2).max(0),
     ];
-    let box_height = text_size * 2;
-    for (index, (from, _)) in edges.iter().enumerate() {
-        let mut route = layout.routes[index].clone();
-        // The line starts below the value's row, where the value will stand.
-        if let Some(first) = route.first_mut() {
-            first[1] = layout.places[*from][1] + box_height;
-        }
+    for (index, route) in layout.routes.iter().enumerate() {
         picture.nodes.push(Node {
             x: Some(corner[0]),
             y: Some(corner[1]),
-            points: Some(route),
+            points: Some(route.clone()),
             stroke: Some(Role::Muted),
             stroke_width: Some(2_500),
             ..node(format!("step-{index}"), Kind::Path)
@@ -106,27 +102,33 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
             picture.key(&id, Prop::Draw, start, 0, gm_scene::Ease::Smooth);
             picture.key(&id, Prop::Draw, start + QUICK, 1000, gm_scene::Ease::Smooth);
         }
-        let graph = Graph {
-            vertices: vec![Vertex {
-                id: "call".into(),
-                label: labels[at].clone(),
-                role: Some(if ends { Role::Teal } else { Role::Paper }),
-                x: 0,
-                y: 0,
-                w: sizes[at].w,
-                h: box_height,
-            }],
-            edges: Vec::new(),
-        };
+        let (x, y) = (
+            corner[0] + layout.places[at][0],
+            corner[1] + layout.places[at][1],
+        );
+        let arrives = start + if at == 0 { 0 } else { QUICK / 2 };
         picture.appear(
             Node {
-                x: Some(corner[0] + layout.places[at][0]),
-                y: Some(corner[1] + layout.places[at][1]),
-                size: Some(text_size),
-                ..graph.into_node(format!("call-{at}"))
+                x: Some(x),
+                y: Some(y),
+                w: Some(sizes[at].w),
+                h: Some(sizes[at].h),
+                fill: Some(Role::Paper),
+                stroke: Some(if ends { Role::Teal } else { Role::Muted }),
+                stroke_width: Some(2_500),
+                ..node(format!("box-{at}"), Kind::Rect)
             },
-            start + if at == 0 { 0 } else { QUICK / 2 },
+            arrives,
         );
+        let place = [x + text_size * 3 / 4, y + text_top];
+        let call_text = text(
+            format!("call-{at}"),
+            place,
+            text_size,
+            Role::Ink,
+            &labels[at],
+        );
+        picture.appear(call_text, arrives);
         picture.rest();
     }
 
@@ -146,11 +148,13 @@ pub fn recursion(subject: &Subject, code: &str, trace: &Trace) -> Result<Picture
     );
     for (order, at) in (0..calls.len()).rev().enumerate() {
         let appears = picture.now + count(order) * 250;
-        let value = format!("= {}", calls[at].value);
-        let width = text_width(&value, text_size);
+        let value = returned(&calls[at], text_size, room);
         let place = [
-            corner[0] + layout.places[at][0] + (sizes[at].w - width) / 2 + text_size * 2,
-            corner[1] + layout.places[at][1] + box_height,
+            corner[0]
+                + layout.places[at][0]
+                + text_size * 3 / 4
+                + text_width(&labels[at], text_size),
+            corner[1] + layout.places[at][1] + text_top,
         ];
         let role = if at == 0 { Role::Accent } else { Role::Teal };
         picture.appear(
@@ -192,17 +196,17 @@ fn arrange(name: &str, calls: &[Call], room: [i32; 2]) -> Arranged {
 fn arrange_with(name: &str, calls: &[Call], room: [i32; 2], text_size: i32) -> Arranged {
     let labels: Vec<String> = calls
         .iter()
-        .map(|call| shorten(&said(name, call), text_size, room[0] / 2))
+        .map(|call| shorten(&said(name, call), text_size, room[0] / 3))
         .collect();
-    // Below each call there is a line for its value.
+    // Beside each call there is room for its value.
     let sizes: Vec<Size> = labels
         .iter()
         .zip(calls)
         .map(|(label, call)| {
-            let value = text_width(&call.value, text_size) + text_size;
+            let value = text_width(&returned(call, text_size, room), text_size);
             Size {
-                w: text_width(label, text_size).max(value) + text_size * 3 / 2,
-                h: text_size * 2 + share(text_size, TEXT_LINE),
+                w: text_width(label, text_size) + value + text_size * 3 / 2,
+                h: text_size * 2,
             }
         })
         .collect();
@@ -211,17 +215,29 @@ fn arrange_with(name: &str, calls: &[Call], room: [i32; 2], text_size: i32) -> A
         .enumerate()
         .filter_map(|(at, call)| call.parent.filter(|up| *up < at).map(|up| (up, at)))
         .collect();
-    let spacing = Spacing {
+    let spacing = |below| Spacing {
         beside: text_size / 2,
-        below: text_size * 3 / 4,
+        below,
     };
+    let close = text_size * 3 / 4;
+    let mut layout = layered(&sizes, &edges, spacing(close));
+    let rows = count(layout.layers.iter().max().map_or(0, |layer| layer + 1));
+    if rows > 1 && layout.size[1] < room[1] {
+        let free = (room[1] - rows * text_size * 2) / (rows - 1);
+        layout = layered(&sizes, &edges, spacing(free.clamp(close, text_size * 3)));
+    }
     Arranged {
         text_size,
-        layout: layered(&sizes, &edges, spacing),
+        layout,
         labels,
         sizes,
         edges,
     }
+}
+
+/// How the value is written after the call.
+fn returned(call: &Call, text_size: i32, room: [i32; 2]) -> String {
+    shorten(&format!(" = {}", call.value), text_size, room[0] / 3)
 }
 
 fn said(name: &str, call: &Call) -> String {
