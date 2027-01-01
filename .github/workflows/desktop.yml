@@ -51,9 +51,19 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.34.1
           echo "$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin" >> "$GITHUB_PATH"
+      - name: Let Lean run in its sandbox
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Use a library, a map and Lean (gate G2)
         if: runner.os == 'Linux'
         run: python3 check_atlas.py target/debug/grandmath --pictures lessons
+        env:
+          GRANDMATH_NEEDS_LEAN: 1
+      - name: Ask the assistant, with answers from a file (gate G3)
+        if: runner.os == 'Linux'
+        run: python3 check_assistant.py target/debug/grandmath --pictures lessons
         env:
           GRANDMATH_NEEDS_LEAN: 1
       - uses: actions/upload-artifact@v4

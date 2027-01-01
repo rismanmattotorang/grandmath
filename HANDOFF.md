@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 15:45 UTC. The assistant has a panel in the app; its window check is half written.*
+*Last update: 1 January 2027, 16:05 UTC. The assistant's window check is complete; the React stage inside the app is next.*
 
 ## Start here
 
@@ -19,7 +19,7 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## Decisions and standing rules
 
-- Phases 0 to 2 are in `main` (pull requests 1 to 8). **Ask the owner before merging phases 3 to 5**, each time. Merging is theirs to approve.
+- Phases 0 to 2 are in `main` (pull requests 1 to 8). Phases 3 to 5 may be merged once they are complete and every check is green (the owner, 1 January 2027).
 - Each phase is swept, then merged when every check is green.
 - Push often, also unfinished work, and say in this file what is unfinished. Never force-push.
 - The owner's local clone of `grandmath` should follow `main` at the end. The clones of the three Lean libraries next to it are never written to (rule 8).
@@ -39,19 +39,15 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 - **Paths, sliders, exercises and reviews in the desktop app** (`gm_panel`: `learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`). `check_lessons.py` opens a path, a topic and moves a slider; `check_atlas.py` opens an exercise, sees `sorry` refused and a proof accepted by Lean.
 
+- **The assistant in the app**, `desktop/gm_panel/src/assistant/`: nine jobs (`mod.rs`, `view.rs`), the work on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`), and in a lesson a hint for the learner's attempt and "explain it in your own words" (`study.rs`). `gm_desk` gives it an index and templates, also for `grandmath-cli ai draw`. `desktop/check_assistant.py` plays it in a real window with answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only): notice, key, explanation, stop, a proof into the file and one undo, an animation and a change, hint, explaining back.
+
 ## In progress
 
-The assistant in the app, `desktop/gm_panel/src/assistant/`:
-
-- Written and compiling: the panel with nine jobs (`mod.rs`, `view.rs`), the work behind them on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`). In a lesson: a hint for the learner's attempt, and "explain it in your own words" (`study.rs`).
-- Looked at in a window: the form, and that the notice comes before the first request. **Not yet tried in a window:** saving a key, an answer with links, stop, a proof put into the file with one undo, an animation and a change to it, hints in a lesson. `desktop/check_assistant.py` is where these belong. It reads a provider's answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only), so it needs no key. It is not in `.github/workflows/desktop.yml` yet.
-- Missing: "what changed" (A13) in the app, a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`.
-
-Done before it: the crate `gm_desk` gives the assistant an index to look things up in and templates to draw with; `grandmath-cli ai draw` uses it.
+`desktop/gm_web_host`, the React stage inside the app.
 
 ## Left to do
 
-1. Finish the assistant in the app, as above.
+1. "What changed" (A13) in the app, and a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`. Of the assistant's answers, find, long proof, test a guess, write in Lean, read a claim and plan a path were not looked at in a window.
 2. **`desktop/gm_web_host`:** the React stage inside the app with `wry`, closed to the network. Linux may open Studio in the browser instead.
 3. **`apps/studio/src-tauri`:** Studio as a small app (Tauri 2).
 4. **`gm_rust2lean`:** Rust through Charon and Aeneas at fixed commits (`GM-R2L-1` to `4`). Report unsupported Rust first.
@@ -61,6 +57,8 @@ Done before it: the crate `gm_desk` gives the assistant an index to look things 
 8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then ask the owner to merge.
 
 ### After the last phase
+
+From number 2 on this belongs to the work on Hybrid AI (models on the learner's own computer), which has a branch of its own built on this one.
 
 1. A final sweep from end to end: root causes first, then symptoms.
 2. New screenshots for the README, the website and the paper. All documents revised to match the app as built.

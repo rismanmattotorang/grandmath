@@ -2,12 +2,26 @@ import katex from "katex";
 import type { Measure } from "./frame.ts";
 
 /** A formula as HTML. TeX is rendered with trust off (`GM-SCENE-6`). */
-export function formulaHtml(tex: string): { html: string } | { fault: string } {
+export function formulaHtml(tex: string, displayMode = true): { html: string } | { fault: string } {
   try {
-    return { html: katex.renderToString(tex, { displayMode: true, output: "html", trust: false, strict: "ignore", maxExpand: 1000 }) };
+    return { html: katex.renderToString(tex, { displayMode, output: "html", trust: false, strict: "ignore", maxExpand: 1000 }) };
   } catch (error) {
     return { fault: error instanceof Error ? error.message : "it cannot be read" };
   }
+}
+
+/** Splits at dollar signs, as the desktop app does. One that has no partner is a dollar. */
+export function proseParts(text: string): readonly ({ words: string } | { tex: string })[] {
+  const parts: ({ words: string } | { tex: string })[] = [];
+  let rest = text;
+  for (;;) {
+    const start = rest.indexOf("$");
+    const end = start < 0 ? -1 : rest.indexOf("$", start + 1);
+    if (end <= start + 1) break;
+    parts.push({ words: rest.slice(0, start) }, { tex: rest.slice(start + 1, end) });
+    rest = rest.slice(end + 1);
+  }
+  return [...parts, { words: rest }];
 }
 
 const EM = 100;
