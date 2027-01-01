@@ -819,6 +819,8 @@ version = "0.1.0"
 dependencies = [
  "gm_ai",
  "gm_author",
+ "gm_compute",
+ "gm_explore",
  "gm_index",
  "gm_repos",
  "gm_scene",
@@ -840,6 +842,18 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.30",
  "wgpu",
+]
+
+[[package]]
+name = "gm_explore"
+version = "0.1.0"
+dependencies = [
+ "gm_author",
+ "gm_compute",
+ "gm_scene",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.30",
 ]
 
 [[package]]

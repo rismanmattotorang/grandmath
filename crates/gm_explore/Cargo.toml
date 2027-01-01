@@ -1,0 +1,20 @@
+[package]
+name = "gm_explore"
+description = "GrandMath's lessons as functions of numbers that the learner can change"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gm_author.workspace = true
+gm_compute.workspace = true
+gm_scene.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

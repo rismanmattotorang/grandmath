@@ -29,6 +29,8 @@
 /* The top of a formula is the top of its tallest sign, as in the native stage. */
 .gm-math, .gm-math .katex { line-height: 0; }
 .gm-math .katex { font-size: 1em; }
+/* Signs such as ≠ are two signs in a small box of their own, which needs its line back. */
+.gm-math .katex .katex-vbox { line-height: 1.2; }
 .gm-math .katex-display { margin: 0; text-align: left; }
 .gm-math .katex-display > .katex { text-align: left; }
 .gm-fault { color: #a33a15; font-size: 14px; line-height: 1.3; }
