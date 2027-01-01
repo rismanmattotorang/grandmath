@@ -27,7 +27,7 @@ pub struct Output {
 impl Output {
     pub fn ok(value: &Value) -> Self {
         Self {
-            text: cut(value.to_string()),
+            text: cut(value.to_string(), LONGEST_RESULT),
             is_error: false,
             mistake: None,
         }
@@ -35,15 +35,15 @@ impl Output {
 
     pub fn error(why: impl Into<String>) -> Self {
         Self {
-            text: cut(why.into()),
+            text: cut(why.into(), LONGEST_RESULT),
             is_error: true,
             mistake: None,
         }
     }
 }
 
-fn cut(text: String) -> String {
-    match text.char_indices().nth(LONGEST_RESULT) {
+pub(crate) fn cut(text: String, longest: usize) -> String {
+    match text.char_indices().nth(longest) {
         Some((end, _)) => format!("{}… (cut here; ask for less)", &text[..end]),
         None => text,
     }

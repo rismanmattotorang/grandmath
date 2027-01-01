@@ -14,12 +14,13 @@ use std::sync::Arc;
 
 use gm_ai::library::{Folder, Library};
 use gm_ai::{
-    Assistant, Desk, Ending, Event, KeyStore, Settings, StartError, SystemKeys, Transport, Web,
+    Assistant, Desk, Ending, Event, KeyStore, Settings, StartError, SystemKeys, Transport,
     block_on, mcp,
 };
 use gm_author::Provenance;
 use gm_desk::{Indexed, Templates, Tracer};
 use gm_index::IndexError;
+use gm_local::{Hybrid, Launch, LocalAi};
 use gm_verify::{Lean, Limits, Project, Sandbox};
 
 use options::Options;
@@ -27,7 +28,8 @@ use options::Options;
 const USAGE: &str = "\
 Set up:
   ai status                          provider, model, key and limits
-  ai use <provider> [<model>]        claude, openai or openrouter
+  ai use <provider> [<model>]        local, claude, openai, deepseek or openrouter
+  ai models [<provider>]             those that are good at mathematics
   ai accept <provider>               show what will be sent, and agree with --yes
   ai key set <provider>              read a key from standard input into the system keychain
   ai key remove <provider>
@@ -61,7 +63,7 @@ pub struct World {
     pub settings: Option<PathBuf>,
     pub records: Option<PathBuf>,
     pub keys: Box<dyn KeyStore>,
-    pub transport: Box<dyn Fn() -> Result<Arc<dyn Transport>, String>>,
+    pub transport: Box<dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>>,
 }
 
 impl World {
@@ -81,9 +83,10 @@ impl World {
             settings: folder.as_ref().map(|folder| folder.join("ai.json")),
             records: folder.map(|folder| folder.join("ai-records")),
             keys: Box::new(SystemKeys),
-            transport: Box::new(|| match Web::new() {
-                Ok(web) => Ok(Arc::new(web)),
-                Err(error) => Err(error.to_string()),
+            transport: Box::new(|settings| {
+                let launch = Launch::this_program().map_err(|error| error.to_string())?;
+                let local = Arc::new(LocalAi::new(settings.local.clone(), launch));
+                Ok(Arc::new(Hybrid::new(local)))
             }),
         }
     }
@@ -99,7 +102,7 @@ impl World {
     }
 
     fn assistant(&self, settings: &Settings) -> Result<Assistant, Problem> {
-        let transport = (self.transport)().map_err(Problem::other)?;
+        let transport = (self.transport)(settings).map_err(Problem::other)?;
         Assistant::ready(
             settings,
             self.keys.as_ref(),
@@ -190,6 +193,7 @@ fn run_with(
         }
         ["ai", "status"] => setup::status(world, output),
         ["ai", "use", rest @ ..] => setup::choose(world, rest, output),
+        ["ai", "models", rest @ ..] => setup::models(rest, output),
         ["ai", "accept", rest @ ..] => setup::accept(world, rest, output),
         ["ai", "key", rest @ ..] => setup::key(world, rest, input, output),
         ["ai", "effort", level] => setup::effort(world, level, output),

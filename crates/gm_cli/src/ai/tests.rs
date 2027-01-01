@@ -65,7 +65,7 @@ fn here(answer: Value) -> Here {
             settings: Some(folder.path().join("config/ai.json")),
             records: Some(folder.path().join("records")),
             keys: Box::new(Keys::default()),
-            transport: Box::new(move || Ok(transport.clone())),
+            transport: Box::new(move |_| Ok(transport.clone())),
         },
         folder,
         model,

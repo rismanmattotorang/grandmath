@@ -316,7 +316,7 @@ pub fn run(
     }
     let settings = world.load()?;
     let assistant = world.assistant(&settings)?;
-    let model = settings.model().unwrap_or_default().to_owned();
+    let model = settings.model().to_owned();
     let project = Project::open(&root).map_err(Problem::other)?;
     let library = Arc::new(searched(&project)?);
     let templates = Templates::new(Some(library.clone()), None);

@@ -13,7 +13,7 @@ const LONGEST_KEY: usize = 4_096;
 fn provider(name: &str) -> Result<ProviderId, Problem> {
     ProviderId::from_name(name).ok_or_else(|| {
         Problem::usage(format!(
-            "{name:?} is not a provider. Use claude, openai or openrouter."
+            "{name:?} is not a provider. Use local, claude, openai, deepseek or openrouter."
         ))
     })
 }
@@ -26,24 +26,28 @@ pub fn status(world: &World, output: &mut impl Write) -> Result<(), Problem> {
         } else {
             ' '
         };
-        let model = settings
-            .models
-            .get(&provider)
-            .map_or("no model", |model| model);
-        let agreed = if settings.accepted.contains(&provider) {
-            "notice accepted"
+        let model = settings.model_of(provider);
+        let line = if provider.is_local() {
+            format!(
+                "{mark} {:<11} {model}, needs no key and sends nothing",
+                provider.label()
+            )
         } else {
-            "notice not accepted"
+            let agreed = if settings.accepted.contains(&provider) {
+                "notice accepted"
+            } else {
+                "notice not accepted"
+            };
+            let key = match world.keys.get(provider) {
+                Ok(Some(_)) => "key stored".to_owned(),
+                Ok(None) => "no key".to_owned(),
+                Err(error) => error.to_string(),
+            };
+            format!("{mark} {:<11} {model}, {agreed}, {key}", provider.label())
         };
-        let key = match world.keys.get(provider) {
-            Ok(Some(_)) => "key stored".to_owned(),
-            Ok(None) => "no key".to_owned(),
-            Err(error) => error.to_string(),
-        };
-        let line = format!("{mark} {:<11} {model}, {agreed}, {key}", provider.label());
         writeln!(output, "{}", clean(&line))?;
     }
-    let limits = settings.limits;
+    let limits = settings.task_limits();
     writeln!(
         output,
         "\nEffort {}. Each task may use {} attempts, {} output tokens, {} requests and {} minutes.",
@@ -73,16 +77,46 @@ pub fn choose(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(
     settings
         .save(world.settings_file()?)
         .map_err(Problem::other)?;
-    match settings.model() {
-        Some(model) => writeln!(output, "{} with {}", provider.label(), clean(model))?,
-        None => writeln!(
-            output,
-            "{}. Choose a model too: grandmath-cli ai use {} <model>",
-            provider.label(),
-            provider.name()
-        )?,
+    Ok(writeln!(
+        output,
+        "{} with {}",
+        provider.label(),
+        clean(settings.model())
+    )?)
+}
+
+pub fn models(rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
+    let providers = match rest {
+        [] => ProviderId::ALL.to_vec(),
+        [name] => vec![provider(name)?],
+        _ => return Err(Problem::usage("Name one provider, or none.")),
+    };
+    for provider in providers {
+        if provider.is_local() {
+            writeln!(output, "Local AI: see grandmath-cli local\n")?;
+            continue;
+        }
+        writeln!(output, "{}", provider.label())?;
+        for model in gm_ai::cloud::models(provider) {
+            let price =
+                |micros: u64| format!("${}.{:02}", micros / 1_000_000, micros % 1_000_000 / 10_000);
+            writeln!(
+                output,
+                "  {:<28} {}\n  {:<28} {}; {} in and {} out for a million tokens",
+                model.id,
+                model.about,
+                "",
+                model.maths,
+                price(model.price.input),
+                price(model.price.output)
+            )?;
+        }
+        writeln!(output)?;
     }
-    Ok(())
+    Ok(writeln!(
+        output,
+        "Results are as reported on 1 January 2027, not measured by GrandMath."
+    )?)
 }
 
 pub fn accept(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
