@@ -4,6 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rayon::prelude::*;
+
 use crate::library::{Declaration, Library, ModuleId};
 use crate::scan::{self, Excerpt};
 use crate::{IndexError, files};
@@ -29,15 +31,34 @@ impl Library {
     /// names. Only modules that it can see through its imports count. Nothing for one whose
     /// file has changed since the index was made.
     pub fn uses(&self, declarations: &[Declaration]) -> Result<Vec<Option<Uses>>, IndexError> {
-        let mut texts = Vec::with_capacity(declarations.len());
-        for declaration in declarations {
-            let text = files::read(self.folder(), self.module_path(declaration.module))?;
-            let excerpt = scan::excerpt(&text, declaration.line);
-            texts.push(excerpt.map(|excerpt| {
-                let opened = opened_before(&text, declaration.line);
-                let written = written(&declaration.name, &excerpt, &opened);
-                (excerpt, written)
-            }));
+        // Together by module, so that each file is read and scanned once.
+        let mut modules: HashMap<ModuleId, Vec<usize>> = HashMap::new();
+        for (at, declaration) in declarations.iter().enumerate() {
+            modules.entry(declaration.module).or_default().push(at);
+        }
+        let modules: Vec<(ModuleId, Vec<usize>)> = modules.into_iter().collect();
+        let read = modules
+            .par_iter()
+            .map(|(module, places)| {
+                let text = files::read(self.folder(), self.module_path(*module))?;
+                let lines: Vec<u32> = places.iter().map(|at| declarations[*at].line).collect();
+                let excerpts = scan::excerpts(&text, &lines);
+                let texts = places.iter().zip(excerpts).map(|(at, excerpt)| {
+                    let declaration = &declarations[*at];
+                    let text = excerpt.map(|excerpt| {
+                        let opened = opened_before(&text, declaration.line);
+                        let written = written(&declaration.name, &excerpt, &opened);
+                        (excerpt, written)
+                    });
+                    (*at, text)
+                });
+                Ok(texts.collect())
+            })
+            .collect::<Result<Vec<Vec<_>>, IndexError>>()?;
+        let mut texts: Vec<Option<(Excerpt, Vec<Written>)>> = Vec::new();
+        texts.resize_with(declarations.len(), || None);
+        for (at, text) in read.into_iter().flatten() {
+            texts[at] = text;
         }
         let wanted: HashSet<&str> = texts
             .iter()
@@ -49,16 +70,17 @@ impl Library {
         let found = self.names.find_all(&wanted);
         // One search through the whole library answers for all; what differs is what each
         // module can see.
-        let mut visible: HashMap<ModuleId, HashSet<ModuleId>> = HashMap::new();
+        let visible: HashMap<ModuleId, HashSet<ModuleId>> = modules
+            .par_iter()
+            .map(|(module, _)| (*module, self.closure(*module)))
+            .collect();
         let mut result = Vec::with_capacity(texts.len());
         for (declaration, text) in declarations.iter().zip(&texts) {
             let Some((excerpt, written)) = text else {
                 result.push(None);
                 continue;
             };
-            let visible = visible
-                .entry(declaration.module)
-                .or_insert_with(|| self.closure(declaration.module));
+            let visible = &visible[&declaration.module];
             let mut uses = Uses {
                 excerpt: excerpt.clone(),
                 in_statement: Vec::new(),

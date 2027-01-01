@@ -8,6 +8,7 @@ members = [
     "crates/gm_desk",
     "crates/gm_explore",
     "crates/gm_extract",
+    "crates/gm_graph",
     "crates/gm_index",
     "crates/gm_layout",
     "crates/gm_lean",
@@ -37,6 +38,7 @@ gm_compute = { path = "crates/gm_compute" }
 gm_desk = { path = "crates/gm_desk" }
 gm_explore = { path = "crates/gm_explore" }
 gm_extract = { path = "crates/gm_extract" }
+gm_graph = { path = "crates/gm_graph" }
 gm_index = { path = "crates/gm_index" }
 gm_layout = { path = "crates/gm_layout" }
 gm_learn = { path = "crates/gm_learn" }
