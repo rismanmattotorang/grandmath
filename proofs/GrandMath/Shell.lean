@@ -11,7 +11,7 @@ def Prog.trace {Eff : Type} {I : Eff → Prop} (host : Eff → Nat) : Prog Eff I
   | .done => []
   | .call e _ k => e :: (k (host e)).trace host
 
-/-- Theorem 4: an effect outside the import list never occurs, whatever the program
+/-- An effect outside the import list never occurs, whatever the program
 and whatever the host answers. -/
 theorem effect_confined {Eff : Type} {I : Eff → Prop} (host : Eff → Nat) (p : Prog Eff I)
     (d : Eff) (absent : ¬ I d) : d ∉ p.trace host := by
@@ -25,7 +25,7 @@ theorem effect_confined {Eff : Type} {I : Eff → Prop} (host : Eff → Nat) (p 
 def conflicts (patched : List String) (upstream : List String) : List String :=
   patched.filter (· ∈ upstream)
 
-/-- Theorem 5: an overlay that edits no upstream file has no textual conflict, and
+/-- An overlay that edits no upstream file has no textual conflict, and
 a smaller patch set never has more conflicts. -/
 theorem overlay_conflict_free (U : List String) : conflicts [] U = [] := rfl
 
