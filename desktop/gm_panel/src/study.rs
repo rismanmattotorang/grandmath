@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gm_ai::cases::{Exercise, Hint, Learned, Tutor};
-use gm_compute::Dispatcher;
 use gm_explore::{Exploration, ExploreError, Setting};
 use gm_learn::{Grade, Topic};
 use gm_scene::Scene;
@@ -52,7 +51,7 @@ impl Subject {
 
     pub fn scene(self) -> Result<Scene, ExploreError> {
         self.lesson
-            .scene(&BTreeMap::new(), &Dispatcher::processor())
+            .scene(&BTreeMap::new(), crate::device::devices())
     }
 }
 
@@ -155,7 +154,7 @@ impl Study {
         }
         let chosen = self.chosen.clone();
         let making =
-            cx.background_spawn(async move { lesson.scene(&chosen, &Dispatcher::processor()) });
+            cx.background_spawn(async move { lesson.scene(&chosen, crate::device::devices()) });
         // A newer number replaces this one.
         self.making = cx.spawn(async move |this, cx| {
             let made = making.await;

@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 21:25 UTC. What changed and long proofs are in the app; the PJRT experiment and moving the Zed version are next.*
+*Last update: 1 January 2027, 21:40 UTC. Being added now: the editor parts that the specification promises and the window lacks (file tree, find, go to file and line, command palette, terminal, problems).*
 
 ## Start here
 
@@ -54,8 +54,9 @@ Of the window, a screen reader still finds six buttons without a name in the tab
 3. **`apps/studio/src-tauri`** is built: Studio in a window of its own, with a scene named at the start and a command to save a scene. `check_app.py` looks at it on Linux.
 4. **`crates/gm_rust2lean`** is built, with `desktop/gm_panel/src/rust.rs`, `grandmath-cli rust` and `spec/rust_to_lean.py`. The real Charon and Aeneas were run here on Linux. That Lean accepts the translation is checked only in the job `rust-to-lean`, because Mathlib's files cannot be downloaded in every sandbox. Open: running a translated function on sample numbers (`T-recursion`).
 5. **The scene editor** is built (`apps/studio/src/Editor.tsx`, `edit.ts`), with unit tests and `test/editor.e2e.mjs` in a real browser.
-6. **Phase 5:** the PJRT experiment, `xtask zed-bump`.
-7. **Documents:** `SPECS.md` (surfaces, `wgpu` instead of CubeCL as a decision row, `gm_explore`, `gm_learn`, `gm_wasm`, and path B, whose proof has no finite checks), the boxes of `ROADMAP.md`, the map in `CLAUDE.md`, `LICENSING.md`, `deny.toml` for the new dependencies, and a CI job that runs the graphics tests with lavapipe.
+6. **Phase 5:** done. The PJRT experiment gave equal bits and no gain on a processor (`research/pjrt_experiment.py`), so no such backend ships. `desktop/zed_bump.py` moves the Zed commit. Nobody has tried a TPU, or a real graphics card on Linux.
+   **Open gap:** the window has no file tree, find, go to file, go to line, command palette, terminal or list of problems, though section 4.2 of the specification keeps them. They are linked from Zed next, in `desktop/grandmath/src/main.rs`.
+7. **Documents:** `SPECS.md` (surfaces, `wgpu` instead of CubeCL as a decision row, `gm_explore`, `gm_learn`, `gm_wasm`, and path B, whose proof has no finite checks), the boxes of `ROADMAP.md`, the map in `CLAUDE.md`, `LICENSING.md`.
 8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then ask the owner to merge.
 
 ### After the last phase

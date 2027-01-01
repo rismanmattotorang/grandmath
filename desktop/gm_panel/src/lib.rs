@@ -6,6 +6,7 @@ mod atlas;
 mod catalog;
 mod changes;
 mod declaration;
+mod device;
 mod exercise;
 pub mod lean;
 mod learner;
@@ -117,6 +118,7 @@ pub fn init(cx: &mut App) {
     })
     .detach();
     update::tidy(cx);
+    device::prepare(cx);
     reach::bind_keys(cx);
     atlas::bind_keys(cx);
     stage::bind_keys(cx);
