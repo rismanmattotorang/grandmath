@@ -75,7 +75,7 @@ theorem decs_encs (xs : List Doc) (f : Nat) (r : List Tok) (h : sizes xs ≤ f) 
       simp [encs, decs, List.append_assoc, h1, h2]
 end
 
-/-- Theorem 6: decoding inverts encoding. -/
+/-- Decoding inverts encoding. -/
 theorem round_trip (d : Doc) : dec (size d) (enc d) = some (d, []) := by
   simpa using dec_enc d (size d) [] (Nat.le_refl _)
 
@@ -111,7 +111,7 @@ theorem leavesF_append {α : Type} (a b : List (Tree α)) :
 def openCluster {α : Type} (budget : Nat) (pre cs post : List (Tree α)) : List (Tree α) :=
   if (pre ++ cs ++ post).length ≤ budget then pre ++ cs ++ post else pre ++ [.node cs] ++ post
 
-/-- Theorem 7: opening a cluster keeps the front within budget and keeps every
+/-- Opening a cluster keeps the front within budget and keeps every
 declaration represented exactly once, in order. -/
 theorem lod_invariant {α : Type} (budget : Nat) (pre cs post : List (Tree α))
     (h : (pre ++ [Tree.node cs] ++ post).length ≤ budget) :

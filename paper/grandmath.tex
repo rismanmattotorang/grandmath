@@ -1,0 +1,652 @@
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,array,cite,url,xcolor,graphicx,listings}
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+\definecolor{board}{HTML}{0E3B34}\definecolor{chalk}{HTML}{F4F7F2}
+\definecolor{mari}{HTML}{FFB627}\definecolor{marid}{HTML}{B87400}
+\definecolor{rustc}{HTML}{D9542B}\definecolor{teal}{HTML}{2A8C82}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={GrandMath: Design of an IDE That Turns Lean and Rust Code into Mathematical Animation},pdfauthor={Gaussian R\&D Team}}
+\theoremstyle{plain}\newtheorem{theorem}{Theorem}\newtheorem{proposition}[theorem]{Proposition}\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}\newtheorem{problem}{Problem}\newtheorem{hypothesis}{Hypothesis}
+\newcommand{\lean}[1]{\texttt{\small #1}}
+\newcommand{\id}[1]{\texttt{\small #1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\tikzset{
+  every node/.style={font=\sffamily\scriptsize},
+  box/.style={draw=board,fill=chalk,rounded corners=1.5pt,align=center,minimum height=6mm,inner sep=2.5pt,line width=.5pt},
+  dark/.style={box,fill=board,text=chalk}, hot/.style={box,draw=marid,fill=mari!35},
+  tealb/.style={box,draw=teal,fill=teal!12}, rustb/.style={box,draw=rustc,fill=rustc!10},
+  flow/.style={-{Stealth[length=1.6mm]},draw=board,line width=.6pt},
+  zone/.style={draw=board!45,dashed,rounded corners=3pt,line width=.4pt,inner sep=4pt},
+  note/.style={font=\sffamily\scriptsize,text=board!85,align=center}}
+\lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,breaklines=true,belowcaptionskip=5pt,frame=b,framerule=.3pt,rulecolor=\color{board!50},xleftmargin=2pt,xrightmargin=2pt,
+ literate={∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {→}{{$\to$}}1 {≤}{{$\le$}}1 {∈}{{$\in$}}1 {∧}{{$\wedge$}}1 {¬}{{$\neg$}}1 {·}{{$\cdot$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {▸}{{$\triangleright$}}1}
+\begin{document}
+\title{GrandMath: Design of an IDE That Turns\\Lean and Rust Code into Mathematical Animation}
+\author{\IEEEauthorblockN{Gaussian R\&D Team}\IEEEauthorblockA{Gaussian.id, Indonesia\\\url{https://gaussian.id}}%
+\thanks{Technical report, version 1.0, 1 January 2027. Gaussian.id describes itself as the number one digital twin company in Indonesia. Specification, proofs and measurement scripts:~\cite{repo}.}}
+\raggedbottom\makeatletter\setlength{\@fptop}{0pt}\makeatother
+\maketitle
+
+\begin{abstract}
+Large libraries of machine-checked mathematics now exist, but they are written for a proof checker and not for a person who wants to learn. This report presents the design of GrandMath, a desktop development environment built from the Zed editor that turns Lean and Rust code into animations a learner can play, scrub and edit. Each architectural decision is stated as a problem with a hypothesis, and is then proved, measured, or listed as an open assumption. Nineteen design results are checked by Lean~4.34.1 without unproved steps. Measurements cover the Zed source (241 workspace crates), three months of its history (1,179 commits) and two pilot libraries that together hold 479,583 Lean modules. The results support an overlay that links Zed without editing it, one integer-valued scene format drawn by a native and a React renderer, cluster-based drawing within a fixed node budget, and a proof gate that does not trust the language model. Measurement also refuted one hypothesis about dependency order and changed the design. The application has not been built; we state which claims depend on that and give the gate that will test each one.
+\end{abstract}
+\begin{IEEEkeywords}
+Lean~4, Rust, integrated development environment, mathematical animation, formal verification, scene description, Zed, GPUI, mathematics education
+\end{IEEEkeywords}
+
+\section{Introduction}
+A person who returns to mathematics after some years rarely lacks material. What is missing is a way back in: a picture that moves, something to change, and a short path from the picture to the precise statement. Formal libraries could provide the last step. Lean~\cite{lean4} and its library mathlib~\cite{mathlib} make definitions and proofs executable and searchable, and recent releases have added formal text on a scale no reader can survey. Two of these are our pilots: an anonymous library with claimed results for $\mathrm{GL}_n$ over number fields~\cite{gln}, and OpenAI's repository of manuscripts and formalizations~\cite{openaimath}.
+
+GrandMath connects the two ends. It is a desktop IDE, built from Zed~\cite{zed}, in which a Lean declaration or a Rust function becomes an animated scene next to its source. The learner meets the picture first, the idea second and the formal statement last, and can edit at every stage.
+
+\subsection{Contributions}
+\begin{itemize}
+\item An architecture in which Lean and Rust sources reach one scene format and two renderers (Section~\ref{sec:arch}).
+\item A design method that sorts every claim into \emph{proved}, \emph{measured} or \emph{assumed}, with proofs checked in Lean (Sections~\ref{sec:method}, \ref{sec:shell}--\ref{sec:compute}).
+\item Measurements of Zed's crate graph and change rate, and of the import graphs of both pilots (Section~\ref{sec:measure}).
+\item A specification, a scene schema with a reference evaluator, and a gated roadmap (Appendices~\ref{app:spec}--\ref{app:proof}).
+\end{itemize}
+
+\subsection{Scope of the claims}
+This is a design report. We have run the extractor, the evaluators, the proofs and the measurements described here. We have not built the application, so statements about its frame rate, start-up time and effect on learning are targets. We also make no claim about the truth of the theorems in the pilot libraries.
+
+\section{Background and Related Work}\label{sec:related}
+\textbf{Proof interfaces.} Lean's extensible interface lets a proof author attach interactive widgets to a goal~\cite{widgets}. Widgets live inside an editor's information view and follow the cursor; GrandMath adds a timeline and scenes that outlive the cursor position. Kambhamettu et al.\ ground written proofs in Lean so that readers can step through them, and report better comprehension answers in a study with 16 participants~\cite{explorable}.
+
+\textbf{From Rust to Lean.} Charon extracts an analysable form of Rust programs~\cite{charon}, and Aeneas translates it to a pure functional model~\cite{aeneas}. The route is used at scale: the SymCrypt effort reports 237,160 lines of Lean covering 16.7 thousand lines of Rust~\cite{symcrypt}. An independent experience report names toolchain drift and extraction limits as practical obstacles~\cite{rust2lean}; Section~\ref{sec:tool} meets the first of these.
+
+\textbf{Generated animation.} Language models can write animation code, but runnable code is not the same as a correct picture. ManiBench names the failure \emph{visual-logic drift}~\cite{manibench}, PRISM reports an average 41\% drop from execution success to spatial correctness~\cite{prism}, and rendering in the loop helps~\cite{manimtrainer}. We therefore constrain the model to a checked data format instead of free code.
+
+\textbf{Does animation teach?} Two meta-analyses find a small average benefit over static graphics: $g=0.226$ over 140 comparisons~\cite{berney} and $g=0.23$~\cite{castro}. A 2026 study with 100 undergraduates reports a larger gain for generated animations over slides, $d=0.67$~\cite{llm2manim}. Animation alone is thus a weak lever. GrandMath adds prediction questions and editing, and treats their benefit as a hypothesis to test.
+
+\textbf{What a checked proof means.} A kernel confirms that a proof establishes a formal statement. It does not confirm that the statement says what its author meant~\cite{survey,lost,faults}. This limit shapes our trust labels (Section~\ref{sec:trust}).
+
+\section{Method}\label{sec:method}
+Every decision follows four steps: state the problem; give a hypothesis that could be false; support it; record what remains open. Support has three kinds, shown in Table~\ref{tab:kinds}. We keep them apart because a theorem about a model says nothing about software until the model matches the software.
+
+\begin{table}[t]\caption{Three Kinds of Support}\label{tab:kinds}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lYY@{}}\toprule
+Kind & Evidence & Weakness\\\midrule
+Proved & Theorem checked by Lean & True of the model only\\
+Measured & Script and data in the repository & True of one machine or commit\\
+Assumed & Named hypothesis with a test & May be false\\\bottomrule
+\end{tabularx}\end{table}
+
+The proofs use Lean's core library only. They rely on no axiom beyond \lean{propext}, \lean{Quot.sound} and \lean{Classical.choice}, and contain no \lean{sorry}. In the text each theorem carries a short proof and its Lean name. Table~\ref{tab:summary} collects them with their assumptions.
+
+\section{Measurements of the Base Systems}\label{sec:measure}
+\subsection{Zed}
+We analysed Zed 1.36.0 at commit \id{a83ce671}. It has 241 workspace crates with 2,011 internal dependency edges and 1.69 million lines of Rust. Its user interface framework, GPUI~\cite{gpui}, moved to its own Apache-2.0 repository in December 2026. Most Zed crates, including \id{workspace} and \id{editor}, are GPL-3.0-or-later. Consequently GrandMath's own code can be MIT, while the linked desktop application is distributed under the GPL.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=.76\columnwidth,scale only axis=false,height=4.3cm,xmin=0,xmax=285,bar width=8pt,enlarge y limits=.2,
+ symbolic y coords={Editor core only,GrandMath roots,Zed application,All crates},ytick=data,
+ y tick label style={font=\sffamily\scriptsize,align=right},x tick label style={font=\sffamily\scriptsize},
+ xlabel={Workspace crates},xlabel style={font=\sffamily\scriptsize},axis line style={board!60},tick style={board!60},
+ axis x line*=bottom,axis y line*=left,nodes near coords,every node near coord/.style={font=\sffamily\scriptsize,text=board}]
+\addplot[fill=teal!70,draw=board] coordinates {(141,{Editor core only}) (164,{GrandMath roots}) (222,{Zed application}) (241,{All crates})};
+\end{axis}\end{tikzpicture}
+\caption{Size of dependency closures in Zed 1.36.0. ``Editor core only'' leaves out the agent, language-model, Git and Vim crates.}\label{fig:closure}\end{figure}
+
+\subsection{Pilot libraries}
+We streamed both repositories, parsed every module header and built the import graph (Table~\ref{tab:pilots}). Declaration counts come from a lexical pattern and are estimates. Both graphs are acyclic. Both pilots pin Lean~4.34.1.
+
+\begin{table}[t]\caption{Import Graphs of the Pilot Libraries}\label{tab:pilots}\centering\footnotesize
+\begin{tabular}{@{}lrr@{}}\toprule
+ & gln~\cite{gln} & openai/math~\cite{openaimath}\\\midrule
+Modules & 129,497 & 350,086\\
+Internal imports & 344,046 & 1,014,164\\
+Lines of Lean & 18,202,147 & 65,756,208\\
+Theorems and lemmas (est.) & 1.20 M & 4.98 M\\
+Longest import chain & 289 & 451\\
+Widest layer & 4,076 & 13,672\\
+Most importers of one module & 2,561 & 3,646\\\bottomrule
+\end{tabular}\end{table}
+
+These numbers rule out two simple designs. Checking a whole library on a laptop is impractical: one published reproduction of a much smaller development needed 3\,h\,47\,min for the sandboxed check alone~\cite{recheck}. Drawing a whole graph is pointless: a screen 3,000 pixels wide gives a layer of 13,672 modules less than a quarter of a pixel each.
+
+\section{Architecture}\label{sec:arch}
+Fig.~\ref{fig:arch} shows the system. Two crates link Zed and are distributed under the GPL. Every other component is MIT. Everything below the renderers runs without a display, so the command-line tool and the standalone Studio use it as well. Fig.~\ref{fig:routes} shows the two routes from code to picture. They meet in one document, the \emph{scene}.
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}
+\node[dark,minimum width=32mm] (app) at (.3,0) {\textbf{grandmath}\\start-up, brand, settings};
+\node[dark,minimum width=32mm,right=6mm of app] (panel) {\textbf{gm\_panel}\\stage, atlas, lens, jobs};
+\node[box,minimum width=60mm,right=8mm of panel] (zed) {\textbf{Zed crates, pinned commit}\\workspace, editor, project, lsp, terminal, git, agent};
+\node[tealb,minimum width=30mm] (native) at (.2,-1.65) {\textbf{gm\_native}\\GPUI painter};
+\node[tealb,minimum width=30mm,right=6mm of native] (webh) {\textbf{gm\_web\_host}\\webview bridge};
+\node[tealb,minimum width=30mm,right=6mm of webh] (stage) {\textbf{packages/stage}\\React, Nivo, three.js};
+\node[tealb,minimum width=30mm,right=6mm of stage] (studio) {\textbf{apps/studio}\\Tauri shell};
+\node[hot,minimum width=138mm] (scene) at (5.6,-2.9) {\textbf{gm\_scene}: scene format v1, checker, integer evaluator};
+\node[box,minimum width=24.4mm] (author) at (-.08,-4.15) {\textbf{gm\_author}\\templates};
+\node[box,minimum width=24.4mm,right=4mm of author] (index) {\textbf{gm\_index}\\scan, store, search};
+\node[box,minimum width=24.4mm,right=4mm of index] (layout) {\textbf{gm\_layout}\\layers, clusters};
+\node[box,minimum width=24.4mm,right=4mm of layout] (comp) {\textbf{gm\_compute}\\CPU, GPU, plug-ins};
+\node[box,minimum width=24.4mm,right=4mm of comp] (ai) {\textbf{gm\_ai}\\providers, budgets};
+\node[rustb,minimum width=32mm] (repos) at (.3,-5.5) {\textbf{gm\_repos}\\clone, verify, swap};
+\node[rustb,minimum width=32mm,right=3.3mm of repos] (r2l) {\textbf{gm\_rust2lean}\\Charon, Aeneas};
+\node[rustb,minimum width=32mm,right=3.3mm of r2l] (ext) {\textbf{gm\_extract}\\one process per toolchain};
+\node[rustb,minimum width=32mm,right=3.3mm of ext] (ver) {\textbf{gm\_verify}\\proof gate};
+\draw[flow] (app)--(panel); \draw[flow] (panel)--(zed);
+\draw[flow] (panel.south)-- ++(0,-2.5mm) -| (native.north);
+\draw[flow] (panel.south)-- ++(0,-2.5mm) -| (webh.north);
+\draw[flow] (webh)--(stage); \draw[flow] (studio)--(stage);
+\draw[flow] (native.south)--(native.south|-scene.north);
+\draw[flow] (stage.south)--(stage.south|-scene.north);
+\draw[flow] (author.north)--(author.north|-scene.south);
+\draw[flow] (layout.north)--(layout.north|-scene.south);
+\draw[flow] (ai.north)--(ai.north|-scene.south);
+\draw[flow] (author)--(index); \draw[flow] (layout)--(index); \draw[flow] (layout)--(comp);
+\draw[flow] (ext.north)-- ++(0,2.5mm) -| (index.south);
+\draw[flow] (r2l)--(ext); \draw[flow] (ver)--(ext); \draw[flow] (r2l)--(repos);
+\draw[flow] (ai.south)--(ai.south|-ver.north);
+\begin{scope}[on background layer]
+\node[zone,fit=(app)(zed),label={[note,anchor=south west]north west:GPL-3.0-or-later when linked}] {};
+\node[zone,fit=(native)(studio)(scene)(author)(ai)(repos)(ver),label={[note,anchor=north west]south west:MIT, links no Zed GPL code}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{GrandMath components. Arrows point from a component to what it uses or writes. Green components draw scenes, orange components touch untrusted code.}\label{fig:arch}\end{figure*}
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[node distance=5mm]
+\node[tealb,minimum width=22mm] (lean) at (0,0) {\textbf{Lean library}\\gln, openai/math};
+\node[box,minimum width=23mm,right=of lean] (env) {\textbf{Compiled module}\\Lean environment};
+\node[box,minimum width=23mm,right=of env] (json) {\textbf{JSON lines}\\types, uses, docs};
+\node[box,minimum width=23mm,right=of json] (rs) {\textbf{Rust}\\index, layout, author};
+\node[hot,minimum width=20mm,right=of rs] (sc) {\textbf{Scene v1}};
+\node[tealb,minimum width=23mm,above right=0mm and 6mm of sc] (nat) {\textbf{Native stage}\\GPUI};
+\node[tealb,minimum width=23mm,below right=0mm and 6mm of sc] (rea) {\textbf{React stage}\\IDE, Studio, browser};
+\node[rustb,minimum width=22mm,below=8mm of lean] (rust) {\textbf{Rust program}};
+\node[box,minimum width=23mm,right=of rust] (ch) {\textbf{Charon}\\LLBC};
+\node[box,minimum width=23mm,right=of ch] (ae) {\textbf{Aeneas}\\Lean functions};
+\node[box,minimum width=23mm,right=of ae] (sp) {\textbf{Learner}\\specification, proof};
+\draw[flow] (lean)--(env);\draw[flow] (env)--(json);\draw[flow] (json)--(rs);\draw[flow] (rs)--(sc);
+\draw[flow] (sc.north)|-(nat.west);\draw[flow] (sc.south)|-(rea.west);
+\draw[flow] (rust)--(ch);\draw[flow] (ch)--(ae);\draw[flow] (ae)--(sp);
+\draw[flow] (sp.north)-- ++(0,3.5mm) -| (env.south);
+\end{tikzpicture}
+\caption{Two routes, one scene. Rust without a Lean counterpart is translated first, then follows the Lean route from the compiled module onward.}\label{fig:routes}\end{figure*}
+
+\section{The Shell}\label{sec:shell}
+\subsection{Extension, fork or overlay}
+\begin{problem}Which form of derivation from Zed gives GrandMath a drawing surface inside the editor at the lowest upkeep?\end{problem}
+\begin{hypothesis}An extension cannot provide the surface, and a program that links Zed's crates without editing them avoids the merge work of a fork.\end{hypothesis}
+
+Model an extension as a program whose only effects are calls to imported functions, which is how a WebAssembly component runs. Let $I$ be the set of imports, and let $\mathrm{tr}_h(p)$ be the effects that program $p$ performs when the host answers by $h$.
+
+\begin{theorem}[Confinement, \lean{effect\_confined}]\label{th:conf}For every program $p$, host $h$ and effect $d\notin I$, $d\notin \mathrm{tr}_h(p)$.\end{theorem}
+\begin{proof}By induction on $p$. A finished program has no effects. If $p$ calls $e$ and continues with $p'$, then $e\in I$, so $e\ne d$, and $d\notin\mathrm{tr}_h(p')$ by the induction hypothesis.\end{proof}
+
+We read the interface file of Zed's extension API 0.8.0. Its imports cover processes, downloads, HTTP, GitHub releases, Node packages, settings and worktrees. None draws or opens a panel. By Theorem~\ref{th:conf} no extension can show a stage inside Zed. An extension may start a process, so a small one can launch Studio for people who keep stock Zed.
+
+Now let $P$ be the set of upstream files edited downstream and $U$ the set changed upstream. Files that need a manual merge lie in $P\cap U$.
+
+\begin{theorem}[Overlay, \lean{conflicts\_mono}]\label{th:over}If $P=\varnothing$ there are no textual conflicts. If $P\subseteq Q$ then $|P\cap U|\le|Q\cap U|$.\end{theorem}
+\begin{proof}Both follow from monotonicity of intersection.\end{proof}
+
+The statement is simple; its weight comes from measurement. A fork that rebrands and trims Zed edits at least its start-up files, manifests, title bar, paths and release names. Between 29 September and 29 December 2026, 142 of 1,179 upstream commits (12.0\%) touched one of eight such files, about eleven a week. An overlay avoids all of these (Fig.~\ref{fig:overlay}).
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\node[note] at (1.75,2.75) {\textbf{In-tree fork}}; \node[note] at (6.3,2.75) {\textbf{Overlay}};
+\node[box,minimum width=32mm,minimum height=20mm] (f) at (1.75,1.35) {};
+\node[rustb,minimum width=12mm] (e1) at (1.0,1.85) {edit};\node[rustb,minimum width=12mm] (e2) at (2.5,1.85) {edit};
+\node at (1.75,1.0) {Zed tree};
+\node[tealb,minimum width=32mm] (ov) at (6.3,2.05) {\textbf{grandmath} binary};
+\node[box,minimum width=32mm,minimum height=9mm] (z) at (6.3,.8) {Zed tree, pinned,\\unedited};
+\draw[flow] (ov)--node[right,note]{links}(z);
+\node[box,minimum width=20mm] (u1) at (1.75,-.55) {upstream};\node[box,minimum width=20mm] (u2) at (6.3,-.55) {upstream};
+\draw[flow,draw=rustc] (u1)--node[right,note,text=rustc]{merge by hand}(f);
+\draw[flow,draw=teal] (u2)--node[right,note,text=teal]{move the pin}(z);
+\end{tikzpicture}
+\caption{Where upstream changes meet our own. The overlay has no file in common with upstream, so updates are pin changes followed by a build.}\label{fig:overlay}\end{figure}
+
+\emph{What stays open.} Theorem~\ref{th:over} concerns text. An interface change upstream can still break our build, and nobody has yet shown that Zed's crates link from outside their workspace. Three findings in the source reduce the risk: panels and items are public traits, \id{add\_panel} and \id{register\_serializable\_item} are public, and \id{set\_custom\_data\_dir} separates our data from an installed Zed. Gate~G0 tests the rest before any other shell work.
+
+\subsection{What to keep}
+\begin{problem}Given the components a learner needs, which crates must be built?\end{problem}
+For a dependency relation $E$ and roots $R$, let $\mathrm{cl}(R)=\{x:\exists r\in R,\ r\to^{*}x\}$.
+\begin{theorem}[Least closure, \lean{closure\_least}]\label{th:cl}$\mathrm{cl}(R)$ contains $R$, is closed under $E$, and is contained in every closed set that contains $R$.\end{theorem}
+\begin{proof}Reflexivity gives the first claim and transitivity the second. For the third, let $S\supseteq R$ be closed and $r\to^{*}x$. Induction along the path keeps each crate in $S$.\end{proof}
+So the kept set is determined once the roots are chosen, and it is computed in time linear in crates and edges. For our 22 roots it has 164 crates, 58 fewer than the Zed application (Fig.~\ref{fig:closure}). In lines of code the reduction is smaller, from 1.60 to 1.38 million, because the editor and project layers are large and stay. Minimal is not the same as small, and we claim only the first.
+
+\subsection{Toolchains}\label{sec:tool}
+Both pilots use Lean 4.34.1; Aeneas uses 4.38.0-rc2. A compiled Lean module loads only in the version that wrote it, so one process can serve one version. GrandMath therefore runs one extractor process per distinct toolchain, which is also the least possible number, and passes only JSON between them.
+
+\section{The Scene}\label{sec:scene}
+\begin{problem}How can two renderers, in different languages, show the same animation without drift or loss?\end{problem}
+\begin{hypothesis}It suffices that the document is lossless, that state is a function of time, and that evaluation uses integers.\end{hypothesis}
+
+A scene holds nodes, tracks and steps. Lengths are in thousandths of a unit and time in ticks of one millisecond. Its abstract form is a tree of integers, strings and lists.
+
+\begin{theorem}[Round trip, \lean{round\_trip}, \lean{enc\_injective}]\label{th:rt}Decoding an encoded document returns the document. Hence two documents with equal encodings are equal.\end{theorem}
+\begin{proof}Lists are encoded with their length. By mutual induction on documents and lists, $\mathrm{dec}(\mathrm{enc}(d)\,{+\!\!+}\,r)=(d,r)$ for every remainder $r$; take $r$ empty. Injectivity follows by applying the decoder to both sides.\end{proof}
+A content hash of the encoding thus identifies a scene up to hash collisions, which makes caching safe.
+
+Let $e_1,\dots,e_n$ be state changes sorted by tick, and let $\mathrm{seek}(t)$ apply, from the initial state, every change with tick at most $t$.
+\begin{theorem}[Playing equals seeking, \lean{play\_eq\_seek}]\label{th:seek}For $t\le u$, applying the changes with ticks in $(t,u]$ to $\mathrm{seek}(t)$ gives $\mathrm{seek}(u)$.\end{theorem}
+\begin{proof}Because the list is sorted, the changes up to $u$ are those up to $t$ followed by those in $(t,u]$. A left fold over a concatenation is the fold over the second part started from the result of the first.\end{proof}
+Scrubbing, pausing and dropping frames therefore cannot change what the learner sees at a given tick (Fig.~\ref{fig:seek}). Playing clips in sequence is associative with the empty clip as unit (\lean{seq\_assoc}, \lean{seq\_unit}), so nested lessons can be flattened.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[x=.84cm]
+\draw[board,line width=.8pt] (0,0)--(9.4,0);
+\foreach \x in {.8,1.9,3.1,4.9,6.2,7.1,8.6}{\fill[board] (\x,0) circle (1.6pt);}
+\foreach \x/\l in {0/0,4/t,8/u}{\draw[board] (\x,.1)--(\x,-.1) node[below]{$\l$};}
+\draw[flow,draw=teal] (0,.28)--node[above,text=teal]{seek$(t)$}(4,.28);
+\draw[flow,draw=marid] (4,.28)--node[above,text=marid]{play from $t$ to $u$}(8,.28);
+\draw[flow] (0,-.62)--node[below]{seek$(u)$}(8,-.62);
+\end{tikzpicture}
+\caption{Theorem~\ref{th:seek}. Dots are state changes. Both paths to $u$ apply the same changes in the same order.}\label{fig:seek}\end{figure}
+
+Between two keys a property moves from $a$ to $b$ with integer progress $k\in[0,d]$.
+\begin{theorem}[Bounds, \lean{lerp\_bounds}]\label{th:lerp}If $a\le b$ and $0\le k\le d$ then $ad\le a(d-k)+bk\le bd$.\end{theorem}
+\begin{proof}Write $d=k+m$ with $m\ge0$. Then $ad=am+ak\le am+bk\le bm+bk=bd$.\end{proof}
+After division by $d$ and rounding down, the value stays in $[a,b]$, so a tween never leaves the laid-out box. Since both renderers use the same integer formula, they agree exactly and not only within a tolerance. The repository contains a reference evaluator and recorded values that both must reproduce. Fig.~\ref{fig:euclid} shows the first scene.
+
+\begin{figure*}[t]\centering
+\newcommand{\frm}[1]{\draw[board,line width=.7pt] (0,0) rectangle (4.8,-1.8);\node[note,anchor=north west] at (-.05,-1.88) {#1};}
+\begin{tikzpicture}[scale=.84]
+\begin{scope}\frm{tick 1200: $48\times18$}\end{scope}
+\begin{scope}[xshift=5.3cm]\foreach \x in {0,1.8}{\draw[board,fill=teal!60] (\x,0) rectangle ++(1.8,-1.8);}\node at (.9,-.9){18};\node at (2.7,-.9){18};\frm{tick 3600: $48=2\cdot18+12$}\end{scope}
+\begin{scope}[xshift=10.6cm]\foreach \x in {0,1.8}{\draw[board,fill=teal!60] (\x,0) rectangle ++(1.8,-1.8);}\draw[board,fill=mari!80] (3.6,0) rectangle ++(1.2,-1.2);\node at (.9,-.9){18};\node at (2.7,-.9){18};\node at (4.2,-.6){12};\frm{tick 5600: $18=1\cdot12+6$}\end{scope}
+\begin{scope}[xshift=15.9cm]\foreach \x in {0,1.8}{\draw[board,fill=teal!60] (\x,0) rectangle ++(1.8,-1.8);}\draw[board,fill=mari!80] (3.6,0) rectangle ++(1.2,-1.2);\foreach \x in {3.6,4.2}{\draw[board,fill=rustc!70] (\x,-1.2) rectangle ++(.6,-.6);}\node at (.9,-.9){18};\node at (2.7,-.9){18};\node at (4.2,-.6){12};\node[font=\sffamily\tiny] at (3.9,-1.5){6};\node[font=\sffamily\tiny] at (4.5,-1.5){6};\frm{tick 8600: $\gcd(48,18)=6$}\end{scope}
+\end{tikzpicture}
+\caption{Four moments of the example scene \id{euclid-gcd}. Cutting the largest possible squares from a rectangle performs Euclid's algorithm.}\label{fig:euclid}\end{figure*}
+
+\section{From Library to Picture}\label{sec:library}
+\subsection{Order, and a refuted hypothesis}
+Layered drawing~\cite{sugiyama} needs an acyclic graph.
+\begin{theorem}[Ranked graphs are acyclic, \lean{ranked\_acyclic}]\label{th:acyc}If a function $\rho$ to $\mathbb N$ satisfies $\rho(b)<\rho(a)$ for every edge $a\to b$, then no edge lies on a cycle.\end{theorem}
+\begin{proof}Along any path $\rho$ does not increase. If $a\to b$ and $b\to^{*}a$ then $\rho(a)\le\rho(b)<\rho(a)$, a contradiction.\end{proof}
+Lean's kernel admits a declaration only after those it refers to, which supplies $\rho$. Groups that are admitted together, such as an inductive type and its constructors, can still refer to themselves, so self-references are removed.
+
+\begin{hypothesis}\label{hy:order}The order of declarations in a compiled file is the admission order, so the drawing can use it directly.\end{hypothesis}
+\textbf{This was false.} We ran our extractor on Lean's \lean{Init} library: 42,473 declarations in 33 seconds. Of 743,417 references, 42,026 (5.7\%) pointed forward. The graph itself was acyclic, with 70 layers after three self-references were removed. The index therefore computes its own topological order, in linear time.
+
+\subsection{Drawing within a budget}
+\begin{problem}How can a learner explore a graph of 350,086 modules without the screen showing either too much or a silent omission?\end{problem}
+Modules form a tree of clusters by name. The screen shows a \emph{front}, a list of subtrees. Opening a cluster replaces it by its children, and is refused if the front would exceed the budget $B$.
+\begin{theorem}[Level of detail, \lean{lod\_invariant}]\label{th:lod}If a front has at most $B$ items, then after an attempted opening it still has at most $B$ items and represents the same leaves, each as often as before and in the same order.\end{theorem}
+\begin{proof}If the opening is refused nothing changes. Otherwise the size was checked, and the leaves of a cluster are by definition the concatenated leaves of its children.\end{proof}
+By induction this holds after any number of openings (Fig.~\ref{fig:lod}). If a cluster has too many children to open, the layout inserts intermediate groups.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[level distance=8.5mm,every node/.style={font=\sffamily\tiny},
+ c/.style={circle,draw=board,fill=chalk,inner sep=1.6pt},f/.style={circle,draw=marid,fill=mari,inner sep=2.2pt},g/.style={circle,draw=board!35,fill=white,inner sep=1.4pt},
+ level 1/.style={sibling distance=27mm},level 2/.style={sibling distance=9mm},level 3/.style={sibling distance=3.6mm},edge from parent/.style={draw=board!45}]
+\node[c]{}
+ child{node[f](a){} child{node[g]{} child{node[g]{}} child{node[g]{}}} child{node[g]{} child{node[g]{}}} child{node[g]{} child{node[g]{}} child{node[g]{}}}}
+ child{node[c]{} child{node[f](b){} child{node[g]{}} child{node[g]{}}} child{node[f]{} child{node[g]{}} child{node[g]{}}} child{node[f](d){} child{node[g]{}}}}
+ child{node[f](e){} child{node[g]{} child{node[g]{}} child{node[g]{}}} child{node[g]{} child{node[g]{}} child{node[g]{}}}};
+\end{tikzpicture}
+\caption{A front (filled) after one cluster was opened. Every leaf lies below exactly one item of the front.}\label{fig:lod}\end{figure}
+
+\subsection{Updating}
+Let module $v$ have content $c(v)$ and an artifact computed from $c(v)$ and the artifacts of its dependencies.
+\begin{theorem}[Incremental rebuild, \lean{incremental\_sound}]\label{th:inc}If $c(u)=c'(u)$ for every $u$ reachable from $v$, then $v$ has the same artifact under $c$ and $c'$.\end{theorem}
+\begin{proof}By strong induction on the topological position of $v$. Its dependencies come earlier, and everything reachable from them is reachable from $v$, so their artifacts agree. So does the content of $v$.\end{proof}
+After an update only modules that reach a changed module need work. The theorem requires that an artifact depend on nothing else, so the cache key also includes the toolchain and the extractor version.
+
+\section{Trust}\label{sec:trust}
+\subsection{Repository updates}
+An update runs four steps: fetch to a staging area, verify, swap one pointer, prune (Fig.~\ref{fig:sync}).
+\begin{theorem}[Safe update, \lean{sync\_atomic}]\label{th:sync}After a stop at any point, readers see the old revision or the new one. Repeating an update changes nothing. A revision that fails verification is never published.\end{theorem}
+\begin{proof}Only the swap writes the pointer, and it does so only if a verified revision is staged. Checking the prefixes of the four-step sequence covers all stops. After pruning, the state depends only on the pointer, which a second run sets to the same value or leaves alone.\end{proof}
+The model assumes that replacing the pointer is a single step. A file rename within one file system provides this.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[node distance=10.5mm]
+\node[box] (o) {old\\revision};\node[box,right=of o] (s) {staged};\node[box,right=of s] (v) {verified};\node[tealb,right=of v] (n) {new\\revision};
+\draw[flow] (o)--node[above,note]{fetch}(s);\draw[flow] (s)--node[above,note]{verify}(v);\draw[flow] (v)--node[above,note]{swap}(n);
+\draw[flow,draw=rustc] (s.south)-- ++(0,-4mm) -| node[pos=.25,below,note,text=rustc]{rejected or interrupted: old revision stays}(o.south);
+\draw[decorate,decoration={brace,amplitude=3pt},board!70] ([yshift=3mm]o.north west)--node[above=3pt,note]{readers see the old revision}([yshift=3mm]v.north east|-o.north west);
+\end{tikzpicture}
+\caption{Repository update. The swap is the only step visible to readers.}\label{fig:sync}\end{figure}
+
+\subsection{A gate for generated proofs}
+\begin{problem}How can a language model help to write Lean without becoming part of what the learner must trust?\end{problem}
+The gate (Fig.~\ref{fig:gate}) accepts a candidate only if the kernel accepts it, its statement equals the goal, and its axioms lie in an allowed set $A$.
+\begin{theorem}[Gate soundness, \lean{gate\_sound}]\label{th:gate}Assume the kernel accepts only valid proofs over $A$. Then for \emph{any} sequence of model outputs, if the search returns a candidate, its statement is the goal and the goal is valid.\end{theorem}
+\begin{proof}By induction on the number of attempts. A returned candidate passed the gate, so its statement is the goal, its axioms lie in $A$ and the kernel accepted it. The assumption gives validity.\end{proof}
+Nothing is assumed about the model. Its quality affects only the chance of success. If attempts were independent with success probability $p$, then $k$ attempts would succeed with probability $1-(1-p)^k$; for $p=0.3$ and our limit $k=8$ this is $0.94$. Real attempts are correlated, so this is a planning figure. EasyProver, for comparison, proves 52.7\% of 2,000 sampled statements about translated Rust within 30 minutes each~\cite{easyprover}.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[node distance=4.5mm]
+\node[box] (g) {goal};\node[rustb,right=of g] (m) {model\\(untrusted)};\node[box,right=of m] (k) {kernel};\node[box,right=of k] (s) {same\\statement?};\node[box,right=of s] (a) {allowed\\axioms?};
+\node[tealb,below=6.5mm of a] (ok) {checked\\here};
+\draw[flow] (g)--(m);\draw[flow] (m)--(k);\draw[flow] (k)--(s);\draw[flow] (s)--(a);\draw[flow,draw=teal] (a)--(ok);
+\draw[draw=rustc,line width=.6pt] (k.south)-- ++(0,-5mm) coordinate(q); \draw[draw=rustc,line width=.6pt] (s.south)--(s.south|-q); \draw[draw=rustc,line width=.6pt] ([xshift=-3mm]a.south)--([xshift=-3mm]a.south|-q)--(q);
+\draw[flow,draw=rustc] (q)-|node[pos=.25,below,note,text=rustc]{error message, at most 8 attempts}(m.south);
+\end{tikzpicture}
+\caption{Proof gate. The model sits outside the trusted path.}\label{fig:gate}\end{figure}
+
+The stronger label \emph{comparator-checked} requires Lean's comparator, which rebuilds the proof in a sandbox and compares it with a separate statement file~\cite{comparator}. Both pilots ship such files.
+
+\subsection{What the learner is told}
+Each picture carries one of four labels: \emph{illustration}, \emph{claimed by the repository}, \emph{checked here}, or \emph{checked against the statement}. No label says that a formal statement matches its informal reading, because no tool in this design can establish that~\cite{lost,faults}. The pilots enter as \emph{claimed}. OpenAI's own file lists the review status of its collection as unchecked, and its README warns that some unformalized results could have issues.
+
+\subsection{The Rust route}
+\begin{theorem}[Transfer, \lean{spec\_transfer}]\label{th:spec}If a translated function agrees with the Rust function on a precondition and satisfies a specification there, then the Rust function satisfies it too.\end{theorem}
+\begin{proof}Rewrite the Rust function by the translated one wherever the precondition holds.\end{proof}
+The agreement is a hypothesis. Aeneas's translation is argued for on paper and by use, but this design does not verify it, so the label reads ``proved about the translated function''. Aeneas covers a subset of safe Rust; unsafe and concurrent code are reported before translation starts.
+
+\section{Computation and Frame Budget}\label{sec:compute}
+\begin{problem}When should work leave the processor, and can the picture depend on that choice?\end{problem}
+Let the processor cost $\alpha n$ and a device cost $\beta+\gamma n$ with $\gamma<\alpha$.
+\begin{theorem}[Break-even, \lean{offload\_iff}]\label{th:off}The device is faster exactly when $n>\beta/(\alpha-\gamma)$.\end{theorem}
+\begin{proof}$\beta+\gamma n<\alpha n$ if and only if $\beta<(\alpha-\gamma)n$.\end{proof}
+\begin{theorem}[Dispatch, \lean{pick\_optimal}]\label{th:pick}Choosing the cheapest of the available backends, with the processor as default, always returns a backend, and no available one costs less.\end{theorem}
+\begin{proof}By induction on the list of devices.\end{proof}
+\begin{theorem}[Chunking, \lean{chunked\_reduce}]\label{th:chunk}For an associative operation with a unit, reducing chunks and combining the results equals the serial reduction.\end{theorem}
+\begin{proof}By induction on the chunks, using $\mathrm{fold}(x\,{+\!\!+}\,y)=\mathrm{fold}(x)\cdot\mathrm{fold}(y)$.\end{proof}
+Floating-point addition is not associative, so Theorem~\ref{th:chunk} does not cover it. Results that reach a scene use fixed chunks and are rounded to integers. Rounding reduces differences between devices but cannot exclude them, so tests compare backends.
+
+We measured evaluation of tweened nodes on a four-core cloud processor (Intel Xeon, 2.80\,GHz; median of 31 runs; Fig.~\ref{fig:bench}). One node with four values costs 4.4 to 6.0\,ns. Starting threads costs about 0.11\,ms, and threads save about 2.6\,ns per node, so Theorem~\ref{th:off} predicts break-even near 42,000 nodes. The measured crossing lies between 16,000 and 64,000. At our limit of 20,000 nodes, evaluation takes about 0.1\,ms of the 8.3\,ms available at 120 frames per second. Painting, not evaluation, will decide the frame rate; gate~G1 measures it.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\begin{axis}[xmode=log,ymode=log,width=.98\columnwidth,height=5cm,xlabel={Nodes},ylabel={Time per frame (\textmu s)},
+ label style={font=\sffamily\scriptsize},tick label style={font=\sffamily\scriptsize},grid=major,grid style={board!12},axis line style={board!60},
+ legend style={font=\sffamily\scriptsize,at={(.97,.05)},anchor=south east,draw=board!30,fill=white},legend cell align=left,ymin=.5,ymax=30000]
+\addplot[teal,mark=*,mark size=1.4pt,line width=.9pt] coordinates {(1000,4.5)(4000,18.3)(16000,71.0)(64000,357.8)(256000,1216.8)(1024000,6154.1)};
+\addplot[marid,mark=square*,mark size=1.4pt,line width=.9pt] coordinates {(1000,112.7)(4000,178.7)(16000,204.8)(64000,194.9)(256000,468.6)(1024000,1965.9)};
+\addplot[rustc,dashed,line width=.7pt,domain=1000:1024000,samples=2]{8333};
+\legend{one thread,four threads,120 frames per second}
+\end{axis}\end{tikzpicture}
+\caption{Scene evaluation without painting. Threads pay only for large scenes.}\label{fig:bench}\end{figure}
+
+CubeCL~\cite{cubecl} covers NVIDIA, AMD and Apple GPUs, Vulkan, WebGPU and processors. It does not list tensor processing units. We keep a plug-in interface for them and promise no support in version~1.
+
+\section{The Learning Environment}\label{sec:learn}
+Fig.~\ref{fig:ui} shows the main window. The \emph{Atlas} finds topics and declarations, the \emph{Stage} plays a scene beside its source, and the \emph{Lens} states the theorem in words with its label and axioms.
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\draw[board,fill=board,rounded corners=3pt] (0,0) rectangle (17,6.4);
+\node[anchor=west,text=chalk] at (.55,6.15) {\textbf{GrandMath}\quad Euclid's algorithm};
+\node[inner sep=0] at (.33,6.14) {\color{chalk}\rule{0pt}{0pt}\tikz\fill[mari](0,0)circle(1.7pt);};
+\fill[chalk] (.1,1.15) rectangle (3.3,5.9);\fill[white] (3.4,1.15) rectangle (7.9,5.9);\fill[white] (8,1.15) rectangle (13.5,5.9);\fill[chalk] (13.6,1.15) rectangle (16.9,5.9);\fill[chalk] (.1,.1) rectangle (16.9,1.05);
+\begin{scope}[every node/.style={anchor=west,font=\sffamily\scriptsize,text=board}]
+\node at (.2,5.65) {\textbf{Atlas}};
+\node at (.2,5.15) {Path A: towards gln};
+\node[fill=mari!60,rounded corners=1pt] at (.35,4.7) {1\; Common divisors};\node at (.35,4.25) {2\; Modular arithmetic};\node at (.35,3.8) {3\; Matrices as motions};\node at (.35,3.35) {4\; Groups};
+\node at (.2,2.7) {Repositories};\node at (.35,2.25) {gln\quad 129,497};\node at (.35,1.8) {openai/math\quad 350,086};
+\node at (3.5,5.65) {\textbf{Gcd.lean}};
+\node[font=\ttfamily\scriptsize,align=left] at (3.5,4.35) {def gcd (m n : Nat) : Nat :=\\[2pt]\ \ if m = 0 then\\[2pt]\ \ \ \ n\\[2pt]\ \ else\\[2pt]\ \ \ \ gcd (n \% m) m};
+\node[text=teal] at (3.5,2.75) {$\triangleright$ Animate with $(18,48)$};
+\node at (8.1,5.65) {\textbf{Stage}};
+\node at (13.7,5.65) {\textbf{Lens}};
+\node[text width=2.9cm] at (13.7,4.75) {The greatest common divisor does not change when $(a,b)$ becomes $(b,\,a \bmod b)$.};
+\node[draw=teal,fill=teal!12,rounded corners=1pt] at (13.75,3.6) {Picture};
+\node[text width=2.9cm] at (13.7,2.9) {Predict: how many squares of side 18 fit?};
+\node[draw=marid,fill=mari!40,rounded corners=1pt] at (13.75,2.1) {\;2\;};\node[draw=board!50,rounded corners=1pt] at (14.45,2.1) {\;3\;};
+\node at (.2,.8) {\textbf{Jobs}};\node at (.2,.4) {Index of gln is current. One update is available for openai/math.};
+\end{scope}
+\begin{scope}[shift={(8.45,4.95)},scale=.96]\foreach \x in {0,1.8}{\draw[board,fill=teal!60] (\x,0) rectangle ++(1.8,-1.8);}\draw[board,fill=mari!80] (3.6,0) rectangle ++(1.2,-1.2);\node at (.9,-.9){18};\node at (2.7,-.9){18};\node at (4.2,-.6){12};\draw[board,line width=.7pt] (0,0) rectangle (4.8,-1.8);\end{scope}
+\draw[board!35,line width=1.6pt] (8.9,1.9)--(13.1,1.9);\draw[teal,line width=1.6pt] (8.9,1.9)--(11.05,1.9);\fill[marid] (11.05,1.9) circle (2.2pt);\fill[board] (8.35,2.03)--(8.35,1.77)--(8.6,1.9)--cycle;
+\foreach \x in {8.9,9.66,10.8,11.57,12.53}{\draw[board!60] (\x,1.72)--(\x,1.62);}
+\node[note] at (11,1.42) {steps};
+\end{tikzpicture}
+\caption{Main window (design drawing). The learner answers the question before the animation continues.}\label{fig:ui}\end{figure*}
+
+Each topic has six parts: a picture, the idea in words, one thing to change, one question to predict, the formal statement and one exercise. Topics form an acyclic graph of prerequisites. Two pilot paths are planned:
+\begin{itemize}
+\item \textbf{Path A} leads from greatest common divisors through matrices, groups, $\mathrm{GL}_2$ over a small field, representations and $L$-functions to what reciprocity for $\mathrm{GL}_n$ says.
+\item \textbf{Path B} leads from graph colouring through the Moser spindle and the hexagonal seven-colouring to the claim in~\cite{openaimath} that the plane needs seven colours. Lean, Rust and certificate data for this claim are in one repository, which makes it a good test of every route.
+\end{itemize}
+
+Scenes are written by templates, by the learner or by a model. A model returns scene data that must pass the schema and the checker. This excludes broken animations, not misleading ones, so generated scenes are marked as illustrations.
+
+\textbf{Renderers and libraries.} GPUI draws the native stage, so scenes share the editor's window and device. React draws the same scenes with Nivo~\cite{nivo} for charts and three.js for surfaces, inside the IDE through a webview and outside it through Tauri. The available GPUI webview bridge supports macOS and Windows and draws above other content~\cite{gpuiwry}; the native stage is therefore the default and Linux uses Studio. Two Manim-style Rust engines we examined have fewer than 200 recent downloads each and were not adopted.
+
+\section{Summary of Evidence}\label{sec:summary}
+\begin{table*}[t]\caption{Design Results, Their Lean Names and What They Assume}\label{tab:summary}\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.7cm}YY@{}}\toprule
+Theorem & Lean name & Supports & Assumption outside the proof\\\midrule
+\ref{th:conf} & \lean{Shell.effect\_confined} & An extension cannot host the stage & The interface file lists every import\\
+\ref{th:over} & \lean{Shell.overlay\_conflict\_free}, \lean{conflicts\_mono} & Overlay instead of fork & Zed's crates link from outside (G0)\\
+\ref{th:cl} & \lean{Graph.closure\_least} & The set of crates to build & Manifests describe all dependencies\\
+\ref{th:rt} & \lean{Scene.round\_trip}, \lean{enc\_injective} & One lossless format, cache keys & The JSON code follows the model; no hash collisions\\
+\ref{th:seek} & \lean{Timeline.play\_eq\_seek}, \lean{seq\_assoc} & Free scrubbing, nested clips & Renderers keep no state\\
+\ref{th:lerp} & \lean{Timeline.lerp\_bounds} & Integer tweening & Both renderers use the reference formula\\
+\ref{th:acyc} & \lean{Graph.ranked\_acyclic} & Layered drawing & Kernel admission order exists\\
+\ref{th:lod} & \lean{Scene.lod\_invariant} & Budgeted exploration & None beyond the model\\
+\ref{th:inc} & \lean{Graph.incremental\_sound} & Incremental index & Artifacts depend only on the cache key\\
+\ref{th:sync} & \lean{Pipeline.sync\_atomic}, \lean{sync\_idempotent}, \lean{sync\_rejects} & Safe updates & Rename is atomic\\
+\ref{th:gate} & \lean{Pipeline.gate\_sound} & Untrusted models & The kernel is sound\\
+\ref{th:spec} & \lean{Pipeline.spec\_transfer} & Rust route & The translation is faithful\\
+\ref{th:off}--\ref{th:chunk} & \lean{Compute.offload\_iff}, \lean{pick\_optimal}, \lean{chunked\_reduce} & Device choice & Costs are linear; the operation is associative\\\bottomrule
+\end{tabularx}\end{table*}
+
+Table~\ref{tab:summary} lists the results with the assumption that lies outside each proof. The last column matters most for development: every entry needs a test, and the roadmap assigns one. Most of the proofs are short. Their value is that they fix the exact condition under which a decision is right, and so show what to measure.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{The application does not exist yet.} The overlay build is the largest open risk. The fallback is a Git subtree with the same crate boundaries.
+\item \textbf{Models are not programs.} The Lean proofs concern models of the design. Golden files and tests connect them to code.
+\item \textbf{One machine.} Timings come from a shared cloud processor.
+\item \textbf{Lexical counts.} Declaration counts for the pilots are estimates.
+\item \textbf{Young ecosystem.} GPUI, Aeneas and the pilots change weekly. Every version here is pinned.
+\item \textbf{Learning.} No learner has used GrandMath.
+\end{itemize}
+
+\section{Conclusion}
+GrandMath's design rests on a few decisions that can be checked. Link Zed without editing it. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Keep the language model outside the trusted path. Proof settled the logic of these decisions, measurement set their sizes and refuted one of them, and six gates cover what neither could settle. Development starts with the riskiest assumption, the overlay.
+
+\section*{Acknowledgment}
+The text, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\appendices
+\section{Technical Specification}\label{app:spec}
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[x=.66cm,y=.64cm]
+\foreach \w in {0,5,10,15,20,25}{\draw[board!18] (\w,.35)--(\w,-5.6);\node[note] at (\w,.6) {week \w};}
+\foreach \s/\e/\y/\n/\g/\st in {0/2/0/{0 Foundation}/{G0: overlay links; evaluator matches}/rustb,2/6/1/{1 First stage}/{G1: Euclid scene plays at target rate}/tealb,6/11/2/{2 Lean route}/{G2: both pilots indexed; updates safe}/tealb,11/16/3/{3 React, AI, devices}/{G3: renderers agree; gate rejects faults}/tealb,16/21/4/{4 Rust route, learning}/{G4: Rust to proof to scene; five learners}/tealb,21/25/5/{5 Release}/{G5: signed builds on three systems}/hot}{
+ \node[\st,anchor=west,minimum height=5mm,inner sep=0pt,minimum width={(\e-\s)*.66cm}] (p\y) at (\s,-\y) {};
+ \ifnum\y<4 \node[anchor=west] at (\e+.15,-\y) {\textbf{\n}\quad \g}; \else \node[anchor=east] at (\s-.15,-\y) {\textbf{\n}\quad \g}; \fi
+ \fill[marid] (\e,-\y) ++(0,.16)--++(.16,-.16)--++(-.16,-.16)--++(-.16,.16)--cycle;}
+\end{tikzpicture}
+\caption{Phases and gates. Diamonds mark gates. Phase 0 tests the largest risk first.}\label{fig:road}\end{figure*}
+This appendix condenses \id{SPECS.md}, which is the normative version~\cite{repo}.
+
+\begin{table}[h]\caption{Pinned Versions, 1 January 2027}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Component & Version\\\midrule
+Zed & 1.36.0, commit \id{a83ce671}\\
+GPUI & 0.3.0, commit \id{ae352876}, as pinned by Zed\\
+Rust & 1.100.0\\
+Lean, pilots & 4.34.1\\
+Lean, Aeneas & 4.38.0-rc2\\
+Rust crates & wry 0.58, tauri 2.13, cubecl 0.11, petgraph 0.8, redb 5.0, rayon 1.12, blake3 1.8, tree-sitter 0.27\\
+npm packages & react 19.3, motion 15.1, @nivo 0.99, three 0.188, @react-three/fiber 9.8, d3 7.9, katex 0.19\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Components}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Crate & Responsibility\\\midrule
+\id{grandmath} & Start-up, menus, settings, brand\\
+\id{gm\_panel} & Stage, Atlas, Lens and Jobs in Zed's docks\\
+\id{gm\_scene} & Types, checker, integer evaluator\\
+\id{gm\_layout} & Layers, clusters, trees, matrices\\
+\id{gm\_index} & Source scan, import graph, store, search\\
+\id{gm\_extract} & Lean extractor processes\\
+\id{gm\_rust2lean} & Charon and Aeneas\\
+\id{gm\_repos} & Registry and updates\\
+\id{gm\_author} & Scene templates\\
+\id{gm\_ai}, \id{gm\_verify} & Model providers; proof gate\\
+\id{gm\_compute} & Calibration and dispatch\\
+\id{gm\_native}, \id{gm\_web\_host} & Native and web stages\\
+\id{gm\_cli} & The same functions without a window\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Selected Requirements}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Id & Requirement\\\midrule
+\id{GM-ARCH-1} & Core crates depend on no Zed crate; CI enforces it\\
+\id{GM-SHELL-3} & Set a separate data folder before anything else\\
+\id{GM-SHELL-7} & No telemetry, sign-in or update call to Zed's servers\\
+\id{GM-SCENE-1} & Both renderers reproduce the reference values exactly\\
+\id{GM-SCENE-6} & Scenes hold no scripts, HTML or URLs\\
+\id{GM-EXT-2} & Extract per module; never build a whole pilot\\
+\id{GM-EXT-5} & Ask before building a repository, because a build runs its code\\
+\id{GM-REPO-1} & Fetch, verify, swap, prune\\
+\id{GM-AI-1} & Keys stay in the system keychain\\
+\id{GM-TRUST-1} & Every stage shows its status label\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Performance Targets (Not Yet Measured)}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yr@{}}\toprule
+Quantity & Target\\\midrule
+Frame time, 2,000 painted nodes, 95th percentile & $\le 8.3$ ms\\
+Frame time, 99th percentile & $\le 16.7$ ms\\
+Animate a declaration to first frame, indexed & $\le 300$ ms\\
+Cold start & $\le 1.5$ s\\
+Open either pilot in the Atlas, indexed & $\le 1$ s\\
+First full source scan of a pilot & $\le 5$ min\\\bottomrule
+\end{tabularx}\end{table}
+
+
+
+\begin{table}[h]\caption{Model Providers}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Provider & Interface\\\midrule
+Claude & Messages API, \id{/v1/messages}\\
+OpenAI & Responses API, \id{/v1/responses}\\
+OpenRouter & \id{/api/v1/chat/completions}\\
+Local agent & Agent Client Protocol\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Templates from Declaration to Scene, in Order}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Template & Applies to\\\midrule
+\id{T-recursion} & Recursive functions with sample arguments\\
+\id{T-structure} & Structures and inductive types\\
+\id{T-algebra} & Matrices, groups, $\mathrm{GL}_n$\\
+\id{T-graph} & Graphs and colourings\\
+\id{T-proof} & Any theorem: its dependencies in layers\\
+\id{T-statement} & Everything else: the statement, symbol by symbol\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Compute Backends}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lYl@{}}\toprule
+Backend & Route & Phase\\\midrule
+CPU & rayon, always present & 1\\
+GPU & CubeCL: Metal, CUDA, ROCm, Vulkan, WebGPU & 3\\
+TPU, others & PJRT plug-in, experimental & 5\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Development Roadmap}\label{app:road}
+A phase ends when its gate passes (Fig.~\ref{fig:road}). Week numbers are planning estimates for two to three engineers.
+
+
+
+\begin{table}[h]\caption{Phase Content}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Phase & Work\\\midrule
+0 & Cargo workspace, CI, \id{gm\_scene}, overlay trial on macOS\\
+1 & Native stage, timeline controls, brand, first scene\\
+2 & Lean language support, repositories, index, extractor, Atlas\\
+3 & React stage, Nivo, Studio, model providers, proof gate, GPU\\
+4 & Charon and Aeneas, paths A and B, reviews, scene editor\\
+5 & Windows and Linux, signing, accessibility audit, accelerator trial\\\bottomrule
+\end{tabularx}\end{table}
+
+\begin{table}[h]\caption{Main Risks}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}YY@{}}\toprule
+Risk & Response\\\midrule
+Zed's crates do not link from outside & Git subtree with the same crate boundaries\\
+Zed changes an interface & Pinned commit, update every two weeks\\
+Webview covers menus or keeps focus & Native stage is the default\\
+Toolchains differ & One process each, JSON between them\\
+Pilot claims are not yet reviewed & Status label on every stage\\
+Animation entertains but does not teach & Prediction questions; learner feedback at G4\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Scene Format by Example}\label{app:scene}
+Listing~\ref{lst:scene} shortens the example scene. Times are in ticks, lengths in thousandths.
+
+\smallskip\noindent\begin{minipage}{\columnwidth}
+\begin{lstlisting}[caption={Extract of \texttt{euclid-gcd.scene.json}.},label=lst:scene]
+{ "format": "grandmath.scene", "version": 1,
+  "id": "euclid-gcd-48-18",
+  "canvas": { "w": 1000000, "h": 560000 },
+  "duration": 11000,
+  "source": { "origin": "hand",
+              "status": "illustration",
+              "declaration": "Nat.gcd" },
+  "nodes": [
+    { "id": "sq0", "kind": "rect",
+      "x": 20000, "y": 80000,
+      "w": 360000, "h": 360000, "fill": "teal" } ],
+  "tracks": [
+    { "node": "sq0", "prop": "opacity",
+      "keys": [ { "t": 2000, "v": 0 },
+                { "t": 2600, "v": 1000 } ] } ],
+  "steps": [
+    { "t": 2000,
+      "title": "Cut two squares of side 18" } ] }
+\end{lstlisting}
+\end{minipage}
+
+With keys $(t_a,a)$ and $(t_b,b)$ around tick $t$, the evaluator computes
+\begin{align*}
+p&=\lfloor 1000\,(t-t_a)/(t_b-t_a)\rfloor,\\
+e&=\lfloor p^2(3000-2p)/10^6\rfloor,\\
+v&=\lfloor (a\,(1000-e)+b\,e)/1000\rfloor.
+\end{align*}
+For $t=2300$ in the listing, $p=500$, $e=500$ and $v=500$. As $0\le e\le1000$, Theorem~\ref{th:lerp} applies with $d=1000$.
+
+Both renderers draw the core profile. Extended nodes need the React stage.
+
+\begin{table}[!ht]\caption{Node Kinds}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lYl@{}}\toprule
+Kind & Draws & Profile\\\midrule
+\id{group} & Children with a shared transform & core\\
+\id{rect}, \id{circle}, \id{path} & Shapes & core\\
+\id{text}, \id{math}, \id{code} & Words, \TeX, source & core\\
+\id{arrow} & Connection between two nodes & core\\
+\id{graph}, \id{matrix} & Vertices and edges; entries & core\\
+\id{chart} & Line, bar, scatter & core\\
+\id{chart} & Heat map, drawn by Nivo & extended\\
+\id{surface3d} & Mesh or height grid & extended\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{One Proof in Full}\label{app:proof}
+Listing~\ref{lst:gate} is the gate theorem with its proof; the declarations of the types and their decidable equality are omitted. The model is an arbitrary function.
+
+\smallskip\noindent\begin{minipage}{\columnwidth}
+\begin{lstlisting}[caption={\texttt{gate\_sound}, from \texttt{proofs/GrandMath/Pipeline.lean}.},label=lst:gate]
+theorem gate_sound (Valid : Stmt → Prop)
+  (goal : Stmt) (allowed : List Ax)
+  (kernel : ∀ c : Candidate Stmt Ax,
+    c.kernelOk = true →
+    (∀ a ∈ c.axioms, a ∈ allowed) → Valid c.stmt)
+  (model : Nat → Candidate Stmt Ax)
+  (k : Nat) (c : Candidate Stmt Ax)
+  (h : search goal allowed model k = some c) :
+  c.stmt = goal ∧ Valid goal := by
+  induction k with
+  | zero => simp [search] at h
+  | succ k ih =>
+    rw [search] at h
+    split at h
+    · rename_i g
+      cases h
+      simp only [gate, Bool.and_eq_true,
+        decide_eq_true_eq, List.all_eq_true] at g
+      exact ⟨g.1.2, g.1.2 ▸ kernel _ g.1.1 g.2⟩
+    · exact ih h
+\end{lstlisting}
+\end{minipage}
+\end{document}

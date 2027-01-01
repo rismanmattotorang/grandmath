@@ -35,7 +35,7 @@ theorem filter_split {S : Type} (es : List (Event S)) (t u : Nat) (htu : t ≤ u
       simp only [List.nil_append] at ih
       simp [List.filter_cons, h, h2, empty, ih]
 
-/-- Theorem 8: playing on from tick `t` to tick `u` gives the state that seeking to `u`
+/-- Playing on from tick `t` to tick `u` gives the state that seeking to `u`
 gives. Scrubbing, pausing and resuming cannot drift. -/
 theorem play_eq_seek {S : Type} (s0 : S) (es : List (Event S)) (t u : Nat) (htu : t ≤ u)
     (sorted : es.Pairwise fun a b => a.tick ≤ b.tick) :
@@ -53,7 +53,7 @@ def shift {S : Type} (d : Nat) (es : List (Event S)) : List (Event S) :=
 def Clip.seq {S : Type} (a b : Clip S) : Clip S :=
   ⟨a.dur + b.dur, a.events ++ shift a.dur b.events⟩
 
-/-- Theorem 9: playing clips one after another is associative with the empty clip as
+/-- Playing clips one after another is associative with the empty clip as
 unit, so nested sequences can be flattened. -/
 theorem seq_assoc {S : Type} (a b c : Clip S) : (a.seq b).seq c = a.seq (b.seq c) := by
   simp [Clip.seq, shift, Nat.add_assoc, Function.comp_def]
@@ -62,7 +62,7 @@ theorem seq_unit {S : Type} (a : Clip S) :
     a.seq ⟨0, []⟩ = a ∧ Clip.seq ⟨0, []⟩ a = a := by
   simp [Clip.seq, shift]
 
-/-- Theorem 10: linear interpolation with integer weights, scaled by `d`, stays between
+/-- Linear interpolation with integer weights, scaled by `d`, stays between
 its endpoints, so tweened positions stay inside the laid-out bounding box. -/
 theorem lerp_bounds (a b : Int) (k d : Nat) (hk : k ≤ d) (hab : a ≤ b) :
     a * d ≤ a * (d - k : Nat) + b * k ∧ a * (d - k : Nat) + b * k ≤ b * d := by
