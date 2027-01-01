@@ -14,7 +14,7 @@ Keep the point on the circle at 45 degrees in any still image. Leave clear space
 | `logo/mark-reversed.svg` | The mark on dark backgrounds |
 | `logo/mark-mono.svg` | One colour only |
 | `logo/lockup.svg`, `logo/lockup.pdf`, `logo/lockup-reversed.svg` | The mark with the name |
-| `app-icon/` | Icon sources for each release channel, and `GrandMath.icns` |
+| `app-icon/` | Icon sources for each release channel, and `GrandMath.icns` and `GrandMath.ico` |
 
 ## Colour and type
 

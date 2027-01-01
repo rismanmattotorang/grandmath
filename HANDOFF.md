@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 16:50 UTC. The scene editor works in Studio; packages, updates and accessibility are next.*
+*Last update: 1 January 2027, 20:40 UTC. Packages for three systems and our own updater are in; accessibility, long proofs and what changed are next.*
 
 ## Start here
 

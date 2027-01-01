@@ -16,6 +16,7 @@ members = [
     "crates/gm_repos",
     "crates/gm_rust2lean",
     "crates/gm_scene",
+    "crates/gm_update",
     "crates/gm_verify",
     "crates/gm_wasm",
 ]

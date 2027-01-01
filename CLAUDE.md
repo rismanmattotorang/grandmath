@@ -31,6 +31,7 @@ cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
 cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
 cd desktop && python3 check_rust.py target/debug/grandmath         # Rust to Lean, in the window
+cd desktop && python3 package.py target/release/grandmath packed GrandMath-linux-x86_64 && python3 check_update.py packed/GrandMath-linux-x86_64.tar.gz
 python3 spec/rust_to_lean.py target/debug/grandmath-cli <tools folder> [--lean]  # downloads Charon and Aeneas
 cd apps/studio && npx tauri build                                  # Studio as an app; check_app.py looks at it
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...

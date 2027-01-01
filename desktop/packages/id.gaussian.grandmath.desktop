@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GrandMath
+Comment=Watch proofs and programs move
+Exec=grandmath %F
+Icon=id.gaussian.grandmath
+Terminal=false
+Categories=Education;Math;Development;IDE;
+MimeType=text/rust;text/x-lean;inode/directory;
+StartupWMClass=id.gaussian.grandmath

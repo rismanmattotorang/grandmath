@@ -392,6 +392,19 @@ impl Atlas {
             )
             .children(repositories)
             .child(self.more(cx))
+            .child(Divider::horizontal())
+            .child(
+                h_flex()
+                    .justify_between()
+                    .child(heading(concat!("GrandMath ", env!("CARGO_PKG_VERSION"))))
+                    .child(
+                        Button::new("check-for-updates", "Check for updates")
+                            .label_size(LabelSize::Small)
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(crate::CheckForUpdates), cx);
+                            }),
+                    ),
+            )
     }
 
     fn study(&self, topic: &'static Topic, window: &mut Window, cx: &mut Context<Self>) {

@@ -27,6 +27,7 @@ gm_native.workspace = true
 gm_repos.workspace = true
 gm_rust2lean.workspace = true
 gm_scene.workspace = true
+gm_update.workspace = true
 gm_verify.workspace = true
 gm_web_host.workspace = true
 gpui.workspace = true

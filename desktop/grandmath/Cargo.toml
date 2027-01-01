@@ -39,5 +39,8 @@ workspace.workspace = true
 zed_actions.workspace = true
 zlog.workspace = true
 
+[build-dependencies]
+embed-resource = "3"
+
 [lints]
 workspace = true

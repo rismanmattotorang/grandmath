@@ -3,6 +3,7 @@
 import { type FromStage, type Parameter, Parameters, type Player, readHostMessage, readScene, type Scene, Stage } from "@grandmath/stage";
 import "@grandmath/stage/style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./studio.css";
 
@@ -29,8 +30,12 @@ function Hosted() {
         switch (message?.type) {
           case "load":
             try {
-              setScene(readScene(message.scene));
-              setParameters(message.parameters);
+              const next = readScene(message.scene);
+              // The host may say "play" at once, so the stage must be there when this ends.
+              flushSync(() => {
+                setScene(next);
+                setParameters(message.parameters);
+              });
             } catch (error) {
               say({ type: "error", message: error instanceof Error ? error.message : "the scene cannot be shown" });
             }
