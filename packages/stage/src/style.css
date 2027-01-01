@@ -1,0 +1,72 @@
+@import "katex/dist/katex.min.css";
+
+@font-face { font-family: "Lexend"; src: url("../../../brand/fonts/Lexend-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Lexend"; src: url("../../../brand/fonts/Lexend-SemiBold.ttf"); font-weight: 600; }
+
+.gm-stage {
+  --ink: #0e3b34; --paper: #f4f7f2; --muted: #4a625c; --line: #5e767155; --teal: #2a8c82; --accent: #ffb627; --accent-text: #7a5300;
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; padding: 16px; overflow: auto;
+  background: var(--paper); color: var(--ink); font: 400 15px/1.5 "Lexend", system-ui, sans-serif;
+}
+.gm-dark { --ink: #f4f7f2; --paper: #0e3b34; --muted: #b3c6c0; --line: #a9bdb755; --accent-text: #ffc95c; color-scheme: dark; }
+.gm-stage:focus { outline: none; }
+.gm-stage :focus-visible, .gm-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gm-stage:focus-visible { outline-offset: -4px; }
+.gm-stage p, .gm-stage h2 { margin: 0; }
+.gm-stage h2 { font-size: 18px; font-weight: 600; }
+.gm-small { color: var(--muted); font-size: 13px; }
+
+.gm-picture { position: relative; flex: 1 1 auto; min-height: 180px; }
+.gm-view { position: absolute; inset: 0; overflow: hidden; font-family: "Lexend", system-ui, sans-serif; }
+.gm-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.gm-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.gm-layer * { pointer-events: auto; }
+.gm-block { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }
+.gm-text { line-height: 1.25; }
+.gm-code { font-family: ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", Consolas, monospace; font-variant-ligatures: none; }
+.gm-line { position: relative; height: 1.5em; line-height: 1.5; }
+.gm-mark, .gm-chart { position: absolute; }
+/* The top of a formula is the top of its tallest sign, as in the native stage. */
+.gm-math, .gm-math .katex { line-height: 0; }
+.gm-math .katex { font-size: 1em; }
+.gm-math .katex-display { margin: 0; text-align: left; }
+.gm-math .katex-display > .katex { text-align: left; }
+.gm-fault { color: #a33a15; font-size: 14px; line-height: 1.3; }
+.gm-note { padding: 0.3em 0.6em; border: 1px solid; border-radius: 6px; white-space: nowrap; }
+.gm-surface { cursor: grab; touch-action: pan-y; }
+
+.gm-cover {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  border: 0; background: color-mix(in srgb, var(--paper) 88%, transparent); color: inherit; font: inherit; cursor: pointer;
+}
+.gm-cover-play { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: #0e3b34; }
+.gm-cover-play svg { width: 32px; }
+.gm-cover-title { font-size: 22px; font-weight: 600; }
+.gm-cover-summary { max-width: 520px; color: var(--muted); }
+
+.gm-controls { display: flex; align-items: center; gap: 8px; }
+.gm-controls > button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.gm-controls > button:hover { background: var(--line); }
+.gm-controls svg { width: 16px; }
+.gm-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gm-timeline { position: relative; flex: 1; height: 24px; }
+.gm-rail { position: absolute; left: 8px; right: 8px; top: 10px; height: 4px; border-radius: 2px; background: var(--line); }
+.gm-rail span { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--muted); }
+.gm-done { height: 100%; border-radius: 2px; background: var(--teal); }
+.gm-timeline input { position: absolute; inset: 0; width: 100%; margin: 0; background: none; appearance: none; cursor: pointer; }
+.gm-timeline input::-webkit-slider-runnable-track { height: 24px; background: none; }
+.gm-timeline input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: 4px; border: 0; border-radius: 50%; background: var(--accent); }
+.gm-timeline input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--accent); }
+
+.gm-parameters { display: grid; gap: 4px; }
+.gm-parameters label { display: grid; grid-template-columns: auto 1fr 5em; align-items: center; gap: 12px; }
+.gm-parameters input { accent-color: var(--teal); }
+.gm-parameters output { font-variant-numeric: tabular-nums; }
+
+.gm-explanation { display: grid; gap: 4px; min-height: 116px; align-content: start; justify-items: start; }
+.gm-question { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 0 4px 12px; border-left: 2px solid var(--accent); color: var(--accent-text); }
+.gm-button { padding: 4px 12px; border: 1px solid var(--muted); border-radius: 6px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.gm-button:hover { border-color: var(--ink); }
+.gm-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.gm-footer { display: flex; justify-content: space-between; font-size: 13px; }
+.gm-transcript { display: grid; gap: 8px; margin: 0; padding-left: 1.5em; }

@@ -131,6 +131,18 @@ fn a_fault_names_its_place() {
             with(line(), "/series/0/points/1", json!([3])),
             "data.series[0].points[1]",
         ),
+        ("surface3d", json!({}), "data"),
+        ("surface3d", json!({ "grid": [[1, 2]] }), "data.grid"),
+        (
+            "surface3d",
+            json!({ "grid": [[1, 2], [3]] }),
+            "data.grid[1]",
+        ),
+        (
+            "surface3d",
+            json!({ "mesh": { "vertices": [[0, 0, 0]], "triangles": [[0, 0, 0], [0, 1, 0]] } }),
+            "data.mesh.triangles[1]",
+        ),
     ];
     for (kind, data, path) in cases {
         let found = paths(kind, data);

@@ -16,7 +16,8 @@ pub enum Data {
     Graph(Graph),
     Matrix(Matrix),
     Chart(Chart),
-    /// The kind has no `data`, or its `data` is only read by the React stage.
+    Surface(Surface),
+    /// The kind has no `data`.
     Other,
 }
 
@@ -118,6 +119,26 @@ pub struct Series {
     pub points: Vec<Vec<i32>>,
 }
 
+/// A surface in space, in milli-units around the middle of its floor, with `z` up. Exactly
+/// one of the two forms is there.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Surface {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<Mesh>,
+    /// Heights in rows from the back to the front, over a square floor as wide as the node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Vec<Vec<i32>>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mesh {
+    pub vertices: Vec<[i32; 3]>,
+    /// Places in `vertices`, counted from 0.
+    pub triangles: Vec<[u32; 3]>,
+}
+
 impl Node {
     /// Reads `data` by the kind of the node. Paths of faults start with `data`.
     pub fn typed_data(&self) -> Result<Data, Vec<Violation>> {
@@ -145,14 +166,17 @@ impl Node {
                 let chart: Chart = read(data.ok_or_else(missing)?)?;
                 finish(chart.faults(), Data::Chart(chart))
             }
+            Kind::Surface3d => {
+                let surface: Surface = read(data.ok_or_else(missing)?)?;
+                finish(surface.faults(), Data::Surface(surface))
+            }
             Kind::Group
             | Kind::Rect
             | Kind::Circle
             | Kind::Path
             | Kind::Text
             | Kind::Math
-            | Kind::Arrow
-            | Kind::Surface3d => Ok(Data::Other),
+            | Kind::Arrow => Ok(Data::Other),
         }
     }
 }
@@ -324,5 +348,51 @@ impl Chart {
             }
         }
         faults
+    }
+}
+
+impl Surface {
+    fn faults(&self) -> Vec<Violation> {
+        match (&self.mesh, &self.grid) {
+            (Some(mesh), None) => mesh
+                .triangles
+                .iter()
+                .enumerate()
+                .filter(|(_, corners)| {
+                    corners.iter().any(|corner| {
+                        usize::try_from(*corner).map_or(true, |at| at >= mesh.vertices.len())
+                    })
+                })
+                .map(|(index, _)| {
+                    fault(
+                        format!("data.mesh.triangles[{index}]"),
+                        "names a vertex that is not there".into(),
+                    )
+                })
+                .collect(),
+            (None, Some(rows)) => {
+                let width = rows.first().map_or(0, Vec::len);
+                if rows.len() < 2 || width < 2 {
+                    return vec![fault(
+                        "data.grid".into(),
+                        "needs 2 rows of 2 heights".into(),
+                    )];
+                }
+                rows.iter()
+                    .enumerate()
+                    .filter(|(_, row)| row.len() != width)
+                    .map(|(index, row)| {
+                        fault(
+                            format!("data.grid[{index}]"),
+                            format!("has {} heights; the first row has {width}", row.len()),
+                        )
+                    })
+                    .collect()
+            }
+            _ => vec![fault(
+                "data".into(),
+                "needs a mesh or a grid, and not both".into(),
+            )],
+        }
     }
 }

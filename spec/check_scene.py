@@ -50,6 +50,10 @@ def check_data(n):
                 inside = len(p) == (3 if d["type"] == "heatmap" else 2) and all(d[k]["min"] <= v <= d[k]["max"] for k, v in zip("xy", p))
                 if not inside or (d["type"] in ("line", "bar") and before is not None and before >= p[0]): err.append(f"data.series[{i}].points[{j}]")
                 if inside: before = p[0]
+    elif kind == "surface3d":
+        if len(d) != 1: err.append("data")
+        elif "grid" in d: err += [f"data.grid[{i}]" for i, row in enumerate(d["grid"]) if len(row) != len(d["grid"][0])]
+        else: err += [f"data.mesh.triangles[{i}]" for i, t in enumerate(d["mesh"]["triangles"]) if max(t) >= len(d["mesh"]["vertices"])]
     return err
 
 def check(s):

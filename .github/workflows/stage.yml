@@ -1,0 +1,24 @@
+# The React stage and Studio for the browser.
+name: stage
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - name: Compare the evaluator with the reference on random scenes
+        run: python3 spec/differential.py packages/stage/bin-eval.mjs 60
+      - run: npm run build

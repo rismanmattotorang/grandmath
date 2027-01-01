@@ -1,0 +1,5 @@
+ok: every-extended-kind nodes=4 tracks=4 steps=2
+{"t":0,"values":{"hills.draw":0,"hills.rotate":30000,"solid.rotate":0,"heat.opacity":0}}
+{"t":1000,"values":{"hills.draw":500,"hills.rotate":37470,"solid.rotate":29880,"heat.opacity":0}}
+{"t":2900,"values":{"hills.draw":1000,"hills.rotate":51735,"solid.rotate":86940,"heat.opacity":500}}
+{"t":6000,"values":{"hills.draw":1000,"hills.rotate":75000,"solid.rotate":180000,"heat.opacity":1000}}

@@ -568,7 +568,7 @@ fn parts(node: &Node) -> Result<Option<Parts>, String> {
         Ok(Data::Matrix(matrix)) => formula(&matrix.tex()),
         Ok(Data::Chart(chart)) if chart.form == Form::Heatmap => Err(here()),
         Ok(Data::Chart(chart)) => Ok(Some(Parts::Chart(chart))),
-        Ok(Data::Other) if node.kind == Kind::Surface3d => Err(here()),
+        Ok(Data::Surface(_)) => Err(here()),
         Ok(Data::Other) => Ok(None),
         // Validation has refused such a scene before.
         Err(faults) => Err(faults
@@ -658,7 +658,7 @@ mod tests {
     #[test]
     fn says_what_it_cannot_draw() {
         let drawing = drawing(
-            r#"{"id":"m","kind":"surface3d"},{"id":"f","kind":"math","text":"\\frac{"}"#,
+            r#"{"id":"m","kind":"surface3d","data":{"grid":[[0,1],[1,0]]}},{"id":"f","kind":"math","text":"\\frac{"}"#,
             "",
         );
         let nodes: Vec<&str> = drawing

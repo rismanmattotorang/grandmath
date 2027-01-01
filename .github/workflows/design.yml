@@ -32,6 +32,7 @@ jobs:
           done
           python3 spec/check_scene.py spec/examples/euclid-gcd.scene.json 0 600 2300 7450 11000 | diff - spec/examples/euclid-gcd.golden.txt
           python3 spec/check_scene.py spec/examples/every-kind.scene.json 0 700 1700 3500 6000 | diff - spec/examples/every-kind.golden.txt
+          python3 spec/check_scene.py spec/examples/every-extended-kind.scene.json 0 1000 2900 6000 | diff - spec/examples/every-extended-kind.golden.txt
           python3 spec/check_scene.py spec/examples/riemann-squeeze.scene.json 0 1500 13000 24000 36000 | diff - spec/examples/riemann-squeeze.golden.txt
       - name: Check that the schema and the reference refuse the bad scenes
         run: |

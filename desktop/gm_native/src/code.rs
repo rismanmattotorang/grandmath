@@ -1,6 +1,9 @@
 //! Colours for source code in a picture. It knows words, comments, strings and numbers of
 //! Lean and Rust, not their grammar. The editor beside the stage does that better.
 
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
 use gm_scene::Role;
 
 /// A piece of a line and its colour. The pieces of a line, put together, are the line.
@@ -10,67 +13,20 @@ pub struct Piece {
     pub role: Role,
 }
 
-const LEAN: &[&str] = &[
-    "abbrev",
-    "axiom",
-    "by",
-    "calc",
-    "case",
-    "class",
-    "def",
-    "do",
-    "else",
-    "end",
-    "example",
-    "exact",
-    "extends",
-    "forall",
-    "fun",
-    "have",
-    "if",
-    "import",
-    "in",
-    "inductive",
-    "instance",
-    "intro",
-    "lemma",
-    "let",
-    "match",
-    "namespace",
-    "open",
-    "private",
-    "return",
-    "rfl",
-    "rw",
-    "section",
-    "show",
-    "simp",
-    "sorry",
-    "structure",
-    "termination_by",
-    "then",
-    "theorem",
-    "variable",
-    "where",
-    "with",
-    "∀",
-    "∃",
-    "λ",
-];
-const RUST: &[&str] = &[
-    "as", "break", "const", "continue", "else", "enum", "false", "fn", "for", "if", "impl", "in",
-    "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static",
-    "struct", "trait", "true", "type", "use", "where", "while",
-];
+/// The coloured words of each language. The React stage reads the same file.
+static WORDS: LazyLock<HashMap<String, Vec<String>>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../spec/words.json")).unwrap_or_default()
+});
 
 /// The pieces of every line of `text`.
 pub fn pieces(text: &str, language: &str) -> Vec<Vec<Piece>> {
     let (words, line_comment, open, close) = match language {
-        "rust" => (RUST, "//", "/*", "*/"),
-        "lean" => (LEAN, "--", "/-", "-/"),
-        _ => (&[][..], "", "", ""),
+        "rust" => (WORDS.get(language), "//", "/*", "*/"),
+        "lean" => (WORDS.get(language), "--", "/-", "-/"),
+        _ => (None, "", "", ""),
     };
-    let known = !words.is_empty();
+    let known = words.is_some();
+    let is_word = |text: &str| words.is_some_and(|words| words.iter().any(|word| word == text));
     let mut comments = 0;
     text.lines()
         .map(|line| {
@@ -98,7 +54,7 @@ pub fn pieces(text: &str, language: &str) -> Vec<Vec<Piece>> {
                     let length = rest
                         .find(|next: char| !next.is_alphanumeric() && !"_'!?".contains(next))
                         .unwrap_or(rest.len());
-                    let role = if words.contains(&&rest[..length]) {
+                    let role = if is_word(&rest[..length]) {
                         Role::Rust
                     } else if known && (first.is_uppercase() || first.is_ascii_digit()) {
                         Role::Teal
@@ -108,7 +64,7 @@ pub fn pieces(text: &str, language: &str) -> Vec<Vec<Piece>> {
                     (length, role)
                 } else {
                     let length = first.len_utf8();
-                    let role = if words.contains(&&rest[..length]) {
+                    let role = if is_word(&rest[..length]) {
                         Role::Rust
                     } else {
                         Role::Ink
