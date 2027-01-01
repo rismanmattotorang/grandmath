@@ -19,7 +19,7 @@ def Closure (E : α → α → Prop) (R : α → Prop) (x : α) : Prop := ∃ r,
 
 def Closed (E : α → α → Prop) (S : α → Prop) : Prop := ∀ a b, S a → E a b → S b
 
-/-- Theorem 1: the closure contains the roots, is closed, and lies inside every closed
+/-- The closure contains the roots, is closed, and lies inside every closed
 set that contains the roots. It is therefore the unique minimal build set. -/
 theorem closure_least (E : α → α → Prop) (R : α → Prop) :
     (∀ r, R r → Closure E R r) ∧ Closed E (Closure E R) ∧
@@ -35,7 +35,7 @@ theorem closure_least (E : α → α → Prop) (R : α → Prop) :
       | step e _ ih => exact fun ha => ih (hS _ _ ha e)
     exact key r x h (hR r hr)
 
-/-- Theorem 2: if every edge strictly lowers a rank, no node reaches itself through an
+/-- If every edge strictly lowers a rank, no node reaches itself through an
 edge. The Lean kernel admits a declaration only after its dependencies, so such a rank
 exists and layered drawing terminates. Compiled files do not record that order, so the
 index recomputes it. -/
@@ -59,7 +59,7 @@ def artifact (deps : Nat → List Nat) (topo : ∀ v, ∀ u ∈ deps v, u < v)
 termination_by v
 decreasing_by exact topo v u (by assumption)
 
-/-- Theorem 3: if no module reachable from `v` changed, the cached artifact of `v` is
+/-- If no module reachable from `v` changed, the cached artifact of `v` is
 still right. Only the reverse closure of the changed modules needs work. -/
 theorem incremental_sound (deps : Nat → List Nat) (topo : ∀ v, ∀ u ∈ deps v, u < v)
     (rule : Nat → C → List V → V) (c c' : Nat → C) (v : Nat)

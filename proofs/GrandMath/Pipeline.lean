@@ -22,7 +22,7 @@ def protocol : List Step := [.fetch, .verify, .swap, .prune]
 def runSteps {R : Type} (new : R) (good : Bool) (ss : List Step) (s : Store R) : Store R :=
   ss.foldl (fun s x => x.exec new good s) s
 
-/-- Theorem 11a: after a crash at any point readers see the old revision or the new one. -/
+/-- After a crash at any point readers see the old revision or the new one. -/
 theorem sync_atomic {R : Type} (new : R) (good : Bool) (n : Nat) (s : Store R) :
     (runSteps new good (protocol.take n) s).current = s.current ∨
     (runSteps new good (protocol.take n) s).current = new := by
@@ -33,7 +33,7 @@ theorem sync_atomic {R : Type} (new : R) (good : Bool) (n : Nat) (s : Store R) :
   | 3 => cases good <;> simp [protocol, runSteps, Step.exec]
   | n + 4 => cases good <;> simp [protocol, runSteps, Step.exec]
 
-/-- Theorem 11b: a second sync to the same revision changes nothing, and a revision that
+/-- A second sync to the same revision changes nothing, and a revision that
 fails verification is never published. -/
 theorem sync_idempotent {R : Type} (new : R) (good : Bool) (s : Store R) :
     runSteps new good protocol (runSteps new good protocol s) = runSteps new good protocol s := by
@@ -58,7 +58,7 @@ def search {Stmt Ax : Type} [DecidableEq Stmt] [DecidableEq Ax] (goal : Stmt) (a
   | 0 => none
   | k + 1 => if gate goal allowed (model k) then some (model k) else search goal allowed model k
 
-/-- Theorem 12: if the kernel only accepts valid proofs over the allowed axioms, then
+/-- If the kernel only accepts valid proofs over the allowed axioms, then
 whatever the model returns, an accepted candidate proves the goal itself. -/
 theorem gate_sound {Stmt Ax : Type} [DecidableEq Stmt] [DecidableEq Ax] (Valid : Stmt → Prop)
     (goal : Stmt) (allowed : List Ax)
@@ -76,7 +76,7 @@ theorem gate_sound {Stmt Ax : Type} [DecidableEq Stmt] [DecidableEq Ax] (Valid :
       exact ⟨g.1.2, g.1.2 ▸ kernel _ g.1.1 g.2⟩
     · exact ih h
 
-/-- Theorem 13: a specification proved about the translated Lean function holds for the
+/-- A specification proved about the translated Lean function holds for the
 Rust function, provided the translation agrees with it on the precondition. -/
 theorem spec_transfer {X Y : Type} (rust model : X → Option Y) (pre : X → Prop) (post : X → Y → Prop)
     (faithful : ∀ x, pre x → rust x = model x)
