@@ -88,7 +88,18 @@ impl Card {
 }
 
 impl Record {
+    /// Notes an answer. On one day the weakest answer to a topic counts, so that asking
+    /// twice does not push the review away.
     pub fn add(&mut self, topic: &str, day: i32, grade: Grade) {
+        let earlier = self.answers.iter_mut();
+        if let Some(answer) = earlier
+            .rev()
+            .take_while(|answer| answer.day == day)
+            .find(|answer| answer.topic == topic)
+        {
+            answer.grade = answer.grade.min(grade);
+            return;
+        }
         self.answers.push(Answer {
             topic: topic.into(),
             day,

@@ -7,9 +7,9 @@ use editor::Editor;
 use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::{Scene, Step};
 use gpui::{
-    AnyElement, App, Bounds, Context, DispatchPhase, EventEmitter, FocusHandle, Focusable,
+    AnyElement, App, Bounds, Context, DispatchPhase, Entity, EventEmitter, FocusHandle, Focusable,
     IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    SharedString, WeakEntity, Window, canvas, fill, point, px, relative, size,
+    SharedString, Subscription, WeakEntity, Window, canvas, fill, point, px, relative, size,
 };
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
@@ -17,6 +17,7 @@ use ui::{IconButtonShape, Tooltip, prelude::*};
 use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
+use crate::study::{self, Changed, Study};
 use crate::{Catalog, OpenSource, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
@@ -45,6 +46,8 @@ pub struct Stage {
     /// The learner is dragging the timeline.
     scrubbing: bool,
     notice: Option<SharedString>,
+    /// The sliders, and the topic if the lesson belongs to a path.
+    study: Option<(Entity<Study>, Subscription)>,
     workspace: WeakEntity<Workspace>,
     focus_handle: FocusHandle,
 }
@@ -60,6 +63,7 @@ impl Stage {
             drawing: Arc::new(Drawing::new(scene)),
             scrubbing: false,
             notice: None,
+            study: None,
             workspace,
             focus_handle: cx.focus_handle(),
         }
@@ -99,6 +103,53 @@ impl Stage {
                 }
             });
         }
+    }
+
+    /// Opens a lesson that the learner can change, alone or as a topic of a path.
+    pub(crate) fn open_lesson(
+        workspace: &mut Workspace,
+        subject: study::Subject,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) {
+        let open = workspace.items_of_type::<Self>(cx).find(|stage| {
+            let study = stage.read(cx).study.as_ref();
+            study.is_some_and(|(study, _)| study.read(cx).subject() == subject)
+        });
+        if let Some(stage) = open {
+            workspace.activate_item(&stage, true, true, window, cx);
+            return;
+        }
+        let scene = match subject.scene() {
+            Ok(scene) => Arc::new(scene),
+            Err(error) => return workspace.show_error(error.to_string(), cx),
+        };
+        log::debug!("the lesson {} opens", scene.id);
+        let handle = cx.entity().downgrade();
+        let stage = cx.new(|cx| {
+            let study = cx.new(|cx| Study::new(subject, handle.clone(), cx));
+            let changes = cx.subscribe(&study, |this: &mut Self, _, Changed(scene), cx| {
+                this.follow(scene.clone(), cx);
+            });
+            let mut stage = Self::new(scene, handle, cx);
+            stage.study = Some((study, changes));
+            stage
+        });
+        let pane = workspace.active_pane().clone();
+        let item = Box::new(stage.clone());
+        workspace.add_item(pane, item, None, true, true, window, cx);
+        stage.update(cx, |stage, cx| stage.toggle_play(&TogglePlay, window, cx));
+    }
+
+    /// The same lesson with another number. Steps keep their times, so the learner stays
+    /// where they are and sees what the number does.
+    fn follow(&mut self, scene: Arc<Scene>, cx: &mut Context<Self>) {
+        // At the start there is no picture yet to compare.
+        if self.playhead.tick() == 0 {
+            self.seek(scene.duration, cx);
+        }
+        self.drawing = Arc::new(Drawing::new(scene));
+        cx.notify();
     }
 
     /// The source may have changed since this scene was made.
@@ -540,14 +591,16 @@ impl Render for Stage {
             };
             format!("Part of this picture is missing: {}.{more}", missing.reason)
         });
-        v_flex()
+        let player = v_flex()
             .key_context(CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::toggle_play))
             .on_action(cx.listener(Self::step_forward))
             .on_action(cx.listener(Self::step_back))
             .on_action(cx.listener(Self::open_source))
-            .size_full()
+            .h_full()
+            .flex_1()
+            .min_w_0()
             .p_4()
             .gap_3()
             .bg(palette.paper)
@@ -573,6 +626,12 @@ impl Render for Stage {
                 Label::new(self.scene().source.status.label())
                     .size(LabelSize::Small)
                     .color(Color::Muted),
-            )
+            );
+        let study = self.study.as_ref().map(|(study, _)| study.clone());
+        h_flex()
+            .size_full()
+            .items_start()
+            .child(player)
+            .children(study)
     }
 }

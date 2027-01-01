@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use gm_learn::Topic;
 use gm_repos::{Repository, Track};
 use gm_scene::{Scene, SceneError};
 use gpui::{
@@ -11,13 +12,15 @@ use gpui::{
     WeakEntity, Window, px,
 };
 use project::DirectoryLister;
-use ui::{Divider, Tooltip, prelude::*};
+use ui::{Divider, ListItem, Tooltip, prelude::*};
 use ui_input::InputField;
 use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{OpenPathPromptMode, Workspace};
 
 use crate::catalog::State;
+use crate::learner::Learner;
 use crate::library::{LibraryView, Wish};
+use crate::study::Subject;
 use crate::{
     AddRepository, AttachFolder, Catalog, LESSONS, MapView, Opening, Stage, ToggleAtlas,
     declaration,
@@ -39,16 +42,42 @@ pub struct Atlas {
     lessons: Vec<Result<Arc<Scene>, SceneError>>,
     catalog: Entity<Catalog>,
     library: Option<(Entity<LibraryView>, Subscription)>,
+    learner: Entity<Learner>,
+    /// The learning path that is open.
+    path: Option<OpenPath>,
     opening: Task<()>,
     /// The field for a new repository's address, while it is open.
     address: Option<Entity<InputField>>,
     workspace: WeakEntity<Workspace>,
-    _changes: Subscription,
+    _changes: [Subscription; 2],
+}
+
+/// A learning path with the titles of its lessons.
+#[derive(Clone)]
+struct OpenPath {
+    path: &'static gm_learn::Path,
+    titles: Vec<SharedString>,
+}
+
+impl OpenPath {
+    fn new(path: &'static gm_learn::Path) -> Self {
+        let titles = path.topics.iter().map(title).collect();
+        Self { path, titles }
+    }
+}
+
+/// The title of a topic is the title of its lesson.
+fn title(topic: &'static Topic) -> SharedString {
+    Subject::of(topic)
+        .and_then(Subject::scene)
+        .map_or_else(|_| topic.id.clone(), |scene| scene.title)
+        .into()
 }
 
 impl Atlas {
     pub fn new(workspace: WeakEntity<Workspace>, cx: &mut Context<Self>) -> Self {
         let catalog = Catalog::global(cx);
+        let learner = Learner::global(cx);
         Self {
             focus_handle: cx.focus_handle(),
             position: DockPosition::Left,
@@ -56,7 +85,12 @@ impl Atlas {
                 .iter()
                 .map(|lesson| Scene::from_json(lesson).map(Arc::new))
                 .collect(),
-            _changes: cx.observe(&catalog, |_, _, cx| cx.notify()),
+            _changes: [
+                cx.observe(&catalog, |_, _, cx| cx.notify()),
+                cx.observe(&learner, |_, _, cx| cx.notify()),
+            ],
+            learner,
+            path: None,
             catalog,
             library: None,
             opening: Task::ready(()),
@@ -96,8 +130,8 @@ impl Atlas {
     }
 
     fn cancel(&mut self, _: &menu::Cancel, window: &mut Window, cx: &mut Context<Self>) {
-        if self.address.take().is_none() {
-            self.library = None;
+        if self.address.take().is_none() && self.library.take().is_none() {
+            self.path = None;
         }
         self.focus_handle.focus(window, cx);
         cx.notify();
@@ -279,7 +313,10 @@ impl Render for Atlas {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = match &self.library {
             Some((library, _)) => library.clone().into_any_element(),
-            None => self.home(cx).into_any_element(),
+            None => match self.path.clone() {
+                Some(open) => self.path(&open, cx).into_any_element(),
+                None => self.home(cx).into_any_element(),
+            },
         };
         div()
             .key_context(CONTEXT)
@@ -307,6 +344,11 @@ impl Atlas {
                     .into_any_element(),
             })
             .collect();
+        let paths: Vec<AnyElement> = gm_learn::paths()
+            .iter()
+            .enumerate()
+            .map(|(at, path)| self.path_card(at, path, cx).into_any_element())
+            .collect();
         let repositories: Vec<Repository> = self.catalog.read(cx).repositories().to_vec();
         let repositories: Vec<AnyElement> = repositories
             .iter()
@@ -322,8 +364,18 @@ impl Atlas {
             .p_3()
             .gap_3()
             .child(Headline::new("Atlas").size(HeadlineSize::Small))
-            .child(heading("Lessons"))
+            .children(
+                self.learner
+                    .read(cx)
+                    .problem()
+                    .map(|problem| Label::new(problem).color(Color::Error)),
+            )
+            .children(self.reviews(cx))
+            .child(heading("Start here"))
             .children(lessons)
+            .child(Divider::horizontal())
+            .child(heading("Learning paths"))
+            .children(paths)
             .child(Divider::horizontal())
             .child(heading("Libraries"))
             .children(
@@ -334,6 +386,152 @@ impl Atlas {
             )
             .children(repositories)
             .child(self.more(cx))
+    }
+
+    fn study(&self, topic: &'static Topic, window: &mut Window, cx: &mut Context<Self>) {
+        self.workspace
+            .update(cx, |workspace, cx| match Subject::of(topic) {
+                Ok(subject) => Stage::open_lesson(workspace, subject, window, cx),
+                Err(error) => workspace.show_error(error.to_string(), cx),
+            })
+            .ok();
+    }
+
+    /// What is due today (`GM-LRN-3`). Nothing opens by itself.
+    fn reviews(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let due = self.learner.read(cx).standing().due;
+        let first = gm_learn::topic(due.first()?)?;
+        let text = match due.len() {
+            1 => "1 review today".to_owned(),
+            number => format!("{number} reviews today"),
+        };
+        Some(
+            h_flex()
+                .justify_between()
+                .child(Label::new(text).color(Color::Accent))
+                .child(
+                    Button::new("review", "Review")
+                        .style(ButtonStyle::Filled)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.study(first, window, cx);
+                        })),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn path_card(
+        &self,
+        at: usize,
+        path: &'static gm_learn::Path,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let learned = self.learner.read(cx).standing().learned;
+        let known = path.topics.iter().filter(|topic| learned.contains(&topic.id));
+        let progress = format!("{} of {} learned", known.count(), path.topics.len());
+        card(("path", at), cx)
+            .child(Label::new(path.title.clone()))
+            .child(
+                Label::new(path.summary.clone())
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            )
+            .child(
+                Label::new(progress)
+                    .size(LabelSize::XSmall)
+                    .color(Color::Accent),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                log::debug!("the path {} is open", path.id);
+                this.path = Some(OpenPath::new(path));
+                cx.notify();
+            }))
+    }
+
+    /// The topics of a path in order. A topic can be opened before its needs are learned;
+    /// the path only says what it builds on.
+    fn path(&self, open: &OpenPath, cx: &mut Context<Self>) -> impl IntoElement {
+        let path = open.path;
+        let (standing, next) = {
+            let learner = self.learner.read(cx);
+            (learner.standing(), learner.record().next(path).map(str::to_owned))
+        };
+        let titles = open.titles.iter().cloned().chain(std::iter::repeat("".into()));
+        let topics = path.topics.iter().zip(titles).enumerate();
+        let topics: Vec<AnyElement> = topics
+            .map(|(at, (topic, title))| {
+                let (icon, color, says) = if standing.due.contains(&topic.id) {
+                    (IconName::RotateCw, Color::Accent, "Review today")
+                } else if standing.learned.contains(&topic.id) {
+                    (IconName::Check, Color::Success, "Learned")
+                } else if next.as_ref() == Some(&topic.id) {
+                    (IconName::PlayFilled, Color::Accent, "Next")
+                } else {
+                    (IconName::Circle, Color::Muted, "")
+                };
+                let needs = topic.needs.iter().filter(|need| !standing.learned.contains(*need));
+                let needs: Vec<&str> = needs
+                    .filter_map(|need| {
+                        let at = path.topics.iter().position(|topic| topic.id == *need)?;
+                        open.titles.get(at).map(SharedString::as_ref)
+                    })
+                    .collect();
+                let hint = if needs.is_empty() {
+                    "You have what it builds on.".to_owned()
+                } else {
+                    format!("Builds on: {}", needs.join(", "))
+                };
+                ListItem::new(("topic", at))
+                    .start_slot(Icon::new(icon).size(IconSize::Small).color(color))
+                    .child(Label::new(title).size(LabelSize::Small).truncate())
+                    .end_slot(Label::new(says).size(LabelSize::XSmall).color(color))
+                    .tooltip(Tooltip::text(hint))
+                    .on_click(cx.listener(move |this, _, window, cx| this.study(topic, window, cx)))
+                    .into_any_element()
+            })
+            .collect();
+        let library = path.library.clone().and_then(|id| {
+            let repositories = self.catalog.read(cx).repositories();
+            repositories.iter().find(|known| known.id == id).cloned()
+        });
+        v_flex()
+            .id("path")
+            .size_full()
+            .overflow_y_scroll()
+            .p_3()
+            .gap_3()
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(
+                        IconButton::new("leave-path", IconName::ArrowLeft)
+                            .tooltip(Tooltip::text("Back to the Atlas"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.path = None;
+                                cx.notify();
+                            })),
+                    )
+                    .child(Headline::new(path.title.clone()).size(HeadlineSize::Small)),
+            )
+            .child(
+                Label::new(path.summary.clone())
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            )
+            .child(v_flex().children(topics))
+            .children(library.map(|repository| {
+                let at = self.catalog.read(cx).repositories();
+                let at = at.iter().position(|known| known.id == repository.id);
+                v_flex()
+                    .gap_3()
+                    .child(Divider::horizontal())
+                    .child(
+                        Label::new("The library it leads to")
+                            .size(LabelSize::Small)
+                            .color(Color::Muted),
+                    )
+                    .child(self.repository(at.unwrap_or_default(), &repository, cx))
+            }))
     }
 
     /// The ways to add a library.
@@ -516,22 +714,12 @@ impl Atlas {
 
     fn lesson(&self, index: usize, scene: &Arc<Scene>, cx: &App) -> impl IntoElement {
         let (workspace, opened) = (self.workspace.clone(), scene.clone());
-        let colors = cx.theme().colors();
         let length = format!(
             "{} steps, {} s",
             scene.steps.len(),
             scene.duration.div_euclid(1000)
         );
-        v_flex()
-            .id(("open-lesson", index))
-            .p_3()
-            .gap_1()
-            .rounded_md()
-            .border_1()
-            .border_color(colors.border)
-            .bg(colors.editor_background)
-            .cursor_pointer()
-            .hover(|card| card.border_color(colors.border_focused))
+        card(("open-lesson", index), cx)
             .child(Label::new(scene.title.clone()))
             .children(scene.summary.clone().map(|summary| {
                 Label::new(summary)
@@ -566,6 +754,22 @@ impl Atlas {
                     .ok();
             })
     }
+}
+
+/// A box that can be clicked.
+fn card(id: impl Into<gpui::ElementId>, cx: &App) -> gpui::Stateful<Div> {
+    let colors = cx.theme().colors();
+    let focused = colors.border_focused;
+    v_flex()
+        .id(id)
+        .p_3()
+        .gap_1()
+        .rounded_md()
+        .border_1()
+        .border_color(colors.border)
+        .bg(colors.editor_background)
+        .cursor_pointer()
+        .hover(move |card| card.border_color(focused))
 }
 
 fn changed_files(number: usize) -> SharedString {

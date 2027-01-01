@@ -22,8 +22,14 @@ gm_layout = { path = "../crates/gm_layout" }
 gm_lean = { path = "../crates/gm_lean" }
 gm_extract = { path = "../crates/gm_extract" }
 gm_repos = { path = "../crates/gm_repos" }
+gm_ai = { path = "../crates/gm_ai" }
+gm_compute = { path = "../crates/gm_compute" }
+gm_explore = { path = "../crates/gm_explore" }
+gm_learn = { path = "../crates/gm_learn" }
+gm_verify = { path = "../crates/gm_verify" }
 anyhow = "1"
 async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
@@ -34,6 +40,7 @@ ratex-layout = { version = "=0.1.16", default-features = false }
 ratex-parser = { version = "=0.1.16", default-features = false }
 ratex-types = "=0.1.16"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # Checks nothing by itself: gives colours to Lean before its server answers. MIT.
 tree-sitter-lean = { git = "https://github.com/Julian/tree-sitter-lean", rev = "c7642ea8d749a4b03c836afeb339601426c9ab0b" }
 ttf-parser = "0.25"

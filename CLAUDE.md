@@ -1,6 +1,6 @@
 # Working on GrandMath
 
-GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract and `ROADMAP.md` is the order of work. Read sections 2, 3 and 13 before writing code, and the section of the component you touch.
+GrandMath is a desktop IDE, built from Zed, that turns Lean and Rust code into animations for relearning mathematics. `SPECS.md` is the contract and `ROADMAP.md` is the order of work. `HANDOFF.md` says what is done and what comes next; update it with every push. Read sections 2, 3 and 13 of the specification before writing code, and the section of the component you touch.
 
 ## Commands
 

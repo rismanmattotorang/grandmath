@@ -4,11 +4,14 @@ mod anchor;
 mod atlas;
 mod catalog;
 mod declaration;
+mod exercise;
+mod learner;
 pub mod lean;
 mod library;
 mod map;
 mod playhead;
 mod stage;
+mod study;
 
 pub use atlas::Atlas;
 pub use catalog::Catalog;
