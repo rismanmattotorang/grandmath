@@ -10,6 +10,10 @@ use serde::Deserialize;
 
 use crate::Machine;
 
+/// The oldest llama.cpp that GrandMath was tried with. Older ones load newer models without a
+/// warning and answer with nonsense.
+pub const OLDEST_BUILD: u32 = 11_556;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Job {
@@ -88,17 +92,20 @@ pub enum Fit {
         needs: u64,
         has: u64,
     },
-    /// It needs an engine that is not installed.
+    /// It needs an engine that is not installed, or a newer one.
     NeedsEngine,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan {
+    /// What runs it. A card runs every model of the list faster than the processor.
+    pub engine: Engine,
+    pub on_card: bool,
     /// Tokens of one conversation.
     pub context: u64,
     /// Memory it takes with that.
     pub memory: u64,
-    /// An estimate from the speed of the memory. Zero when that is not known.
+    /// An estimate from the speed of the memory. Zero when that is not known, as on a card.
     pub tokens_a_second: u64,
 }
 
@@ -113,39 +120,56 @@ impl Fit {
 
 impl Model {
     pub fn fit(&self, machine: &Machine) -> Fit {
-        // Where it runs decides which memory counts.
-        let card = machine.card.as_ref();
-        let (memory, speed) = match (self.engine, card) {
-            (Engine::Smiley, _) => (machine.share(), machine.memory_speed),
-            (Engine::Llama, None) if !machine.llama => return Fit::NeedsEngine,
-            (Engine::Llama, None) => (machine.share(), machine.memory_speed),
-            (Engine::Llama, Some(card)) => (card.memory / 10 * 9, 0),
-        };
+        let llama = machine
+            .llama
+            .as_ref()
+            .is_some_and(|program| program.build >= OLDEST_BUILD);
+        if llama
+            && self.job != Job::Search
+            && let Some(card) = &machine.card
+            // Some of it belongs to the screen.
+            && let Ok(plan) = self.plan(Engine::Llama, card.memory / 10 * 9, 0)
+        {
+            return Fit::Good(Plan {
+                on_card: true,
+                ..plan
+            });
+        }
+        if self.engine == Engine::Llama && !llama {
+            return Fit::NeedsEngine;
+        }
+        match self.plan(self.engine, machine.share(), machine.memory_speed) {
+            Ok(plan) if machine.memory_speed > 0 && plan.tokens_a_second < USABLE => {
+                Fit::Slow(plan)
+            }
+            Ok(plan) => Fit::Good(plan),
+            Err(needs) => Fit::TooLarge {
+                needs,
+                has: machine.share(),
+            },
+        }
+    }
+
+    /// The longest conversation that fits, or the memory that even a short one needs.
+    fn plan(&self, engine: Engine, memory: u64, speed: u64) -> Result<Plan, u64> {
         let memory_for = |context: u64| self.bytes + AROUND + context * self.position_bytes;
         let least = memory_for(LEAST_CONTEXT);
         if least > memory {
-            return Fit::TooLarge {
-                needs: least,
-                has: memory,
-            };
+            return Err(least);
         }
         let mut context = LEAST_CONTEXT;
         while context < MOST_CONTEXT.min(self.holds) && memory_for(context * 2) <= memory {
             context *= 2;
         }
-        // Writing a token reads the whole model once. Measured: about six tenths of the
-        // speed of the memory arrive (research/data/local-speed.json).
-        let tokens_a_second = speed / 10 * 6 / self.bytes.max(1);
-        let plan = Plan {
+        Ok(Plan {
+            engine,
+            on_card: false,
             context,
             memory: memory_for(context),
-            tokens_a_second,
-        };
-        if speed > 0 && tokens_a_second < USABLE {
-            Fit::Slow(plan)
-        } else {
-            Fit::Good(plan)
-        }
+            // Writing a token reads the whole model once. Measured: about six tenths of the
+            // speed of the memory arrive (research/data/local-speed.json).
+            tokens_a_second: speed / 10 * 6 / self.bytes.max(1),
+        })
     }
 }
 
@@ -166,7 +190,8 @@ pub fn suited(machine: &Machine, job: Job) -> Vec<(&'static Model, Plan)> {
 /// What a new learner is offered. Always a model for the processor, so that nothing has to
 /// be installed; the smallest one where nothing suits.
 pub fn default_model(machine: &Machine) -> &'static Model {
-    let quick = |plan: &Plan| machine.memory_speed == 0 || plan.tokens_a_second >= 4;
+    let quick =
+        |plan: &Plan| plan.on_card || machine.memory_speed == 0 || plan.tokens_a_second >= 4;
     suited(machine, Job::Assistant)
         .into_iter()
         .find(|(model, plan)| model.engine == Engine::Smiley && quick(plan))
@@ -197,7 +222,7 @@ impl fmt::Display for Size {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Card;
+    use crate::{Card, Program};
 
     fn machine(memory_gb: u64, speed_gb: u64) -> Machine {
         Machine {
@@ -205,14 +230,14 @@ mod tests {
             cores: 4,
             memory: memory_gb << 30,
             memory_speed: speed_gb * 1_000_000_000,
-            llama: false,
+            llama: None,
             card: None,
         }
     }
 
     #[test]
     fn the_list_is_whole_and_each_file_is_pinned() {
-        assert_eq!(models().len(), 10);
+        assert_eq!(models().len(), 11);
         for model in models() {
             assert_eq!(model.sha256.len(), 64, "{}", model.id);
             assert_eq!(model.revision.len(), 40, "{}", model.id);
@@ -244,7 +269,10 @@ mod tests {
         let mut machine = machine(16, 30);
         let model = model("qwen3.5-9b").unwrap();
         assert_eq!(model.fit(&machine), Fit::NeedsEngine);
-        machine.llama = true;
+        machine.llama = Some(Program {
+            path: "llama-server".into(),
+            build: 12_000,
+        });
         machine.card = Some(Card {
             name: "test".into(),
             memory: 8 << 30,
@@ -254,6 +282,37 @@ mod tests {
             name: "test".into(),
             memory: 4 << 30,
         });
-        assert!(matches!(model.fit(&machine), Fit::TooLarge { .. }));
+        // Too large for the card, but the processor has room.
+        assert!(model.fit(&machine).plan().is_some_and(|plan| !plan.on_card));
+    }
+
+    #[test]
+    fn a_card_runs_the_small_models_too_and_an_old_program_not_the_new_ones() {
+        let mut machine = machine(16, 30);
+        machine.llama = Some(Program {
+            path: "llama-server".into(),
+            build: 11_000,
+        });
+        machine.card = Some(Card {
+            name: "test".into(),
+            memory: 12 << 30,
+        });
+        let engine = |id: &str, machine: &Machine| {
+            model(id)
+                .unwrap()
+                .fit(machine)
+                .plan()
+                .map(|plan| plan.engine)
+        };
+        assert_eq!(engine("qwen3-4b", &machine), Some(Engine::Smiley));
+        assert_eq!(engine("qwen3-embedding", &machine), Some(Engine::Smiley));
+        assert_eq!(engine("bonsai-27b", &machine), None);
+        machine.llama = Some(Program {
+            path: "llama-server".into(),
+            build: 11_556,
+        });
+        assert_eq!(engine("qwen3-4b", &machine), Some(Engine::Llama));
+        assert_eq!(engine("bonsai-27b", &machine), Some(Engine::Llama));
+        assert_eq!(suited(&machine, Job::Assistant)[0].0.id, "bonsai-27b");
     }
 }

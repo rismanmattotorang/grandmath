@@ -1,6 +1,11 @@
 //! What this computer can carry.
 
+use std::path::Path;
 use std::time::{Duration, Instant};
+
+use gm_ai::RunOn;
+
+use crate::Program;
 
 /// A graphics card that the second engine can use.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,8 +22,8 @@ pub struct Machine {
     pub memory: u64,
     /// Bytes a second that all cores together read from memory. Zero when not measured.
     pub memory_speed: u64,
-    /// Whether llama.cpp is installed.
-    pub llama: bool,
+    /// llama.cpp, if it is installed.
+    pub llama: Option<Program>,
     pub card: Option<Card>,
 }
 
@@ -40,9 +45,26 @@ impl Machine {
             cores,
             memory: system.total_memory(),
             memory_speed: memory_speed(cores),
-            llama: false,
+            llama: None,
             card: None,
         }
+    }
+
+    /// Looks for llama.cpp and a card as well, which takes another moment.
+    #[must_use]
+    pub fn with_llama(mut self, named: Option<&Path>, run_on: RunOn) -> Self {
+        if let Some((program, card)) = Program::find(named) {
+            self.llama = Some(program);
+            // The cards of Macs with Intel processors are not what llama.cpp is made for, so
+            // they are used only when the learner asks for it.
+            let trusted = cfg!(not(all(target_os = "macos", target_arch = "x86_64")));
+            self.card = card.filter(|_| match run_on {
+                RunOn::Auto => trusted,
+                RunOn::Card => true,
+                RunOn::Processor => false,
+            });
+        }
+        self
     }
 
     /// The part of the memory that a model may take, so that the editor, Lean and a browser

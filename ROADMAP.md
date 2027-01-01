@@ -120,7 +120,7 @@ Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specif
 
 ## Phase 10: graphics cards
 
-- [ ] `llama-server` as a second engine, with the card's memory and the program's version checked
+- [x] `llama-server` as a second engine, with the card's memory and the program's version checked
 - [ ] Fall back to the processor, and say so
 - [ ] **Gate G10**: the same tasks with and without a card
 

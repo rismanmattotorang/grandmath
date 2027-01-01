@@ -746,7 +746,7 @@ question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> acce
 `GM-LOC-1` Local AI is the default. It **must** work without a key, a notice or a network, once a model is there.
 `GM-LOC-2` A request for Local AI **must** never leave the computer. The address `local:` is refused by everything that sends to the network, and GrandMath never changes the provider by itself.
 `GM-LOC-3` A download happens only when the learner asks. It is pinned to a commit, resumes after a break, and is used only when its size and SHA-256 are right.
-`GM-LOC-4` The engine runs as a process of its own that reads and writes JSON lines on its standard input and output. It opens no port, knows no key and writes no file. When the app ends, it ends.
+`GM-LOC-4` Smiley Core runs as a process of its own that reads and writes JSON lines on its standard input and output. It opens no port, knows no key and writes no file. When the app ends, it ends.
 `GM-LOC-5` Only models that fit are offered: memory for the weights, the context and the rest of the computer, and a speed that a person can wait for. One is recommended. The others are listed with the reason why not.
 `GM-LOC-6` An answer **must** fit its schema. The engine allows only words that keep it valid, so that a small model cannot fail at the form.
 `GM-LOC-7` After a mistake a local model starts again with the question, what it found, its last answer and a list of failed attempts. A reply that repeats itself is stopped.
@@ -754,7 +754,7 @@ question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> acce
 `GM-LOC-9` Accepted proofs are remembered in one file that the learner can read and delete. The gate decides again before an old proof is used. A cloud provider **must** never see them.
 `GM-LOC-10` Before a model is asked for a proof, code tries the usual tactics, in processes that end after 30 seconds. What it finds passes the same gate. A learner who asks for a certain kind of proof, or switches this off, goes to the model at once.
 `GM-LOC-11` Before a model is asked to find or prove something, code searches the library and puts the ten nearest declarations into the question. When Lean does not know a name, similar ones are added to what it said.
-`GM-LOC-12` With a graphics card, GrandMath uses `llama-server` if it is installed and the model fits on the card. If that fails for any reason, the processor takes over and the learner is told.
+`GM-LOC-12` With a graphics card, GrandMath uses `llama-server` if it is installed and the model fits on the card. If that fails for any reason, the processor takes over and the learner is told. `llama-server` must be build 11556 or newer: older ones load newer models without a warning and answer with nonsense. It is the one engine with a port. The port is free at random and open to this computer only, nobody is answered without a key that is made for each start, and the key goes to the program through its environment, where other accounts cannot read it. Cards of Macs with Intel processors are used only when the learner asks for it.
 
 ### 15.3 Models
 

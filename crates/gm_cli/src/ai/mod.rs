@@ -61,13 +61,16 @@ Ask:
 Every question takes --in <folder> for the library (the current folder otherwise) and --json.
 No command changes a file of yours. --write only ever creates a new file.";
 
+/// Makes the way to the models of the settings.
+pub type Connect = dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>;
+
 /// Everything outside of this program that the commands touch, so that tests can replace it.
 pub struct World {
     pub settings: Option<PathBuf>,
     pub records: Option<PathBuf>,
     pub memory: Option<PathBuf>,
     pub keys: Box<dyn KeyStore>,
-    pub transport: Box<dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>>,
+    pub transport: Box<Connect>,
 }
 
 impl World {
@@ -102,7 +105,7 @@ impl World {
             .ok_or_else(|| Problem::other("there is no home folder to keep settings in"))
     }
 
-    fn load(&self) -> Result<Settings, Problem> {
+    pub fn load(&self) -> Result<Settings, Problem> {
         Settings::load(self.settings_file()?).map_err(Problem::other)
     }
 
