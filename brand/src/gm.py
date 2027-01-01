@@ -68,6 +68,23 @@ def text(s, x, y, size, fill, face="ui", weight=400, anchor="start", extra=""):
     return f'<path fill="{fill}" {extra} d="{"".join(out)}"/>'
 
 
+def wrap(s, limit, size, face="ui", weight=400):
+    lines = [""]
+    for word in s.split():
+        trial = f"{lines[-1]} {word}".strip()
+        if width(trial, size, face, weight) > limit and lines[-1]:
+            lines.append(word)
+        else:
+            lines[-1] = trial
+    return lines
+
+
+def para(s, x, y, limit, size, fill, lh=1.35, weight=400):
+    """Wrapped text. Returns the outlines and the number of lines."""
+    lines = wrap(s, limit, size, weight=weight)
+    return "".join(text(l, x, y + i * size * lh, size, fill, weight=weight) for i, l in enumerate(lines)), len(lines)
+
+
 def rich(parts, x, y, size, face="code", weight=400):
     """Draw [(string, colour), ...] on one line."""
     out = ""

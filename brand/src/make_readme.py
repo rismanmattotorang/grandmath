@@ -83,8 +83,8 @@ def stage(i, x, y, w, c, fs):
     if i == 0:
         rows = [[("noncomputable def ", k)], [("wave ", p), ("(θ : ℝ) : ℝ ", p), (":=", k)], [("  Real.sin ", v), ("θ", p)]]
     elif i == 1:
-        rows = [[("{ ", p), ('"curve"', k), (": ", p), ('"wave"', v), (",", p)], [("  ", p), ('"from"', k), (": ", p), ("0", v), (",", p)],
-                [("  ", p), ('"to"', k), (": ", p), ("6.2832", v), (" }", p)]]
+        rows = [[("{ ", p), ('"version"', k), (": ", p), ("1", v), (",", p)], [("  ", p), ('"nodes"', k), (": [ … ],", p)],
+                [("  ", p), ('"tracks"', k), (": [ … ] }", p)]]
     else:
         return out + sine(x + 26, y + 142, w - 52, 52, c, 22)
     return out + "".join(rich(r, x + 22, y + 104 + j * 36, fs) for j, r in enumerate(rows))
@@ -207,7 +207,96 @@ b = text("Squaring.lean", 28, 104, 24, CHALK, weight=500) + code(28, 156, 21, 38
 b += '<path d="M1 540H639" stroke="#2B5148" stroke-width="2"/>' + text("Animation", 28, 584, 24, CHALK, weight=500) + plane(320, 850, 124) + scrub(36, 1146, 568, 1.0)
 save("concept-narrow", 640, 1190, shell(640, 1190, b), LABEL)
 
+# ---------------------------------------------------------------- architecture, from SPECS.md section 3
+APP = ("Desktop app", "linked with Zed, GPL", (("GrandMath", "grandmath"), ("Panels", "gm_panel"), ("Zed's editor", "pinned crates")))
+LAYERS = (
+    ("Views", "draw a scene", (("Native view", "gm_native"), ("Web view", "gm_web_host"), ("Studio, browser", "run without the editor"))),
+    ("Scene, version 1", "One file. Every view computes the same frame from it.", None),
+    ("Authoring", "makes scenes", (("Scene author", "gm_author"), ("Layout", "gm_layout"), ("AI drafting", "gm_ai"), ("Proof gate", "gm_verify"))),
+    ("Reading", "understands code", (("Library index", "gm_index"), ("Lean extractor", "gm_extract"), ("Rust to Lean", "gm_rust2lean"), ("Repositories", "gm_repos"))),
+    ("Libraries", "any Git repository", (("openai/math", "Lean"), ("constantterm/gln", "Lean"), ("Your own", "Lean or Rust"))),
+)
+ARCH = ("Architecture in layers. Libraries are read by the index, the Lean extractor and the Rust to Lean translator. Authoring turns them into scenes. "
+        "One scene file feeds the native view, the web view and Studio. The desktop app, built on Zed, holds the native and web views.")
+
+
+def architecture(c, narrow):
+    W = 640 if narrow else 1200
+    side, pad, gap = (0 if narrow else 220), 20, 14
+    fs, cs, bh = (26, 20, 84) if narrow else (21, 17, 78)
+    b, y = "", 2
+    for n, (name, sub, items) in enumerate((APP,) + LAYERS):
+        if items is None:
+            h = 100 if narrow else 78
+            b += f'<rect x="1" y="{y}" width="{W - 2}" height="{h}" rx="14" fill="{MARIGOLD}"/>'
+            b += text(name, pad + 4, y + (44 if narrow else 48), 28 if narrow else 25, BOARD, weight=600)
+            if narrow:
+                b += para(sub, pad + 4, y + 74, W - 48, 22, BOARD, 1.25)[0]
+            else:
+                b += text(sub, side + 64, y + 47, 20, BOARD)
+        else:
+            cols = min(len(items), 2 if narrow else 4)
+            rows = -(-len(items) // cols)
+            top = 62 if narrow else pad
+            h = top + rows * bh + (rows - 1) * gap + pad
+            b += f'<rect x="1" y="{y}" width="{W - 2}" height="{h}" rx="14" fill="{c["panel"]}" stroke="{c["line"]}" stroke-width="2"/>'
+            b += text(name, pad + 4, y + (42 if narrow else 52), 26 if narrow else 23, c["ink"], weight=600)
+            b += text(sub, W - pad - 4, y + 41, 20, c["soft"], anchor="end") if narrow else text(sub, pad + 4, y + 80, 17, c["soft"])
+            bw = (W - side - 2 * pad - (cols - 1) * gap) / cols
+            for i, (t, code_name) in enumerate(items):
+                bx, by = side + pad + (i % cols) * (bw + gap), y + top + (i // cols) * (bh + gap)
+                wide = bw if not (narrow and i == len(items) - 1 and len(items) % 2) else W - 2 * pad
+                b += f'<rect x="{bx:.1f}" y="{by}" width="{wide:.1f}" height="{bh}" rx="10" fill="{c["paper"]}" stroke="{c["line"]}" stroke-width="1.5"/>'
+                b += text(t, bx + 16, by + bh * .43, fs, c["ink"], weight=500)
+                b += text(code_name, bx + 16, by + bh * .78, cs, c["teal"], "code" if "_" in code_name or "/" in code_name or code_name == "grandmath" else "ui")
+        y += h
+        if n < len(LAYERS):
+            b += arrow(f"M{W / 2} {y + 35}V{y + 9}", c["accent"], (W / 2, y + 8), -90)
+            y += 42
+    save(f"architecture-{'narrow-' if narrow else ''}{c['name']}", W, y + 2, b, ARCH)
+
+
+# ---------------------------------------------------------------- roadmap, from SPECS.md section 13
+PHASES = (
+    ("Design", "Specification, proofs of the design and this brand", "Under way"),
+    ("0  Foundation", "Workspace, scene core, first link to Zed", "A GrandMath window opens on Zed's editor"),
+    ("1  First stage", "Native player with a timeline", "Euclid's algorithm plays, scrubs and opens its code"),
+    ("2  Lean route", "Lean support, repositories, library map", "A declaration from each first library opens as a scene"),
+    ("3  React, AI, devices", "Web view, charts, AI drafting, GPU", "Both views match the same reference frames"),
+    ("4  Rust and learning", "Charon and Aeneas, lesson paths, reviews", "A Rust function becomes a proof and a scene"),
+    ("5  Release", "Windows and Linux, signed builds, accessibility", "Every required feature has a passing test"),
+)
+
+
+def roadmap(c, narrow):
+    W = 640 if narrow else 1200
+    step = 172 if narrow else 88
+    y0 = 40 if narrow else 84
+    b = "" if narrow else text("What gets built", 372, 30, 18, c["soft"]) + text("It ends when", 790, 30, 18, c["soft"])
+    last = y0 + step * (len(PHASES) - 1)
+    b += f'<path d="M24 {y0}V{last}" stroke="{c["line"]}" stroke-width="3"/>'
+    for i, (name, what, gate) in enumerate(PHASES):
+        y = y0 + i * step
+        b += (f'<circle cx="24" cy="{y}" r="14" fill="{MARIGOLD}"/>' if i == 0 else
+              f'<circle cx="24" cy="{y}" r="10" fill="{c["paper"]}" stroke="{c["line"]}" stroke-width="3"/>')
+        if narrow:
+            b += text(name, 62, y + 10, 29, c["ink"], weight=600)
+            b += text(what, 62, y + 48, 22, c["soft"]) + para(f"Done when: {gate[0].lower() + gate[1:] if gate[:5] != 'Eucli' else gate}" if i else gate, 62, y + 80, W - 70, 22, c["accent"], 1.25)[0]
+        else:
+            b += text(name, 62, y + 8, 24, c["ink"], weight=600)
+            for s_, x, lim, col in ((what, 372, 390, c["soft"]), (gate, 790, 405, c["ink"])):
+                n = len(wrap(s_, lim, 20))
+                b += para(s_, x, y + 7 - (n - 1) * 13, lim, 20, col, 1.3)[0]
+            if i:
+                b += f'<path d="M62 {y - step / 2}H{W}" stroke="{c["line"]}" stroke-width="1" stroke-opacity=".6"/>'
+    save(f"roadmap-{'narrow-' if narrow else ''}{c['name']}", W, last + (126 if narrow else 40), b,
+         "Roadmap. Design is under way. Then: " + "; ".join(f"{n.replace('  ', ' ')}, done when: {g}" for n, _, g in PHASES[1:]) + ".")
+
+
 for theme in (LIGHT, DARK):
+    for narrow in (False, True):
+        architecture(theme, narrow)
+        roadmap(theme, narrow)
     routes(theme)
     routes_narrow(theme)
 

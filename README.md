@@ -14,7 +14,8 @@
   <a href="#the-idea"><b>The idea</b></a> &nbsp;·&nbsp;
   <a href="#how-a-definition-becomes-an-animation"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="#what-we-are-building"><b>What we are building</b></a> &nbsp;·&nbsp;
-  <a href="#first-libraries"><b>First libraries</b></a> &nbsp;·&nbsp;
+  <a href="#architecture"><b>Architecture</b></a> &nbsp;·&nbsp;
+  <a href="#roadmap"><b>Roadmap</b></a> &nbsp;·&nbsp;
   <a href="brand/README.md"><b>Brand</b></a>
 </p>
 
@@ -42,17 +43,44 @@ If you have Rust code but no Lean yet, [Charon](https://github.com/AeneasVerif/c
   <img src="assets/readme/routes-light.svg" width="100%" alt="Two routes to an animation. Lean definitions become a JSON scene, which Rust draws natively and React draws for the web. Rust code reaches Lean first, through Charon and Aeneas.">
 </picture>
 
-<sub>The code in these pictures is illustrative. The scene format is still being specified.</sub>
+<sub>The code in these pictures is shortened. The full scene format is in [SPECS.md](SPECS.md#5-scene-format-version-1).</sub>
 
 ## What we are building
 
 | | |
 |---|---|
 | **A focused editor** | Zed's editor, reduced to what mathematics needs, with Lean and Rust as the main languages. |
-| **Animation beside the code** | Curves, grids, graphs and charts that you can play, pause and scrub, without leaving the window. |
-| **Libraries you can add** | Clone a Lean repository from GitHub, fetch its updates, and add more of your own. |
-| **AI that writes Lean** | Connect Claude, OpenAI or OpenRouter with your own key. Ask for a definition, then see it drawn. |
-| **Use of your hardware** | CPU and GPU first, with a path to other accelerators. |
+| **Animation beside the code** | Curves, graphs, matrices and charts that you can play, pause and scrub, without leaving the window. 3D scenes open in the web view. |
+| **Libraries you can add** | Clone a repository from GitHub, fetch its updates, and add more of your own. |
+| **AI that drafts Lean** | Connect Claude, OpenAI or OpenRouter with your own key. A draft counts as proved only after Lean has checked it. |
+| **Lessons** | Learning paths that order topics by what they depend on, and bring them back for review. |
+| **Use of your hardware** | The processor always works. The GPU is used only where it is measured to be faster. |
+
+## Architecture
+
+The scene file is the centre of the design. Everything below it reads code and makes scenes; everything above it draws them. Only the desktop app depends on Zed, so the rest also works without the editor.
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/readme/architecture-narrow-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/readme/architecture-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/architecture-dark.svg">
+  <img src="assets/readme/architecture-light.svg" width="100%" alt="Architecture in layers. Libraries are read by the index, the Lean extractor and the Rust to Lean translator. Authoring turns them into scenes. One scene file feeds the native view, the web view and Studio. The desktop app, built on Zed, holds the native and web views.">
+</picture>
+
+[SPECS.md](SPECS.md) gives every component, format and limit. Key decisions are backed by theorems checked in Lean, in [`proofs/`](proofs), or by measurements, in [`research/`](research).
+
+## Roadmap
+
+Each phase ends when its test passes, not on a date.
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/readme/roadmap-narrow-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/readme/roadmap-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/roadmap-dark.svg">
+  <img src="assets/readme/roadmap-light.svg" width="100%" alt="Roadmap. Design is under way. Then six phases: foundation, first stage, Lean route, React with AI and devices, Rust with learning, and release.">
+</picture>
+
+To help build it, start with [CLAUDE.md](CLAUDE.md) and the [first issues for phase 0](SPECS.md#131-first-issues-for-phase-0).
 
 ## First libraries
 
