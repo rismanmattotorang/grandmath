@@ -205,6 +205,7 @@ pub struct Assistant {
     here: Option<Here>,
     looking: Task<()>,
     work: Option<Work>,
+    ticking: Task<()>,
     /// The scene that the next wish changes.
     earlier: Option<Storyboard>,
     /// Why nothing was asked.
@@ -235,6 +236,7 @@ impl Assistant {
             here: None,
             looking: Task::ready(()),
             work: None,
+            ticking: Task::ready(()),
             earlier: None,
             refusal: None,
             _tabs: tabs,
@@ -444,6 +446,19 @@ impl Assistant {
             .ok();
             while let Some(news) = news.next().await {
                 if this.update(cx, |this, cx| this.hear(news, cx)).is_err() {
+                    return;
+                }
+            }
+        });
+        // A small model may be silent for a minute, and the time and its state should move.
+        self.ticking = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let shown = this.update(cx, |this, cx| {
+                    cx.notify();
+                    this.is_working()
+                });
+                if !shown.unwrap_or(false) {
                     return;
                 }
             }
