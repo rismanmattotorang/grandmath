@@ -93,7 +93,7 @@ With Qwen3 4B on a shared 4-core processor, tactics first (`research/local_evals
 | Theorems, held out | 18 of 20, all by tactics | 4 s |
 | First 6 held-out theorems, model alone | 0 of 6 | 241 s |
 
-So for theorems of the size a learner meets, the tactics do the work and the 4B model adds nothing: it solved neither of the two that were left, and none of six by itself. For questions in words the model is useful, because it has to choose among ten candidates and not to search.
+So for theorems of the size a learner meets, the tactics do the work and the 4B model adds nothing: it solved neither of the two that were left, and none of six by itself. For questions in words the model is useful, because it has to choose among ten candidates and not to search. Here even Qwen3 1.7B is nearly as good: 14 of the 20 held-out questions, against 15 for the 4B model. It took longer (median 65 s), because it thinks first.
 
 **Search by meaning.** Qwen3-Embedding 0.6B, sorting the first 30 answers of the graph anew and joined with them by place, raised 40 questions from 31 to 34 right in the first five and from 32 to 35 in the first ten. It took about 20 seconds a question on a busy processor (`search_by_meaning.py`, `data/search-by-meaning.json`). That is a poor trade, so it is not in the app. With a graphics card it may be worth another look.
 
