@@ -28,6 +28,9 @@ REPLIES = [
     None,
     answer(proof="unfold double\nomega", idea="Unfold the definition; what is left is linear arithmetic."),
     answer(storyboard=STORY),
+    answer(storyboard={**STORY, "title": "Twice a number, slowly"}),
+    answer(hint="What is $5 \\cdot 3$ on this clock?"),
+    answer(has=[1], gap=None, question=None, says="You say why remainders may be taken first."),
 ]
 
 def check(app, file, has_lean):
@@ -35,7 +38,37 @@ def check(app, file, has_lean):
     app.do("mousemove", 1241, 785, "click", 1); time.sleep(0.7)
     app.do("mousemove", 1060, 222, "click", 1); app.do("key", "Return")
     app.expect("the assistant cannot start: read what will be sent", "nothing is sent before the learner agrees (GM-AI-2)"); time.sleep(0.7); app.picture("setup")
-    app.do("mousemove", 1060, 270, "click", 1); app.do("type", "a-key"); time.sleep(.5); app.picture("setup2")
+    app.do("mousemove", 1060, 251, "click", 1); app.do("type", "a-key"); app.do("mousemove", 995, 651, "click", 1)
+    app.expect("the assistant is set up for claude", "the notice is accepted and the key kept (GM-AI-1)"); time.sleep(0.5); app.picture("form")
+    app.do("mousemove", 1060, 222, "click", 1); app.do("key", "Return")
+    app.expect("the assistant answered with", "a declaration is explained"); time.sleep(0.5); app.picture("explained")
+    app.do("mousemove", 1060, 222, "click", 1); app.do("key", "Return"); time.sleep(1); app.picture("working")
+    app.do("mousemove", 1251, 274, "click", 1); app.expect("the assistant ended", "a task can be stopped (GM-AGT-3)"); time.sleep(0.5); app.picture("stopped")
+    if has_lean:
+        app.do("mousemove", 450, 118, "click", 1); time.sleep(0.8); app.do("mousemove", 1140, 62, "click", 1); time.sleep(0.3); app.picture("finish")
+        app.do("key", "Return"); app.expect("the assistant answered with", "Lean accepts a proof", 40); time.sleep(0.5); app.picture("proof")
+        app.do("mousemove", 990, 481, "click", 1); app.expect("the learner took offer 0", "the learner puts the proof into the file (GM-AGT-8)"); time.sleep(0.3); app.picture("taken")
+        app.do("mousemove", 600, 300, "click", 1, "key", "ctrl+s"); saved(file, "omega" , "the file has the proof")
+        app.do("key", "ctrl+z", "key", "ctrl+s"); saved(file, "sorry", "one undo takes it back (GM-AGT-26)")
+        app.do("mousemove", 450, 118, "click", 1); time.sleep(0.8)
+        app.do("mousemove", 1062, 62, "click", 1, "type", "what it says"); app.do("key", "Return")
+        app.expect("the assistant answered with", "a wish becomes an animation", 40); time.sleep(0.5); app.picture("story")
+        app.do("mousemove", 1032, 352, "click", 1); time.sleep(0.3); app.do("type", "slower"); app.do("key", "Return")
+        app.expect("the assistant answered with", "the learner asks for a change (GM-AGT-21)", 40); time.sleep(0.5); app.picture("changed")
+        app.do("mousemove", 952, 352, "click", 1); app.expect("the learner took offer 0", "the animation plays beside the file"); time.sleep(1.5); app.picture("played")
+        app.do("mousemove", 150, 560, "click", 1); app.expect("the path reciprocity is open", "the Atlas opens a path"); time.sleep(0.5)
+        app.do("mousemove", 150, 186, "click", 1); app.expect("the lesson clock-arithmetic opens", "the path opens a topic"); time.sleep(1); app.picture("lesson")
+        app.do("mousemove", 780, 700); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("lesson-end")
+        app.do("mousemove", 839, 713, "click", 1); app.expect("the tutor gives hint 1", "the tutor reads the attempt and gives a hint (GM-AGT-32)", 30); time.sleep(0.5); app.picture("hint")
+        app.do("mousemove", 780, 700); app.do("click", "--repeat", 4, 4); time.sleep(0.5); app.picture("words")
+        app.do("mousemove", 650, 658, "click", 1); time.sleep(0.3); app.do("type", "The remainder forgets full rounds"); time.sleep(0.4); app.picture("typed")
+        app.do("mousemove", 685, 695, "click", 1); app.expect("the assistant has read the explanation", "an idea is explained back", 30); time.sleep(0.5); app.picture("feedback")
+
+def saved(file, word, what):
+    for _ in range(50):
+        if word in file.read_text(): return print(f"ok: {what}")
+        time.sleep(0.1)
+    sys.exit(f"failed: {what}\n{file.read_text()}")
 
 def main():
     parser = argparse.ArgumentParser()

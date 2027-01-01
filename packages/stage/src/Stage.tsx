@@ -4,6 +4,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { stepAt } from "./evaluate.ts";
 import { type Player, usePlayer } from "./playhead.ts";
 import { type Anchor, type Scene, STATUS } from "./scene.ts";
+import { Prose } from "./Prose.tsx";
 import { SceneView } from "./SceneView.tsx";
 
 export interface StageProps {
@@ -81,10 +82,10 @@ export function Stage({ scene, dark = false, onAnchor, onSelect, onTick, onPlaye
             Step {number + 1} of {scene.steps.length}
           </p>
           <h2>{step.title}</h2>
-          {step.say && <p>{step.say}</p>}
+          {step.say && <p><Prose text={step.say} /></p>}
           {step.ask && (
             <div className="gm-question">
-              <p>{step.ask}</p>
+              <p><Prose text={step.ask} /></p>
               {waiting && (
                 <button type="button" className="gm-button" onClick={player.toggle}>
                   Show me
@@ -113,8 +114,8 @@ export function Stage({ scene, dark = false, onAnchor, onSelect, onTick, onPlaye
               <button type="button" className="gm-link" onClick={() => player.seek(step.t)}>
                 {step.title}
               </button>
-              {step.say && <p>{step.say}</p>}
-              {step.ask && <p>Question: {step.ask}</p>}
+              {step.say && <p><Prose text={step.say} /></p>}
+              {step.ask && <p>Question: <Prose text={step.ask} /></p>}
             </li>
           ))}
         </ol>

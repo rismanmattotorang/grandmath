@@ -3,7 +3,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use editor::Editor;
 use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::{Scene, Step};
 use gpui::{
@@ -14,13 +13,19 @@ use gpui::{
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
 use ui::{IconButtonShape, Tooltip, prelude::*};
-use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
+use workspace::{Item, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
 use crate::study::{self, Changed, Study};
-use crate::{Catalog, OpenSource, StepBack, StepForward, TogglePlay, anchor};
+use crate::web_stage::{self, Wanted};
+use crate::{OpenSource, OpenWebStage, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
+const WEB_STAGE: &str = if cfg!(any(target_os = "macos", target_os = "windows")) {
+    "Open in the web stage"
+} else {
+    "Open in the browser"
+};
 
 /// Below this width the picture stands above the study column instead of beside it.
 const BESIDE: Pixels = px(640.);
@@ -219,67 +224,37 @@ impl Stage {
         let Some(anchor) = self.step().and_then(|step| step.anchor.clone()) else {
             return;
         };
-        let scene = self.scene().clone();
-        // The copy that the scene was made from comes first: its lines are the right ones.
-        let catalog = Catalog::global(cx);
-        let copy = scene.source.repo.as_deref();
-        let copy = copy.and_then(|source| catalog.read(cx).files_of(source));
-        let found = self.workspace.update(cx, |workspace, cx| {
-            let open = workspace
-                .visible_worktrees(cx)
-                .map(|tree| tree.read(cx).abs_path().to_path_buf());
-            let projects: Vec<_> = copy.into_iter().chain(open).collect();
-            let file = anchor::find(&anchor, &scene, &projects, paths::home_dir())?;
-            // The file is usually outside the project, which should not change.
-            let options = OpenOptions {
-                visible: Some(OpenVisible::None),
-                ..OpenOptions::default()
-            };
-            Some(workspace.open_abs_path(file, options, window, cx))
-        });
-        let Ok(Some(opening)) = found else {
-            self.notice = Some(
-                match (&scene.source.repo, &scene.source.toolchain) {
-                    (Some(repo), _) => {
-                        format!("Get {repo} in the Atlas to see {}.", anchor.path)
-                    }
-                    (None, Some(toolchain)) => format!(
-                        "{} is not on this computer. It comes with Lean: elan toolchain install {toolchain}",
-                        anchor.path
-                    ),
-                    (None, None) => format!("{} is not in the open project.", anchor.path),
-                }
-                .into(),
-            );
-            cx.notify();
-            return;
-        };
-        cx.spawn_in(window, async move |this, cx| {
-            let result = match opening.await {
-                Ok(item) => cx.update(|window, cx| {
-                    if let Some(editor) = item.downcast::<Editor>() {
-                        editor.update(cx, |editor, cx| {
-                            let row = anchor::row(&anchor, &editor.text(cx));
-                            log::debug!("{} opened at line {}", anchor.path, row + 1);
-                            editor.go_to_singleton_buffer_point(
-                                language::Point::new(row, 0),
-                                window,
-                                cx,
-                            );
-                        });
-                    }
-                }),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = result {
+        let opening = anchor::open(anchor, self.scene(), &self.workspace, window, cx);
+        cx.spawn(async move |this, cx| {
+            if let Err(why) = opening.await {
                 this.update(cx, |this, cx| {
-                    this.notice = Some(format!("The source could not open: {error}").into());
+                    this.notice = Some(why.into());
                     cx.notify();
                 })
                 .ok();
             }
         })
         .detach();
+    }
+
+    /// Shows this scene in the React stage, which also draws surfaces.
+    fn open_web_stage(&mut self, _: &OpenWebStage, window: &mut Window, cx: &mut Context<Self>) {
+        self.playhead.pause();
+        let study = self.study.as_ref();
+        let wanted = Wanted {
+            scene: self.scene().clone(),
+            subject: study.map(|(study, _)| study.read(cx).subject()),
+        };
+        // A workspace that is drawing this tab cannot get another one.
+        let (this, workspace) = (cx.entity().downgrade(), self.workspace.clone());
+        window.defer(cx, move |window, cx| {
+            let notice = web_stage::open(&workspace, wanted, window, cx).err();
+            this.update(cx, |this, cx| {
+                this.notice = notice.map(SharedString::from);
+                cx.notify();
+            })
+            .ok();
+        });
     }
 
     fn picture(&self, palette: Palette, fonts: Fonts) -> impl IntoElement {
@@ -429,6 +404,13 @@ impl Stage {
                 ))
                 .size(LabelSize::Small)
                 .color(Color::Muted),
+            )
+            .child(
+                button("web-stage", IconName::ArrowUpRight)
+                    .tooltip(Tooltip::text(WEB_STAGE))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_web_stage(&OpenWebStage, window, cx);
+                    })),
             )
     }
 
@@ -605,6 +587,7 @@ impl Render for Stage {
             .on_action(cx.listener(Self::step_forward))
             .on_action(cx.listener(Self::step_back))
             .on_action(cx.listener(Self::open_source))
+            .on_action(cx.listener(Self::open_web_stage))
             .when(self.width >= BESIDE, Styled::h_full)
             .flex_1()
             .min_w_0()
@@ -622,7 +605,23 @@ impl Render for Stage {
                     .child(self.picture(palette, fonts))
                     .children(self.cover(palette, cx)),
             )
-            .children(missing.map(|text| Label::new(text).color(Color::Warning)))
+            .children(missing.map(|text| {
+                h_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Label::new(text).color(Color::Warning)),
+                    )
+                    .child(
+                        Button::new("whole", "Show all of it")
+                            .style(ButtonStyle::Outlined)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_web_stage(&OpenWebStage, window, cx);
+                            })),
+                    )
+            }))
             .children(
                 self.notice
                     .clone()

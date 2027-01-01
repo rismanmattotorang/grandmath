@@ -93,7 +93,7 @@ def check_lean(app, folder):
 def check_exercise(app):
     app.opened("the window opens for an exercise"); open_topic(app)
     app.do("mousemove", 1120, 600); app.do("click", "--repeat", 30, 5); time.sleep(0.5)
-    app.do("mousemove", 999, 741, "click", 1); app.expect("the exercise clock opens", "an exercise opens next to its lesson"); time.sleep(2)
+    app.do("mousemove", 999, 713, "click", 1); app.expect("the exercise clock opens", "an exercise opens next to its lesson"); time.sleep(2)
     app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: NotYet", "sorry is not a proof", 30); time.sleep(0.5); app.picture("not-yet")
     app.do("mousemove", 780, 300, "click", 1); app.do("key", "ctrl+End", "Up", "End", "ctrl+shift+Left"); app.do("type", "omega"); time.sleep(0.5)
     app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: Solved", "Lean accepts the learner's own proof", 30); time.sleep(0.5); app.picture("solved")

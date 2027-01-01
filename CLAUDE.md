@@ -29,6 +29,7 @@ cd desktop && cargo clippy --workspace --all-targets -- -D warnings && cargo tes
 cd desktop && python3 check_window.py target/debug/grandmath
 cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
+cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
 cd desktop && cargo bench -p gm_native --bench frame                # opens a window
 
@@ -44,6 +45,8 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 |---|---|
 | `desktop/grandmath`, `desktop/gm_panel` | The app, a Cargo workspace of its own. The only crates that may link Zed's GPL crates |
 | `desktop/gm_native` | Paints scenes with GPUI. No Zed crate |
+| `desktop/gm_web_host` | The React stage in a webview, or Studio for the browser. The only crate with `unsafe`. Carries `apps/studio/dist`, so run `npm run build` first |
+| `crates/gm_desk` | The assistant's index and templates, without a window |
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |

@@ -1,10 +1,10 @@
 name: desktop
 on:
   pull_request:
-    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "apps/studio/**", "packages/**", ".github/actions/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "crates/**", "lessons/**", "brand/**", "apps/studio/**", "packages/**", ".github/actions/**", "spec/examples/**", "rust-toolchain.toml", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 concurrency:
@@ -14,7 +14,20 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
 jobs:
+  # The pages that the app carries. They are the same for every system.
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/pages
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
+          if-no-files-found: error
   app:
+    needs: pages
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +39,10 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
       - run: rustup show active-toolchain || rustup toolchain install
       - name: Install system libraries
         if: runner.os == 'Linux'
@@ -42,6 +59,9 @@ jobs:
       - run: cargo build --locked
       - name: Open a window (gate G0)
         run: python3 check_window.py target/debug/grandmath --picture window.png
+      - name: Play a lesson in a webview (GM-WEB-2)
+        if: runner.os == 'macOS'
+        run: cargo run --locked -p gm_web_host --example play
       - name: Play the lessons (gate G1)
         if: runner.os == 'Linux'
         run: python3 check_lessons.py target/debug/grandmath --pictures lessons
@@ -51,9 +71,19 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.34.1
           echo "$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin" >> "$GITHUB_PATH"
+      - name: Let Lean run in its sandbox
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Use a library, a map and Lean (gate G2)
         if: runner.os == 'Linux'
         run: python3 check_atlas.py target/debug/grandmath --pictures lessons
+        env:
+          GRANDMATH_NEEDS_LEAN: 1
+      - name: Ask the assistant, with answers from a file (gate G3)
+        if: runner.os == 'Linux'
+        run: python3 check_assistant.py target/debug/grandmath --pictures lessons
         env:
           GRANDMATH_NEEDS_LEAN: 1
       - uses: actions/upload-artifact@v4
