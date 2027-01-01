@@ -1,0 +1,29 @@
+[package]
+name = "gm_local"
+description = "Local AI: which models fit this computer, their download, and the process that runs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gm_ai.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+smiley_core.workspace = true
+# Memory, cores and disks on every system.
+sysinfo = { version = "0.37", default-features = false, features = ["disk", "system"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "net"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

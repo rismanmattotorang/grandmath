@@ -4,6 +4,7 @@ mod ai;
 mod author;
 mod explore;
 mod index;
+mod local;
 mod repo;
 mod scene;
 
@@ -20,12 +21,14 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 7] = [
+const GROUPS: [Group; 9] = [
     scene::GROUP,
     repo::GROUP,
     index::GROUP,
     author::GROUP,
     explore::GROUP,
+    local::GROUP,
+    local::ENGINE,
     Group {
         name: "ai",
         usage: "  grandmath-cli ai                            the assistant: its commands and settings",
@@ -79,7 +82,11 @@ impl fmt::Display for Failure {
 }
 
 fn usage() -> String {
-    let groups: Vec<&str> = GROUPS.iter().map(|group| group.usage).collect();
+    let groups: Vec<&str> = GROUPS
+        .iter()
+        .map(|group| group.usage)
+        .filter(|usage| !usage.is_empty())
+        .collect();
     format!("Usage:\n{}", groups.join("\n"))
 }
 

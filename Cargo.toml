@@ -12,11 +12,13 @@ members = [
     "crates/gm_layout",
     "crates/gm_lean",
     "crates/gm_learn",
+    "crates/gm_local",
     "crates/gm_process",
     "crates/gm_repos",
     "crates/gm_scene",
     "crates/gm_verify",
     "crates/gm_wasm",
+    "crates/smiley_core",
 ]
 exclude = ["desktop", "research/bench"]
 
@@ -38,6 +40,7 @@ gm_extract = { path = "crates/gm_extract" }
 gm_index = { path = "crates/gm_index" }
 gm_layout = { path = "crates/gm_layout" }
 gm_learn = { path = "crates/gm_learn" }
+gm_local = { path = "crates/gm_local" }
 gm_process = { path = "crates/gm_process" }
 gm_repos = { path = "crates/gm_repos" }
 gm_scene = { path = "crates/gm_scene" }
@@ -53,6 +56,7 @@ serde_json = "1"
 tokio = { version = "1.55", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 tempfile = "3"
 serde_path_to_error = "0.1"
+smiley_core = { path = "crates/smiley_core" }
 thiserror = "2"
 toml = "1"
 
@@ -63,3 +67,7 @@ unsafe_code = "forbid"
 unwrap_used = "deny"
 expect_used = "deny"
 float_arithmetic = "deny"
+
+# The engine is unusable without optimisation, also in a debug build.
+[profile.dev.package.smiley_core]
+opt-level = 3

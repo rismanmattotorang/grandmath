@@ -20,6 +20,7 @@ gm_desk.workspace = true
 gm_explore.workspace = true
 gm_extract.workspace = true
 gm_index.workspace = true
+gm_local.workspace = true
 gm_repos.workspace = true
 gm_scene.workspace = true
 gm_verify.workspace = true
