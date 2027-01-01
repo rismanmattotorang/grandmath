@@ -47,7 +47,7 @@ What we took from it, and what we saw in the first real run:
 
 ## 5. Graph and ontology
 
-Nafs-Aql keeps a graph with communities (Louvain) and an ontology with synonyms, and answers from both. *Lean Graph Search* (arXiv 2610.22339) reports 94.7 % against 82.7 % recall at 100 for premises when links are followed with personalised PageRank.
+Nafs-Aql keeps a graph with communities (Louvain) and an ontology with synonyms, and answers from both. *Lean Graph Search* (arXiv 2610.22339) follows links with personalised PageRank and reports 94.7 % recall at 100 for premises. For the search without links its text says 82.7 % and its table 87.3 %.
 
 Our graph has declarations as nodes and two kinds of edges: a statement names something, or a proof uses it. Our ontology has 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it.
 
