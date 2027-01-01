@@ -1,0 +1,49 @@
+name: mac-app
+on:
+  pull_request:
+    paths: ["desktop/bundle_mac.py", "desktop/gm_native/**", ".github/workflows/mac-app.yml"]
+  push:
+    branches: [main]
+    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", ".github/workflows/mac-app.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: apple-silicon, target: aarch64-apple-darwin }
+          - { chip: intel, target: x86_64-apple-darwin }
+    runs-on: macos-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          key: ${{ matrix.target }}
+      - run: cargo build --release --locked -p grandmath --target ${{ matrix.target }}
+      - run: python3 bundle_mac.py target/${{ matrix.target }}/release/grandmath "$RUNNER_TEMP" GrandMath-${{ matrix.chip }}.zip
+      - name: Open the packed app
+        if: matrix.chip == 'apple-silicon'
+        run: python3 check_window.py "$RUNNER_TEMP/GrandMath.app/Contents/MacOS/grandmath"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GrandMath-${{ matrix.chip }}
+          path: ${{ runner.temp }}/GrandMath-${{ matrix.chip }}.zip
+      - name: Measure the time of a frame (GM-PERF-1)
+        if: matrix.chip == 'apple-silicon'
+        run: cargo bench --locked -p gm_native --bench frame

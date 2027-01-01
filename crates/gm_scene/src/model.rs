@@ -180,6 +180,24 @@ pub struct Node {
     pub alt: Option<String>,
 }
 
+impl Node {
+    /// What the node itself says about a property that tracks can animate.
+    pub fn field(&self, prop: Prop) -> Option<i32> {
+        match prop {
+            Prop::X => self.x,
+            Prop::Y => self.y,
+            Prop::W => self.w,
+            Prop::H => self.h,
+            Prop::R => self.r,
+            Prop::Rotate => self.rotate,
+            Prop::Scale => self.scale,
+            Prop::Opacity => self.opacity,
+            Prop::Draw => self.draw,
+            Prop::StrokeWidth => self.stroke_width,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Track {
@@ -205,6 +223,19 @@ pub enum Prop {
 }
 
 impl Prop {
+    pub const ALL: [Self; 10] = [
+        Self::X,
+        Self::Y,
+        Self::W,
+        Self::H,
+        Self::R,
+        Self::Rotate,
+        Self::Scale,
+        Self::Opacity,
+        Self::Draw,
+        Self::StrokeWidth,
+    ];
+
     /// The name used in the document.
     pub fn name(self) -> &'static str {
         match self {

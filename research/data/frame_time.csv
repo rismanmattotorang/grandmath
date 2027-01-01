@@ -1,0 +1,8 @@
+# cd desktop && cargo bench -p gm_native --bench frame, 1 January 2027
+# 4-core cloud machine (Intel Xeon 2.10 GHz), virtual display, rustc 1.100.0
+# llvmpipe: the processor stands in for the graphics card, so draw_and_submit is not the time on a real one
+change,part,nodes,frames,p50_ms,p95_ms,p99_ms,max_ms
+before,draw,2000,600,10.49,11.45,13.35,17.90
+before,draw_and_submit,2000,600,30.65,35.09,38.03,42.00
+circles as quads and one layer for each run of a kind,draw,2000,600,5.19,6.81,7.59,12.05
+circles as quads and one layer for each run of a kind,draw_and_submit,2000,600,24.07,29.07,35.65,40.82

@@ -1,0 +1,19 @@
+# From Zed, crates/paths/Cargo.toml, with the workspace's values written out.
+[package]
+name = "paths"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[features]
+test-support = []
+
+[lib]
+path = "src/paths.rs"
+doctest = false
+
+[dependencies]
+dirs = "6.0"
+ignore = "0.4.22"
+util = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }

@@ -37,6 +37,8 @@
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$" },
     "positive": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
     "int": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+    "notNegative": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "perMille": { "type": "integer", "minimum": 0, "maximum": 1000 },
     "point": { "type": "array", "prefixItems": [{ "$ref": "#/$defs/int" }, { "$ref": "#/$defs/int" }], "minItems": 2, "maxItems": 2 },
     "role": { "description": "Theme colour role; renderers map it to the brand palette.", "enum": ["ink", "paper", "accent", "rust", "teal", "muted", "none"] },
     "node": {
@@ -46,11 +48,11 @@
         "kind": { "enum": ["group", "rect", "circle", "path", "text", "math", "arrow", "code", "graph", "matrix", "chart", "surface3d"] },
         "parent": { "$ref": "#/$defs/id" },
         "x": { "$ref": "#/$defs/int" }, "y": { "$ref": "#/$defs/int" },
-        "w": { "$ref": "#/$defs/int" }, "h": { "$ref": "#/$defs/int" }, "r": { "$ref": "#/$defs/int" },
+        "w": { "$ref": "#/$defs/notNegative" }, "h": { "$ref": "#/$defs/notNegative" }, "r": { "$ref": "#/$defs/notNegative" },
         "rotate": { "$ref": "#/$defs/int" }, "scale": { "$ref": "#/$defs/int" },
-        "opacity": { "type": "integer", "minimum": 0, "maximum": 1000 },
-        "draw": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Share of the outline that is drawn." },
-        "fill": { "$ref": "#/$defs/role" }, "stroke": { "$ref": "#/$defs/role" }, "strokeWidth": { "$ref": "#/$defs/int" },
+        "opacity": { "$ref": "#/$defs/perMille" },
+        "draw": { "$ref": "#/$defs/perMille", "description": "Share of the outline that is drawn." },
+        "fill": { "$ref": "#/$defs/role" }, "stroke": { "$ref": "#/$defs/role" }, "strokeWidth": { "$ref": "#/$defs/notNegative" },
         "points": { "type": "array", "items": { "$ref": "#/$defs/point" }, "minItems": 2 },
         "closed": { "type": "boolean" },
         "from": { "$ref": "#/$defs/id" }, "to": { "$ref": "#/$defs/id" },
@@ -62,6 +64,16 @@
     },
     "track": {
       "type": "object", "required": ["node", "prop", "keys"], "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "prop": { "enum": ["opacity", "draw"] } } },
+          "then": { "properties": { "keys": { "items": { "properties": { "v": { "$ref": "#/$defs/perMille" } } } } } }
+        },
+        {
+          "if": { "properties": { "prop": { "enum": ["w", "h", "r", "strokeWidth"] } } },
+          "then": { "properties": { "keys": { "items": { "properties": { "v": { "$ref": "#/$defs/notNegative" } } } } } }
+        }
+      ],
       "properties": {
         "node": { "$ref": "#/$defs/id" },
         "prop": { "enum": ["x", "y", "w", "h", "r", "rotate", "scale", "opacity", "draw", "strokeWidth"] },
