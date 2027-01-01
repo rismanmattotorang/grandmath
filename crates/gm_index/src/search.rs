@@ -1,5 +1,7 @@
 //! Names in one piece of text, so that a search reads memory from front to back.
 
+use std::collections::{HashMap, HashSet};
+
 use rayon::prelude::*;
 
 use crate::IndexError;
@@ -71,16 +73,38 @@ impl Names {
         &self.text[self.span(at)]
     }
 
-    pub fn find(&self, name: &str) -> Option<usize> {
-        if name.is_empty() || name.contains('\n') {
-            return None;
+    pub fn find(&self, name: &str) -> impl Iterator<Item = usize> {
+        self.find_all(&HashSet::from([name]))
+            .remove(name)
+            .unwrap_or_default()
+            .into_iter()
+    }
+
+    /// Every place where one of the wanted names stands, in one pass over all names.
+    pub fn find_all<'name>(&self, wanted: &HashSet<&'name str>) -> HashMap<&'name str, Vec<usize>> {
+        // Most names have a length that nobody asked for, and need no hash.
+        let mut lengths = vec![false; wanted.iter().map(|name| name.len()).max().unwrap_or(0) + 1];
+        for name in wanted {
+            lengths[name.len()] = true;
         }
-        let needle = format!("{name}\n");
-        memchr::memmem::find_iter(self.text.as_bytes(), needle.as_bytes()).find_map(|position| {
-            self.starts
-                .binary_search(&u32::try_from(position).ok()?)
-                .ok()
-        })
+        let count = self.len();
+        let hits: Vec<(&str, usize)> = (0..count.div_ceil(CHUNK))
+            .into_par_iter()
+            .flat_map_iter(|chunk| {
+                let first = chunk * CHUNK;
+                (first..(first + CHUNK).min(count)).filter_map(|at| {
+                    let name = self.get(at);
+                    let possible = lengths.get(name.len()).copied().unwrap_or(false);
+                    let name = possible.then(|| wanted.get(name)).flatten()?;
+                    Some((*name, at))
+                })
+            })
+            .collect();
+        let mut found: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (name, at) in hits {
+            found.entry(name).or_default().push(at);
+        }
+        found
     }
 
     pub fn search(&self, query: &str, limit: usize) -> Vec<usize> {
@@ -191,10 +215,11 @@ mod tests {
     #[test]
     fn finds_exact_names_only() {
         let names = names(&["A.b", "b", "ba", "α.β"]);
-        assert_eq!(names.find("b"), Some(1));
-        assert_eq!(names.find("α.β"), Some(3));
-        assert_eq!(names.find("a"), None);
-        assert_eq!(names.find(""), None);
+        let find = |name| names.find(name).collect::<Vec<_>>();
+        assert_eq!(find("b"), [1]);
+        assert_eq!(find("α.β"), [3]);
+        assert_eq!(find("a"), []);
+        assert_eq!(find(""), []);
     }
 
     #[test]

@@ -1,33 +1,56 @@
 //! `grandmath-cli`: GrandMath's functions without a window.
 
+mod index;
+mod scene;
+
 use std::fmt;
 use std::io::{self, Write};
-use std::path::Path;
 use std::process::ExitCode;
 
-use gm_scene::{Scene, SceneError};
+/// A group of commands. Adding one means a source file of its own and a line in [`GROUPS`].
+struct Group {
+    /// The first argument.
+    name: &'static str,
+    usage: &'static str,
+    /// Gets the arguments after the name.
+    run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
+}
 
-const USAGE: &str = "\
-Usage:
-  grandmath-cli scene check <file>            check a scene
-  grandmath-cli scene eval <file> <tick>...   print the animated values at each tick";
+const GROUPS: [Group; 2] = [scene::GROUP, index::GROUP];
 
 enum Failure {
     Usage(String),
-    Read(String, io::Error),
-    Scene(String, SceneError),
+    /// Something the user can read and act on.
+    Problem(String),
     Write(io::Error),
+}
+
+impl Failure {
+    /// For commands that exist, with arguments that do not.
+    fn unknown() -> Self {
+        Self::Usage("This command is not known.".into())
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Self::Write(error)
+    }
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(problem) => write!(formatter, "{problem}\n\n{USAGE}"),
-            Self::Read(path, error) => write!(formatter, "cannot read {path}: {error}"),
-            Self::Scene(path, error) => write!(formatter, "{path} is not a valid scene\n{error}"),
+            Self::Usage(problem) => write!(formatter, "{problem}\n\n{}", usage()),
+            Self::Problem(problem) => formatter.write_str(problem),
             Self::Write(error) => write!(formatter, "cannot write the result: {error}"),
         }
     }
+}
+
+fn usage() -> String {
+    let groups: Vec<&str> = GROUPS.iter().map(|group| group.usage).collect();
+    format!("Usage:\n{}", groups.join("\n"))
 }
 
 fn main() -> ExitCode {
@@ -52,61 +75,18 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(arguments: &[&str], output: &mut impl Write) -> Result<(), Failure> {
+fn run(arguments: &[&str], output: &mut dyn Write) -> Result<(), Failure> {
     match arguments {
-        ["-h" | "--help" | "help"] => writeln!(output, "{USAGE}").map_err(Failure::Write),
-        ["-V" | "--version"] => {
-            writeln!(output, "grandmath-cli {}", env!("CARGO_PKG_VERSION")).map_err(Failure::Write)
-        }
-        ["scene", "check", file] => {
-            let scene = load(file)?;
-            writeln!(
-                output,
-                "ok: {} nodes={} tracks={} steps={}",
-                scene.id,
-                scene.nodes.len(),
-                scene.tracks.len(),
-                scene.steps.len()
-            )
-            .map_err(Failure::Write)
-        }
-        ["scene", "eval", file, ticks @ ..] if !ticks.is_empty() => {
-            let ticks: Vec<i32> = ticks
-                .iter()
-                .map(|tick| {
-                    tick.parse()
-                        .map_err(|_| Failure::Usage(format!("{tick:?} is not a tick")))
-                })
-                .collect::<Result<_, _>>()?;
-            let scene = load(file)?;
-            for tick in ticks {
-                print_values(&scene, tick, output).map_err(Failure::Write)?;
-            }
-            Ok(())
-        }
-        [] => Err(Failure::Usage("No command given.".into())),
-        _ => Err(Failure::Usage("This command is not known.".into())),
-    }
-}
-
-fn load(file: &str) -> Result<Scene, Failure> {
-    let bytes =
-        std::fs::read(Path::new(file)).map_err(|error| Failure::Read(file.into(), error))?;
-    Scene::from_json(&bytes).map_err(|error| Failure::Scene(file.into(), error))
-}
-
-/// One JSON object per line, as `spec/check_scene.py` prints it. Identifiers in a valid
-/// scene need no escaping.
-fn print_values(scene: &Scene, tick: i32, output: &mut impl Write) -> io::Result<()> {
-    write!(output, "{{\"t\":{tick},\"values\":{{")?;
-    for (index, (track, value)) in scene.values_at(tick).enumerate() {
-        let separator = if index == 0 { "" } else { "," };
-        write!(
+        ["-h" | "--help" | "help"] => Ok(writeln!(output, "{}", usage())?),
+        ["-V" | "--version"] => Ok(writeln!(
             output,
-            "{separator}\"{}.{}\":{value}",
-            track.node,
-            track.prop.name()
-        )?;
+            "grandmath-cli {}",
+            env!("CARGO_PKG_VERSION")
+        )?),
+        [] => Err(Failure::Usage("No command given.".into())),
+        [name, rest @ ..] => GROUPS.iter().find(|group| group.name == *name).map_or_else(
+            || Err(Failure::unknown()),
+            |group| (group.run)(rest, output),
+        ),
     }
-    writeln!(output, "}}}}")
 }

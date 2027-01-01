@@ -187,6 +187,23 @@ pub fn excerpt(text: &str, line: u32) -> Option<Excerpt> {
     })
 }
 
+/// The pieces of code between comments and strings.
+pub(crate) fn without_comments(text: &str) -> Vec<&str> {
+    let mut reader = Reader::new(text);
+    let mut pieces = Vec::new();
+    let mut start = reader.at;
+    while reader.at < text.len() {
+        let before = reader.at;
+        reader.skip_one();
+        if reader.at > before + 1 {
+            pieces.push(&text[start..before]);
+            start = reader.at;
+        }
+    }
+    pieces.push(&text[start..]);
+    pieces
+}
+
 fn full_name(scopes: &[Scope], name: &str) -> String {
     if let Some(absolute) = name.strip_prefix("_root_.") {
         return absolute.to_owned();

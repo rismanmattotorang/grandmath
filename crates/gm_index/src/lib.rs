@@ -7,10 +7,12 @@ mod library;
 mod scan;
 mod search;
 mod store;
+mod uses;
 
 pub use files::source_roots;
 pub use library::{Declaration, Library, ModuleId, Statistics};
 pub use scan::{Excerpt, Found, Kind, Scanned, excerpt, scan};
+pub use uses::Uses;
 
 use std::io;
 use std::path::PathBuf;

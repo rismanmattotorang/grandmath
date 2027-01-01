@@ -285,9 +285,17 @@ impl Library {
         range(&self.declaration_starts, module.index()).map(|at| self.declaration_at(at))
     }
 
-    /// The first declaration with exactly this name.
-    pub fn declaration(&self, name: &str) -> Option<Declaration> {
-        self.names.find(name).map(|at| self.declaration_at(at))
+    /// The declarations with exactly this name. There can be several: modules that are never
+    /// imported together may use the same name, such as a challenge and its solution.
+    pub fn declarations_named(&self, name: &str) -> Vec<Declaration> {
+        self.names
+            .find(name)
+            .map(|at| self.declaration_at(at))
+            .collect()
+    }
+
+    pub fn declaration(&self, name: &str, module: ModuleId) -> Option<Declaration> {
+        self.declarations(module).find(|found| found.name == name)
     }
 
     /// Declarations whose name has every word of `query`, the best first. Words match
@@ -307,7 +315,7 @@ impl Library {
         Ok(excerpt(&text, declaration.line))
     }
 
-    fn declaration_at(&self, at: usize) -> Declaration {
+    pub(crate) fn declaration_at(&self, at: usize) -> Declaration {
         let module = self
             .declaration_starts
             .partition_point(|start| *start as usize <= at)

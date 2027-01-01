@@ -65,13 +65,13 @@ fn finds_modules_imports_and_declarations() {
     );
     assert_eq!(library.importers()[a.0 as usize], [b]);
 
-    let two = library.declaration("A.two").unwrap();
+    let two = library.declarations_named("A.two").remove(0);
     assert_eq!((two.kind, two.module, two.line), (Kind::Theorem, b, 5));
     assert_eq!(library.module_path(b), "src/A/B.lean");
     let text = library.excerpt(&two).unwrap().unwrap();
     assert_eq!(text.statement, "theorem two : one + one = 2");
     assert_eq!(library.search("one", 5).len(), 1);
-    assert_eq!(library.declaration("hidden"), None);
+    assert_eq!(library.declarations_named("hidden"), []);
 }
 
 #[test]
@@ -86,7 +86,10 @@ fn an_update_reads_only_what_changed() {
     let second = first.update(&folder.0).unwrap();
     assert_eq!(second.statistics().files_read, 1);
     assert_eq!(modules(&second), ["A", "A.B"]);
-    assert!(second.declaration("eleven").is_some() && second.declaration("A.two").is_some());
+    assert!(
+        !second.declarations_named("eleven").is_empty()
+            && !second.declarations_named("A.two").is_empty()
+    );
     // The same as starting again, apart from how much was read.
     let fresh = Library::scan(&folder.0).unwrap();
     let file = folder.0.join("index");
@@ -124,4 +127,25 @@ fn a_folder_without_lean_is_an_error() {
         Library::scan(&folder.0),
         Err(IndexError::Empty(_))
     ));
+}
+
+#[test]
+fn finds_what_a_declaration_names_through_its_imports() {
+    let folder = example("uses");
+    folder.write(
+        "src/A/C.lean",
+        "import A.B\nopen A\n\nnamespace Z\ndef half := 0\ntheorem later : two = two := rfl\n\
+         /-- Not one. -/\ntheorem use (h : one = 1) : half = 0 := by\n  simp [two, hidden, later2]\n\
+         theorem later2 : 1 = 1 := rfl\nend Z\n",
+    );
+    // Nobody imports it, so its `one` cannot be meant.
+    folder.write("src/Other.lean", "def Z.one := 2\n");
+    let library = Library::scan(&folder.0).unwrap();
+    let declaration = library.declarations_named("Z.use").remove(0);
+    let uses = library.uses(&[declaration]).unwrap().remove(0).unwrap();
+    let names = |found: &[gm_index::Declaration]| -> Vec<String> {
+        found.iter().map(|found| found.name.clone()).collect()
+    };
+    assert_eq!(names(&uses.in_statement), ["one", "Z.half"]);
+    assert_eq!(names(&uses.in_value), ["A.two"]);
 }
