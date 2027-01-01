@@ -820,6 +820,7 @@ async fn easy_goals_need_no_model_and_old_ones_come_back() {
             .await;
         let sent = script.requests()[0].to_string();
         assert_eq!(sent.contains("proved before"), sees);
-        assert_eq!(sent.contains("induction n"), sees);
+        let last = done.proof.lines().last().unwrap().trim();
+        assert_eq!(sent.contains(last), sees, "{last}");
     }
 }
