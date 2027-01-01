@@ -20,6 +20,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
+cargo test -p gm_compute --features gpu                            # GRANDMATH_REQUIRE_GPU=1 fails without a graphics card
 cargo build -p gm_cli && python3 spec/differential.py target/debug/grandmath-cli
 
 # Desktop app. The first build took 5 minutes on 4 cores and needs about 13 GB; Linux packages are in
@@ -28,11 +29,14 @@ cd desktop && cargo run
 cd desktop && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 cd desktop && python3 check_window.py target/debug/grandmath
 cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
+cd desktop && python3 check_editor.py target/debug/grandmath       # the same
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
 cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
 cd desktop && dbus-run-session -- /usr/bin/python3 check_screen_reader.py target/debug/grandmath  # needs at-spi2-core, python3-gi, gir1.2-atspi-2.0
 cd desktop && python3 check_rust.py target/debug/grandmath         # Rust to Lean, in the window
 cd desktop && python3 package.py target/release/grandmath packed GrandMath-linux-x86_64 && python3 check_update.py packed/GrandMath-linux-x86_64.tar.gz
+cd desktop && cargo deny --all-features --config deny.toml check advisories
+cd desktop && python3 zed_bump.py                                  # shows a move of the Zed version; --write makes it
 python3 spec/rust_to_lean.py target/debug/grandmath-cli <tools folder> [--lean]  # downloads Charon and Aeneas
 cd apps/studio && npx tauri build                                  # Studio as an app; check_app.py looks at it
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
@@ -52,6 +56,11 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 | `desktop/grandmath`, `desktop/gm_panel` | The app, a Cargo workspace of its own. The only crates that may link Zed's GPL crates |
 | `desktop/gm_native` | Paints scenes with GPUI. No Zed crate |
 | `desktop/gm_web_host` | The React stage in a webview, or Studio for the browser. The only crate with `unsafe`. Carries `apps/studio/dist`, so run `npm run build` first |
+| `desktop/grandmath/src/parts.rs` | Which parts of Zed a window has |
+| `crates/gm_explore`, `crates/gm_learn`, `lessons/` | Lessons as functions of numbers; paths, exercises and reviews |
+| `crates/gm_compute` | Sums of waves on the processor or the graphics card, with equal bits |
+| `crates/gm_rust2lean`, `crates/gm_update` | Charon and Aeneas; our own updater |
+| `crates/gm_wasm` | Sliders, paths and reviews for the browser |
 | `crates/gm_desk` | The assistant's index and templates, without a window |
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
 | `crates/smiley_core` | The engine for local models, from Nafs-Aql, Apache-2.0. Keep its notice |

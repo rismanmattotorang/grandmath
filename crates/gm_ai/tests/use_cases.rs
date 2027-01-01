@@ -159,6 +159,12 @@ async fn a_guess_has_three_answers() {
         guess(": ∀ n : Nat, n < 9 → n * n < 50", vec![]).await,
         Guess::False { .. }
     ));
+    // The learner sees the case, and not every case that was tried.
+    let Guess::False { idea, proof, .. } = guess("(n : Nat) : n * n = n", vec![]).await else {
+        panic!("this is false");
+    };
+    assert!(idea.contains("fails at 2"), "{idea}");
+    assert!(!proof.contains('|'), "{proof}");
 
     let side = |side: &str, proof: &str| {
         Say::Answer(json!({ "unable": null, "side": side, "proof": proof, "idea": "i" }))
@@ -326,7 +332,7 @@ async fn a_claim_is_laid_out_without_a_verdict() {
                 json!({ "unable": null, "statement": sentence(&["nowhere"]), "parts": [], "repository_says": [] }),
             ),
             Say::Answer(
-                json!({ "unable": null, "statement": sentence(&["double_eq"]), "parts": sentence(&["double"]), "repository_says": [] }),
+                json!({ "unable": null, "statement": sentence(&["double_eq"]), "parts": sentence(&["Shop.double"]), "repository_says": [] }),
             ),
         ],
     );
@@ -338,6 +344,9 @@ async fn a_claim_is_laid_out_without_a_verdict() {
     // A check of another commit does not change the status here.
     assert!(!claim.checked_elsewhere_at_this_revision());
     assert_eq!(claim.status(), Status::Claimed);
+    // The name of the file in front of it does not hide a declaration.
+    assert_eq!(claim.parts[0].links[0].name, "double");
+    assert!(claim.parts[0].links[0].place.is_some());
 }
 
 /// Draws one text for each step. A wide text stands for a picture with a fault.

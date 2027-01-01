@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use gm_ai::LocalSettings;
-use gm_local::{CancellationToken, Launch, LocalAi, Model, Progress, Store};
+use gm_local::{Activity, CancellationToken, Launch, LocalAi, Model, Progress, Store};
 
 /// The app starts this program again to run a model.
 pub use gm_local::serve as serve_model;
@@ -41,6 +41,17 @@ fn rest(local: &Weak<LocalAi>) {
         };
         local.rest();
     }
+}
+
+/// What the model of this computer is doing, for a learner who waits.
+pub(super) fn activity() -> Option<String> {
+    let local = lock(&LOCAL).clone()?;
+    Some(match local.activity() {
+        Activity::Off | Activity::Ready => return None,
+        Activity::Loading => "The model is being read from the disk. That is needed once.".into(),
+        Activity::Reading => "The model reads the question and what was found.".into(),
+        Activity::Writing(tokens) => format!("The model writes: {tokens} tokens so far."),
+    })
 }
 
 /// A model on its way from Hugging Face. It goes on when the settings are closed.

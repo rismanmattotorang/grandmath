@@ -20,7 +20,7 @@ pub enum ChangeKind {
     Changed,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
     pub name: String,
     pub kind: ChangeKind,

@@ -73,7 +73,6 @@ mod tab {
 
     use futures::StreamExt as _;
     use futures::channel::mpsc::unbounded;
-    use gm_compute::Dispatcher;
     use gm_explore::Setting;
     use gm_web_host::{FromStage, ToStage, WebStage};
     use gpui::{App, EventEmitter, FocusHandle, Focusable, Render, SharedString, Task, WeakEntity};
@@ -215,7 +214,7 @@ mod tab {
             chosen.insert(parameter, value);
             let numbers = chosen.clone();
             let making = cx.background_spawn(async move {
-                subject.lesson.scene(&numbers, &Dispatcher::processor())
+                subject.lesson.scene(&numbers, crate::device::devices())
             });
             // A newer number replaces this one.
             self.making = cx.spawn(async move |this, cx| {

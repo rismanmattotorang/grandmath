@@ -1,7 +1,7 @@
 //! What the learner can ask for, and the work behind it. It runs on a thread of its own,
 //! because a task can take minutes and waits for Lean.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,8 +9,8 @@ use std::sync::atomic::AtomicBool;
 
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use gm_ai::cases::{
-    self, Blueprint, ClaimFacts, Confirmation, Draft, Find, Guess, Hint, LemmaState, Level,
-    Progress, Sentence, Subject, TopicKind, Tutor,
+    self, Blueprint, Change, ChangeKind, ClaimFacts, Confirmation, Draft, Find, Guess, Hint, Lemma,
+    LemmaState, Level, Progress, Sentence, Subject, TopicKind, Tutor,
 };
 use gm_ai::library::{Folder, Library, Origin};
 use gm_ai::storyboard::Storyboard;
@@ -23,6 +23,7 @@ use gm_verify::text::Signature;
 use gm_verify::{Project, Verdict};
 
 use crate::catalog::Shelf;
+use crate::changes::Changes;
 use crate::exercise;
 
 /// The output tokens that a long proof may use in all, over its turns.
@@ -64,6 +65,11 @@ pub(crate) enum Ask {
     },
     Path {
         goal: String,
+    },
+    /// What the changes of an update mean (A13).
+    Changes {
+        repository: String,
+        changes: Vec<Change>,
     },
     ExplainBack {
         topic: String,
@@ -270,6 +276,7 @@ impl Ask {
             Self::State { .. } => "state",
             Self::Claim { .. } => "claim",
             Self::Path { .. } => "path",
+            Self::Changes { .. } => "changes",
             Self::ExplainBack { .. } => "explain-back",
             Self::Hint { .. } => "hint",
         }
@@ -367,27 +374,29 @@ async fn answer(task: &mut Task, desk: &Desk, ask: &Ask) -> Result<Answer, Endin
             let mut blueprint =
                 blueprint(source, *hole, plan).map_err(|error| failed(error.to_string()))?;
             let mut save = |now: &Blueprint| now.save(plan);
-            let progress = cases::work_on(task, desk, &mut blueprint, &mut save).await?;
-            for lemma in &blueprint.lemmas {
-                let state = match lemma.state {
-                    LemmaState::Proved { .. } => "Proved",
-                    LemmaState::Open => "Open",
-                    LemmaState::Abandoned { .. } => "Given up",
-                };
-                answer
-                    .parts
-                    .push(Part::Heading(format!("{state}: {}", lemma.name)));
-                answer.parts.push(Part::Code(lemma.statement.clone()));
-            }
+            let progress = cases::work_on(task, desk, &mut blueprint, &mut save).await;
+            let progress = match progress {
+                // What was found is worth reading also when the goal is not reached.
+                Err(ending) if ending.state != gm_ai::State::Stopped => {
+                    if blueprint.lemmas.is_empty() {
+                        return Err(ending);
+                    }
+                    answer.careful(&ending.why);
+                    None
+                }
+                other => Some(other?),
+            };
+            answer.plan(&blueprint.lemmas);
             match progress {
-                Progress::Paused => {
+                None => {}
+                Some(Progress::Paused) => {
                     answer.careful(&format!(
                         "Paused after {} of {} output tokens. What is proved is kept.",
                         blueprint.used, blueprint.allowed
                     ));
                     answer.offers.push(Offer::GoOn(Box::new(ask.clone())));
                 }
-                Progress::Finished { file, verdict } => {
+                Some(Progress::Finished { file, verdict }) => {
                     answer.verdict(&verdict);
                     answer.offers.push(Offer::Replace {
                         before: source.clone(),
@@ -445,6 +454,9 @@ async fn answer(task: &mut Task, desk: &Desk, ask: &Ask) -> Result<Answer, Endin
             ] {
                 answer.parts.push(Part::Heading(title.into()));
                 answer.sentences(part);
+                if part.is_empty() {
+                    answer.parts.push(Part::Text("Nothing was found.".into()));
+                }
             }
             answer.parts.push(Part::Heading("Checked here".into()));
             answer.careful(
@@ -476,6 +488,19 @@ async fn answer(task: &mut Task, desk: &Desk, ask: &Ask) -> Result<Answer, Endin
                 });
             }
         }
+        Ask::Changes { changes, .. } => {
+            let names = changes.iter().map(|change| change.name.clone()).collect();
+            let notes = cases::describe_changes(task, desk, changes, &names).await?;
+            if notes.is_empty() {
+                let nothing = "None of these changes seems to matter for what the library says.";
+                answer.parts.push(Part::Text(nothing.into()));
+            }
+            for found in notes {
+                answer.parts.push(Part::Heading(found.change.name));
+                answer.parts.push(Part::Text(found.note));
+            }
+            answer.careful("The differences were computed. The words about them are the model's.");
+        }
         Ask::ExplainBack {
             topic,
             points,
@@ -499,7 +524,84 @@ async fn answer(task: &mut Task, desk: &Desk, ask: &Ask) -> Result<Answer, Endin
     Ok(answer)
 }
 
+/// The changes that are shown. A large update can have thousands.
+const CHANGES_SHOWN: usize = 40;
+
 impl Answer {
+    /// What an update changed, as computed, with the offer to put it into words.
+    pub fn changed(repository: String, changes: &Changes, goals: &BTreeSet<String>) -> Self {
+        let mut answer = Self::default();
+        let short = |rev: &str| rev.chars().take(7).collect::<String>();
+        let text = format!(
+            "From version {} to {}: {}",
+            short(&changes.from),
+            short(&changes.to),
+            changes.summary()
+        );
+        answer.parts.push(Part::Text(text));
+        answer.careful(
+            "Only statements are compared. A new proof, or another value of a definition, is not listed.",
+        );
+        let ordered = changes.in_order(goals);
+        for change in ordered.iter().take(CHANGES_SHOWN) {
+            let kind = match change.kind {
+                ChangeKind::Changed => "Changed",
+                ChangeKind::Added => "New",
+                ChangeKind::Removed => "Gone",
+            };
+            let goal = if goals.contains(&change.name) {
+                ", a goal of the library"
+            } else {
+                ""
+            };
+            let title = format!("{kind}: {}{goal}", change.name);
+            answer.parts.push(Part::Heading(title));
+            let both = change.before.is_some() && change.after.is_some();
+            for (title, statement) in [("Before", &change.before), ("Now", &change.after)] {
+                if let Some(statement) = statement {
+                    answer
+                        .parts
+                        .extend(both.then(|| Part::Text(title.to_owned())));
+                    answer.parts.push(Part::Code(statement.clone()));
+                }
+            }
+        }
+        if let Some(more) = ordered.len().checked_sub(CHANGES_SHOWN).filter(|&n| n > 0) {
+            answer.parts.push(Part::Text(format!("And {more} more.")));
+        }
+        if !ordered.is_empty() {
+            let first = ordered.into_iter().take(CHANGES_SHOWN).cloned();
+            answer.offers.push(Offer::GoOn(Box::new(Ask::Changes {
+                repository,
+                changes: first.collect(),
+            })));
+        }
+        answer
+    }
+
+    /// The lemmas of a long proof in the order of the plan, each with what it builds on
+    /// (`GM-AGT-28`).
+    fn plan(&mut self, lemmas: &[Lemma]) {
+        for lemma in lemmas {
+            let (state, why) = match &lemma.state {
+                LemmaState::Proved { .. } => ("Proved", None),
+                LemmaState::Open => ("Open", None),
+                LemmaState::Abandoned { why } => ("Given up", Some(why)),
+            };
+            let title = format!("{state}: {}", lemma.name);
+            self.parts.push(Part::Heading(title));
+            self.parts.push(Part::Code(lemma.statement.clone()));
+            self.parts.push(Part::Text(lemma.idea.clone()));
+            if !lemma.needs.is_empty() {
+                let needs = format!("Builds on {}.", lemma.needs.join(", "));
+                self.parts.push(Part::Text(needs));
+            }
+            if let Some(why) = why {
+                self.careful(why);
+            }
+        }
+    }
+
     fn careful(&mut self, text: &str) {
         self.parts.push(Part::Careful(text.to_owned()));
     }

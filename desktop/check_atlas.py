@@ -54,6 +54,24 @@ def home_with(folder, home):
     (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "Small shelf"\nurl = ""\ntrack = "pinned"\nindex = []\nfolder = "{folder}"\n')
     return home
 
+OLD, NEW = "1" * 40, "2" * 40
+def updated_home(root):
+    """A home with a library that was just updated, as the app leaves it after the download."""
+    home = root / "updated"; home.mkdir(); settings = home / ".config/grandmath"; settings.mkdir(parents=True)
+    (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "Small shelf"\nurl = "https://example.org/shelf.git"\nrev = "{NEW}"\ntrack = "main"\nlean_root = "."\nindex = []\n')
+    store = home / ".local/share/grandmath/repositories"; copy = store / "shelf" / NEW; copy.mkdir(parents=True)
+    (copy / "lakefile.toml").write_text('name = "shelf"\n'); (copy / "Shelf.lean").write_text("theorem area (n : Nat) : n ≤ n * n + 1 := by omega\n")
+    (store / "shelf/current").write_text(NEW); (store / "shelf/checked").write_text("")
+    changes = [{"name": "area", "kind": "changed", "before": "area (n : Nat) : n ≤ n * n", "after": "area (n : Nat) : n ≤ n * n + 1"},
+        {"name": "border", "kind": "removed", "before": "border : 1 = 1", "after": None}, {"name": "corner", "kind": "added", "before": None, "after": "corner : 2 = 2"}]
+    (store / "shelf.changes.json").write_text(json.dumps({"from": OLD, "to": NEW, "changes": changes}))
+    return home
+
+def check_changes(app):
+    app.opened("the window opens with an updated library")
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("updated")
+    app.do("mousemove", 70, 655, "click", 1); app.expect("the assistant answered with", "what an update changed is shown without a key (A13)"); time.sleep(0.5); app.picture("changes")
+
 def check_library(app):
     app.opened("the window opens")
     app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("libraries")
@@ -113,6 +131,7 @@ def main():
     if options.pictures: options.pictures.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as root:
         root = pathlib.Path(root); folder = root / "shelf"; files = shelf(folder)
+        run(check_changes, binary, updated_home(root), options.pictures)
         run(check_library, binary, home_with(folder, root / "first"), options.pictures)
         found = {str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file()}
         if found != set(files): sys.exit(f"the learner's own folder was changed: {found ^ set(files)} (GM-REPO-4)")

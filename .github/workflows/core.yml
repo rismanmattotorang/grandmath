@@ -24,6 +24,14 @@ jobs:
       - run: cargo test --workspace --locked
         env:
           GRANDMATH_NEEDS_LEAN: 1
+      # lavapipe is a graphics card in software, so the kernel for cards runs here too.
+      - name: The graphics card gives the same bits as the processor (GM-CMP-3)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          cargo test -p gm_compute --features gpu --locked
+        env:
+          GRANDMATH_REQUIRE_GPU: 1
       - name: Compare the evaluator with the reference on random scenes
         run: python3 spec/differential.py target/debug/grandmath-cli 100
   rust-to-lean:
@@ -52,3 +60,9 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: apps/studio/src-tauri/Cargo.toml
+      - name: Known security faults in what the desktop app links (GM-SEC-2)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: desktop/Cargo.toml
+          arguments: --all-features --config desktop/deny.toml
+          command: check advisories

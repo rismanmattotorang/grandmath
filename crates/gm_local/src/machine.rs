@@ -83,7 +83,7 @@ fn memory_speed(threads: usize) -> u64 {
             // Something else may keep the computer busy, and then a slower model would be
             // advised for good. So a slow result is measured again a little later.
             if round >= 3 {
-                if start_of_all.elapsed() < Duration::from_millis(200) {
+                if start_of_all.elapsed() < Duration::from_millis(40) {
                     return None;
                 }
                 std::thread::sleep(Duration::from_millis(100));

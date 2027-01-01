@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 21:00 UTC. The accessibility audit is in; long proofs and what changed are next.*
+*Last update: 1 January 2027, 21:50 UTC. Everything of phases 3 to 5 that a program can do is built. The final sweep and the merge of pull request 9 are next.*
 
 ## Start here
 
@@ -32,31 +32,33 @@ For whoever continues this work, with or without the earlier conversations. Ever
 - **Phase 2:** repositories, index, extractor, Atlas with a zooming map, Lean in the editor, scenes from declarations.
 - **The three Lean libraries:** `crates/gm_repos/src/first.toml` lists riemann-hypothesis, gln and openai-math at fixed commits. The Atlas downloads them on demand. Each has a lesson that reads its main theorem. What was read of the first one is in `research/riemann-hypothesis.md`.
 - **React stage** (`packages/stage`) with Nivo, react-three-fiber and KaTeX, and **Studio** in a browser (`apps/studio`).
-- **`gm_compute`:** sums of waves on the processor or the graphics card with equal bits, through `wgpu`. This replaces CubeCL of the specification; the decision is not written in `SPECS.md` yet.
+- **`gm_compute`:** sums of waves on the processor or the graphics card with equal bits, through `wgpu`. This replaces CubeCL of the plan (D23).
 - **`gm_explore`:** 32 lessons as functions of numbers. `grandmath-cli explore`.
 - **`gm_learn`** and `lessons/*.toml`: three paths, 32 exercises whose solutions pass the real gate, reviews by SM-2. **`gm_wasm`** brings both to Studio, which shows paths, sliders, reviews, hints and solutions.
 - **`gm_ai`, `gm_verify`:** every use case A1 to A13 and the gate, on the command line (`grandmath-cli ai`). Tested with a scripted model only.
 
 - **Paths, sliders, exercises and reviews in the desktop app** (`gm_panel`: `learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`). `check_lessons.py` opens a path, a topic and moves a slider; `check_atlas.py` opens an exercise, sees `sorry` refused and a proof accepted by Lean.
 
+- **The editor around code**, `desktop/grandmath/src/parts.rs`: files, find, go to file, line and name, command palette, terminal, problems and a settings file, all from Zed. `desktop/check_editor.py` uses them by keyboard.
+
 - **The assistant in the app**, `desktop/gm_panel/src/assistant/`: nine jobs (`mod.rs`, `view.rs`), the work on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`), and in a lesson a hint for the learner's attempt and "explain it in your own words" (`study.rs`). `gm_desk` gives it an index and templates, also for `grandmath-cli ai draw`. `desktop/check_assistant.py` plays it in a real window with answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only): notice, key, explanation, stop, a proof into the file and one undo, an animation and a change, hint, explaining back.
 
 ## In progress
 
-Phase 5. Packages for three systems (`packages.yml`, `desktop/package.py`), our own updater (`gm_update`) and the accessibility audit are pushed; their first runs on GitHub have to be read. Next: long proofs and "what changed" in the app.
+Phase 5. Packages for three systems (`packages.yml`, `desktop/package.py`), our own updater (`gm_update`) and the accessibility audit are pushed; their first runs on GitHub have to be read. 
 
 Of the window, a screen reader still finds six buttons without a name in the tab bar. They are Zed's. No person who uses a screen reader has tried the app.
 
 ## Left to do
 
-1. "What changed" (A13) in the app, and a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`. Of the assistant's answers, find, long proof, test a guess, write in Lean, read a claim and plan a path were not looked at in a window.
+1. **The assistant.** Every kind of answer was looked at in a window, in light or dark, with scripted answers. "What changed" (`gm_panel/src/changes.rs`, a button on a library that was updated) works without a key; the step "Say what it means" was not played in a window.
 2. **`desktop/gm_web_host`** is built and used (`gm_panel/src/web_stage.rs`). On Linux it was played in a window and in Chromium. On macOS a job plays a lesson in a webview; nobody has looked at that tab yet. On Windows it only passes the type check.
 3. **`apps/studio/src-tauri`** is built: Studio in a window of its own, with a scene named at the start and a command to save a scene. `check_app.py` looks at it on Linux.
 4. **`crates/gm_rust2lean`** is built, with `desktop/gm_panel/src/rust.rs`, `grandmath-cli rust` and `spec/rust_to_lean.py`. The real Charon and Aeneas were run here on Linux. That Lean accepts the translation is checked only in the job `rust-to-lean`, because Mathlib's files cannot be downloaded in every sandbox. Open: running a translated function on sample numbers (`T-recursion`).
 5. **The scene editor** is built (`apps/studio/src/Editor.tsx`, `edit.ts`), with unit tests and `test/editor.e2e.mjs` in a real browser.
-6. **Phase 5:** long proofs and "what changed" in the app, the PJRT experiment, `xtask zed-bump`.
-7. **Documents:** `SPECS.md` (surfaces, `wgpu` instead of CubeCL as a decision row, `gm_explore`, `gm_learn`, `gm_wasm`, and path B, whose proof has no finite checks), the boxes of `ROADMAP.md`, the map in `CLAUDE.md`, `LICENSING.md`, `deny.toml` for the new dependencies, and a CI job that runs the graphics tests with lavapipe.
-8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then ask the owner to merge.
+6. **Phase 5:** done. The PJRT experiment gave equal bits and no gain on a processor (`research/pjrt_experiment.py`), so no such backend ships. `desktop/zed_bump.py` moves the Zed commit. Nobody has tried a TPU, or a real graphics card on Linux.
+7. **Documents:** `SPECS.md`, `ROADMAP.md`, `CLAUDE.md` and `LICENSING.md` match the app as built (1 January 2027). README, website, film and paper belong to the Hybrid AI work.
+8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then merge; the owner agreed to this on 1 January 2027.
 
 ### After the last phase
 

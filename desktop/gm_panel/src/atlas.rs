@@ -23,7 +23,7 @@ use crate::library::{LibraryView, Wish};
 use crate::reach::{self, Label};
 use crate::study::Subject;
 use crate::{
-    AddRepository, AttachFolder, Catalog, LESSONS, MapView, Opening, Stage, ToggleAtlas,
+    AddRepository, Assistant, AttachFolder, Catalog, LESSONS, MapView, Opening, Stage, ToggleAtlas,
     declaration,
 };
 
@@ -195,6 +195,21 @@ impl Atlas {
                     .ok();
             }
         }
+    }
+
+    /// The answer belongs to the assistant, which can also put it into words.
+    fn what_changed(&self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (id, workspace) = (id.to_owned(), self.workspace.clone());
+        // The assistant reads the workspace, which is busy until this click ends.
+        window.defer(cx, move |window, cx| {
+            workspace
+                .update(cx, |workspace, cx| {
+                    if let Some(assistant) = workspace.focus_panel::<Assistant>(window, cx) {
+                        assistant.update(cx, |assistant, cx| assistant.what_changed(&id, cx));
+                    }
+                })
+                .ok();
+        });
     }
 
     /// Removing deletes files, so it is asked first, and says what stays.
@@ -713,6 +728,14 @@ impl Atlas {
                         .update(cx, |catalog, cx| catalog.look_for_update(&id, cx));
                 }))
         });
+        let compared = is_ready && self.catalog.read(cx).changes(&repository.id).is_some();
+        let changed = compared.then(|| {
+            let id = id.clone();
+            button("changed", "What changed").on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.what_changed(&id, window, cx);
+            }))
+        });
         let remove = {
             let repository = repository.clone();
             reach::icon_button(("remove", at), IconName::Trash, "Remove")
@@ -749,6 +772,7 @@ impl Atlas {
                     .color(Color::Muted)
                     .truncate()
             }))
+            .children(changed.map(|button| h_flex().child(button)))
             .children(problem.map(|problem| {
                 Label::new(problem)
                     .size(LabelSize::Small)

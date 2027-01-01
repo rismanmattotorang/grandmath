@@ -1,0 +1,13 @@
+# GM-SEC-2 for the desktop app. Only known security faults are checked here: the lockfile starts
+# from Zed's, and the licences of Zed's crates are GPL, which ../deny.toml keeps out of the core.
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+
+[advisories]
+# Crates without a maintainer are not faults. Zed chose them, and the core check lists ours.
+unmaintained = "none"
+ignore = [
+  { id = "RUSTSEC-2026-0194", reason = "quick-xml reads only files that come with the crates for Wayland and D-Bus" },
+  { id = "RUSTSEC-2026-0195", reason = "the same" },
+  { id = "RUSTSEC-2026-0459", reason = "SQLite holds the app's own window state; no database from outside is opened. Zed's sqlez pins the version" },
+]
