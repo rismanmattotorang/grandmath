@@ -22,7 +22,6 @@ publish = false
 
 [workspace.dependencies]
 gm_author = { path = "crates/gm_author" }
-gm_extract = { path = "crates/gm_extract" }
 gm_index = { path = "crates/gm_index" }
 gm_layout = { path = "crates/gm_layout" }
 gm_process = { path = "crates/gm_process" }

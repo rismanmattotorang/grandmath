@@ -10,15 +10,59 @@ use crate::reading::{Given, read, thing};
 use crate::{AuthorError, Subject};
 
 const CODE_WIDTH: i32 = 900_000;
-const CARD_LEFT: i32 = MARGIN + CODE_WIDTH + 80_000;
-const CARD_WIDTH: i32 = WIDTH - MARGIN - CARD_LEFT;
 const CARD_PADDING: i32 = 20_000;
 const CARD_GAP: i32 = 18_000;
-const CARD_TEXT: i32 = 24_000;
-const SMALL_TEXT: i32 = 19_000;
+const CARD_TEXT: i32 = 28_000;
+const SMALL_TEXT: i32 = 22_000;
 /// Room that is kept for the last card.
 const CONCLUSION_HEIGHT: i32 = 230_000;
 const GLOW: i32 = 280;
+/// A short statement has its cards below it on a narrower canvas, because it is most often
+/// seen in half a window, next to its code.
+const NARROW: i32 = 1_100_000;
+const LOWEST: i32 = 620_000;
+
+/// Where things go.
+#[derive(Clone, Copy)]
+struct Page {
+    height: i32,
+    code_width: i32,
+    code_top: i32,
+    card_left: i32,
+    card_width: i32,
+    card_top: i32,
+}
+
+impl Page {
+    fn beside() -> Self {
+        let card_left = MARGIN + CODE_WIDTH + 80_000;
+        Self {
+            height: HEIGHT,
+            code_width: CODE_WIDTH,
+            code_top: MARGIN,
+            card_left,
+            card_width: WIDTH - MARGIN - card_left,
+            card_top: MARGIN,
+        }
+    }
+
+    /// Nothing if it does not fit.
+    fn below(code: &str, given: &[Given]) -> Option<Self> {
+        let width = NARROW - MARGIN * 2;
+        let listing = Listing::new(code, width, HEIGHT / 3);
+        let card_top = MARGIN + listing.height() + 50_000;
+        let cards = needed(&one_by_one(given), width) + CONCLUSION_HEIGHT;
+        let height = (card_top + cards + MARGIN).max(LOWEST);
+        (listing.hidden == 0 && height <= HEIGHT).then_some(Self {
+            height,
+            code_width: width,
+            code_top: MARGIN,
+            card_left: MARGIN,
+            card_width: width,
+            card_top,
+        })
+    }
+}
 
 /// The picture of a statement: the code on the left, its meaning in cards on the right.
 pub fn statement(subject: &Subject) -> Result<Picture, AuthorError> {
@@ -34,9 +78,19 @@ pub fn statement(subject: &Subject) -> Result<Picture, AuthorError> {
         .and_then(|source| Some((source, source.find(stated)?)))
         .unwrap_or((stated, 0));
     let around = |part: &std::ops::Range<usize>| (part.start + before)..(part.end + before);
-    let listing = Listing::new(code, CODE_WIDTH, HEIGHT - MARGIN * 2);
-    let top = MARGIN + ((HEIGHT - MARGIN * 2 - listing.height()) / 4).min(120_000);
+    let reading = read(stated);
     let mut picture = Picture::default();
+    let (page, listing) = if let Some(page) = Page::below(code, &reading.given) {
+        picture.size = Some([NARROW, page.height]);
+        (page, Listing::new(code, page.code_width, HEIGHT / 3))
+    } else {
+        let mut page = Page::beside();
+        let listing = Listing::new(code, page.code_width, HEIGHT - MARGIN * 2);
+        page.code_top += ((HEIGHT - MARGIN * 2 - listing.height()) / 4).min(120_000);
+        page.card_top = page.code_top;
+        (page, listing)
+    };
+    let top = page.code_top;
     picture.nodes.push(Node {
         x: Some(MARGIN),
         y: Some(top),
@@ -46,7 +100,7 @@ pub fn statement(subject: &Subject) -> Result<Picture, AuthorError> {
         opacity: Some(0),
         ..node("focus", Kind::Rect)
     });
-    let mut source = listing.node("code", [MARGIN, top], CODE_WIDTH, subject.language);
+    let mut source = listing.node("code", [MARGIN, top], page.code_width, subject.language);
     source.alt = Some(format!("The source text of {}", subject.name));
     let writing = count(code.chars().count())
         .saturating_mul(12)
@@ -70,13 +124,13 @@ pub fn statement(subject: &Subject) -> Result<Picture, AuthorError> {
     picture.now = writing;
     picture.rest();
 
-    let reading = read(stated);
     let mut cards = Cards {
-        top,
+        page,
+        top: page.card_top,
         focused: false,
     };
     let is_theorem = is_theorem(&subject.word);
-    let groups = grouped(&reading.given, HEIGHT - MARGIN - CONCLUSION_HEIGHT - top);
+    let groups = grouped(&reading.given, page);
     let last = groups.len().saturating_sub(1);
     for (index, group) in groups.iter().enumerate() {
         let assumption = group.iter().any(|given| given.is_assumption());
@@ -168,25 +222,10 @@ fn sentence(words: &[String]) -> String {
 
 /// Joins neighbours until all cards fit into `height`. Things and assumptions stay apart
 /// as long as there is room.
-fn grouped(given: &[Given], height: i32) -> Vec<Vec<&Given>> {
-    let mut groups: Vec<Vec<&Given>> = Vec::new();
-    for given in given {
-        match groups.last_mut() {
-            // What a type is and its structure belong together.
-            Some(group) if given.is_structure => group.push(given),
-            _ => groups.push(vec![given]),
-        }
-    }
-    let needed = |groups: &[Vec<&Given>]| -> i32 {
-        groups
-            .iter()
-            .map(|group| {
-                let words: Vec<String> = group.iter().map(|given| given.words()).collect();
-                card_height(&words.join("\n")) + CARD_GAP
-            })
-            .sum()
-    };
-    while groups.len() > 1 && needed(&groups) > height {
+fn grouped(given: &[Given], page: Page) -> Vec<Vec<&Given>> {
+    let height = page.height - MARGIN - CONCLUSION_HEIGHT - page.card_top;
+    let mut groups = one_by_one(given);
+    while groups.len() > 1 && needed(&groups, page.card_width) > height {
         let smallest = (1..groups.len())
             .min_by_key(|at| groups[at - 1].len() + groups[*at].len())
             .unwrap_or(1);
@@ -196,9 +235,32 @@ fn grouped(given: &[Given], height: i32) -> Vec<Vec<&Given>> {
     groups
 }
 
-fn card_lines(words: &str) -> Vec<String> {
+fn one_by_one(given: &[Given]) -> Vec<Vec<&Given>> {
+    let mut groups: Vec<Vec<&Given>> = Vec::new();
+    for given in given {
+        match groups.last_mut() {
+            // What a type is and its structure belong together.
+            Some(group) if given.is_structure => group.push(given),
+            _ => groups.push(vec![given]),
+        }
+    }
+    groups
+}
+
+/// The height of the cards with the gaps after them.
+fn needed(groups: &[Vec<&Given>], width: i32) -> i32 {
+    groups
+        .iter()
+        .map(|group| {
+            let words: Vec<String> = group.iter().map(|given| given.words()).collect();
+            card_height(&words.join("\n"), width) + CARD_GAP
+        })
+        .sum()
+}
+
+fn card_lines(words: &str, width: i32) -> Vec<String> {
     const MOST: usize = 14;
-    let mut lines = wrap(words, CARD_TEXT, CARD_WIDTH - CARD_PADDING * 2);
+    let mut lines = wrap(words, CARD_TEXT, width - CARD_PADDING * 2);
     if lines.len() > MOST {
         lines.truncate(MOST - 1);
         lines.push("…".into());
@@ -206,11 +268,12 @@ fn card_lines(words: &str) -> Vec<String> {
     lines
 }
 
-fn card_height(words: &str) -> i32 {
-    count(card_lines(words).len()) * share(CARD_TEXT, TEXT_LINE) + CARD_PADDING * 2
+fn card_height(words: &str, width: i32) -> i32 {
+    count(card_lines(words, width).len()) * share(CARD_TEXT, TEXT_LINE) + CARD_PADDING * 2
 }
 
 struct Cards {
+    page: Page,
     top: i32,
     focused: bool,
 }
@@ -252,9 +315,9 @@ impl Cards {
         let top = self.top;
         picture.appear(
             Node {
-                x: Some(CARD_LEFT),
+                x: Some(self.page.card_left),
                 y: Some(top),
-                w: Some(CARD_WIDTH),
+                w: Some(self.page.card_width),
                 h: Some(height),
                 stroke: Some(role),
                 stroke_width: Some(2_500),
@@ -267,11 +330,11 @@ impl Cards {
     }
 
     fn add(&mut self, picture: &mut Picture, id: &str, role: Role, words: &str) {
-        let y = self.ground(picture, id, role, card_height(words));
-        let shown = card_lines(words).join("\n");
+        let y = self.ground(picture, id, role, card_height(words, self.page.card_width));
+        let shown = card_lines(words, self.page.card_width).join("\n");
         let node = text(
             id,
-            [CARD_LEFT + CARD_PADDING, y],
+            [self.page.card_left + CARD_PADDING, y],
             CARD_TEXT,
             Role::Ink,
             &shown,
@@ -280,13 +343,13 @@ impl Cards {
     }
 
     fn conclusion(&mut self, picture: &mut Picture, heading: &str, code: &str, subject: &Subject) {
-        let width = CARD_WIDTH - CARD_PADDING * 2;
+        let width = self.page.card_width - CARD_PADDING * 2;
         let heading_height = share(SMALL_TEXT, TEXT_LINE) + 10_000;
-        let room = HEIGHT - MARGIN - self.top - CARD_PADDING * 2 - heading_height;
+        let room = self.page.height - MARGIN - self.top - CARD_PADDING * 2 - heading_height;
         let listing = Listing::new(code, width, room.max(60_000));
         let height = listing.height() + CARD_PADDING * 2 + heading_height;
         let y = self.ground(picture, "conclusion", Role::Accent, height);
-        let left = CARD_LEFT + CARD_PADDING;
+        let left = self.page.card_left + CARD_PADDING;
         let appears = picture.now + QUICK / 2;
         picture.appear(
             text(

@@ -100,6 +100,16 @@ impl Fit {
     }
 }
 
+/// Where [`paint`] puts an area of the canvas: left, top, width and height.
+pub fn on_screen(area: [i32; 4], canvas: Canvas, bounds: Bounds<Pixels>) -> Bounds<Pixels> {
+    let fit = Fit::new(canvas, bounds);
+    let [x, y, w, h] = area.map(|value| value as f32);
+    Bounds::from_corners(
+        fit.point(Vector { x, y }),
+        fit.point(Vector { x: x + w, y: y + h }),
+    )
+}
+
 /// The fonts of a picture. Code needs one where every character has the same width.
 #[derive(Clone, Debug)]
 pub struct Fonts {

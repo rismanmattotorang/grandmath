@@ -23,7 +23,10 @@ struct Line {
     text: String,
 }
 
-const LARGEST: i32 = 28_000;
+const LARGEST: i32 = 40_000;
+/// Above this size no line may be broken: short code is set large, and long code is not
+/// torn apart to make it larger.
+const LARGEST_BROKEN: i32 = 28_000;
 const SMALLEST: i32 = 17_000;
 
 impl Listing {
@@ -38,7 +41,8 @@ impl Listing {
                 .unwrap_or(1)
                 .max(1);
             let mut lines = broken(code, columns);
-            let fits = lines.len() <= rows;
+            let whole = size <= LARGEST_BROKEN || lines.len() <= code.lines().count();
+            let fits = lines.len() <= rows && whole;
             if fits || size <= SMALLEST {
                 let hidden = lines.len().saturating_sub(rows);
                 lines.truncate(rows);

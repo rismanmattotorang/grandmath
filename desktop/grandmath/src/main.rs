@@ -204,12 +204,17 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("New", NewFile),
             MenuItem::action("Open…", workspace::Open::default()),
             MenuItem::separator(),
+            MenuItem::action("Add Repository…", gm_panel::AddRepository),
+            MenuItem::action("Attach Folder…", gm_panel::AttachFolder),
+            MenuItem::separator(),
             MenuItem::action("Save", workspace::Save { save_intent: None }),
             MenuItem::action("Close Window", CloseWindow),
         ]),
         Menu::new("View").items([
             MenuItem::action("Atlas", gm_panel::ToggleAtlas),
             MenuItem::action("Stage", gm_panel::OpenStage),
+            MenuItem::separator(),
+            MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
         ]),
     ]);
 }

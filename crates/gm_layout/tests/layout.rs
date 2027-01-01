@@ -153,10 +153,10 @@ fn a_front_keeps_its_budget_and_shows_every_name_once() {
     assert_eq!(
         leaves,
         [
+            "A",
             "A.B",
             "A.B.One",
             "A.B.Two",
-            "A",
             "A.C",
             "D.Deep.Inside",
             "E"

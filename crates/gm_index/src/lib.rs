@@ -12,7 +12,7 @@ mod uses;
 
 pub use files::source_roots;
 pub use library::{Declaration, Library, ModuleId, Statistics};
-pub use scan::{Excerpt, Found, Kind, Scanned, excerpt, scan};
+pub use scan::{Excerpt, Found, Kind, Scanned, declaration_at, excerpt, scan};
 pub use uses::Uses;
 
 use std::io;

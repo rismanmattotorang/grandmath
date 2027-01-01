@@ -163,6 +163,22 @@ pub fn scan(text: &str) -> Scanned {
     }
 }
 
+/// The declaration that a reader means with the cursor on `line`: the one around it, which
+/// starts with its comment and attributes, or else the one before. Above all of them it is
+/// the first.
+pub fn declaration_at(text: &str, line: u32) -> Option<Found> {
+    let mut reader = Reader::new(text);
+    let mut found = scan(text).declarations;
+    let before = found
+        .iter()
+        .take_while(|found| {
+            let doc = found.doc.as_ref().map_or(found.start, |doc| doc.start);
+            reader.line_of(doc.min(found.start)) <= line
+        })
+        .count();
+    (!found.is_empty()).then(|| found.swap_remove(before.saturating_sub(1)))
+}
+
 /// The text of the declaration that starts at `line`, as [`scan`] reported it.
 pub fn excerpt(text: &str, line: u32) -> Option<Excerpt> {
     let scanned = scan(text);
@@ -625,6 +641,16 @@ mod tests {
             .into_iter()
             .map(|found| (found.name, found.kind, found.line))
             .collect()
+    }
+
+    #[test]
+    fn the_cursor_means_the_declaration_around_it() {
+        let text = "import A\n\n/-- One.\nMore. -/\n@[simp]\ntheorem a : 1 = 1 := by\n  rfl\n\n/-- Two. -/\ndef b := 1\n";
+        let names: Vec<String> = (1..=11)
+            .map(|line| declaration_at(text, line).unwrap().name)
+            .collect();
+        assert_eq!(names.concat(), "aaaaaaaabbb");
+        assert!(declaration_at("-- nothing", 1).is_none());
     }
 
     #[test]

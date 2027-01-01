@@ -49,6 +49,8 @@ pub struct Picture {
     pub(crate) moments: Vec<Moment>,
     /// Where the next thing starts.
     pub(crate) now: i32,
+    /// Width and height, if not the usual ones.
+    pub(crate) size: Option<[i32; 2]>,
 }
 
 pub(crate) fn node(id: impl Into<String>, kind: Kind) -> Node {
@@ -194,6 +196,8 @@ impl Picture {
                 ask: moment.ask.clone(),
             })
             .collect();
+        let [w, h] = self.size.unwrap_or([WIDTH, HEIGHT]);
+        let canvas = Canvas { w, h };
         let scene = Scene {
             format: "grandmath.scene".into(),
             version: 1,
@@ -201,10 +205,7 @@ impl Picture {
             title: subject.name.clone(),
             summary: subject.doc.as_deref().map(first_sentence),
             profile: Profile::Core,
-            canvas: Canvas {
-                w: WIDTH,
-                h: HEIGHT,
-            },
+            canvas,
             duration: self.now.max(1),
             source: Source {
                 origin: match subject.language {

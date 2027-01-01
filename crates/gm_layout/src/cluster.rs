@@ -81,6 +81,12 @@ impl Clusters {
                 inside = tree.clusters[cluster.0].parent;
             }
         }
+        // Folders were all made first. Readers look for names in one order.
+        for at in 0..tree.clusters.len() {
+            let mut children = std::mem::take(&mut tree.clusters[at].children);
+            children.sort_by(|a, b| tree.clusters[a.0].name.cmp(&tree.clusters[b.0].name));
+            tree.clusters[at].children = children;
+        }
         tree
     }
 

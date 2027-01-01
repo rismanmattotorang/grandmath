@@ -48,12 +48,7 @@ pub fn declaration_scene(
 /// The scene of the declaration at a line of a text that belongs to no library. Nothing if
 /// there is none.
 pub fn text_scene(text: &str, path: &str, line: u32) -> Option<Result<Scene, AuthorError>> {
-    let scanned = gm_index::scan(text);
-    let found = scanned
-        .declarations
-        .iter()
-        .take_while(|found| found.line <= line)
-        .last()?;
+    let found = gm_index::declaration_at(text, line)?;
     let excerpt = gm_index::excerpt(text, found.line)?;
     let about = Subject {
         name: found.name.clone(),
