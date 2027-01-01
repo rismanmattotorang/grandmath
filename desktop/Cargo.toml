@@ -53,6 +53,14 @@ uuid = { version = "1", features = ["v4"] }
 # Zed 1.36.0. Every entry must name the same commit (GM-SHELL-1).
 assets = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 client = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+command_palette = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+diagnostics = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+file_finder = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+go_to_line = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+outline = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+project_panel = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+search = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+terminal_view = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 db = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 editor = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 fs = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }

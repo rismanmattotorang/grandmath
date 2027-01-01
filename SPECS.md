@@ -46,6 +46,10 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D20 | The index is one flat file of plain arrays, without a database. | Measured: 7.4 million declarations open and answer a search in under a second; a second scan reads only changed files. A database, hashes and a parser for the scan were planned and turned out to be unnecessary |
 | D21 | GrandMath starts Lean's server through a small relay of its own. | Lean's server builds a file's imports as soon as the file opens. The relay turns that off until the learner asks (`GM-LEAN-3`) |
 | D22 | Lean's colours come from `tree-sitter-lean` by Julian Berman and from Lean's server. | Zed offers Lean only as an extension from its registry, which GrandMath does not contact |
+| D23 | `gm_compute` uses `wgpu` with one kernel of whole numbers. CubeCL was planned. | `wgpu` is the library below CubeCL and below many apps, reaches Metal, Vulkan and DirectX, and the one kernel we need is short. With whole numbers the graphics card and the processor give equal bits, which tests compare |
+| D24 | No PJRT backend is shipped. | Measured in `research/data/pjrt_experiment.csv`: the same kernel through PJRT gives equal bits and is 2 to 9 times slower than ours on the same processor. No TPU was available to try |
+| D25 | The webview uses `wry` directly. | `gm_web_host` is small, holds all `unsafe` code, and needs no second wrapper that follows GPUI at its own speed |
+| D26 | One file of ours, `desktop/grandmath/src/parts.rs`, adds Zed's files, find, palette, terminal and problems to a window. | Zed puts its parts together in its binary, which cannot be linked. Git, Vim keys, the settings window and extensions are left out of version 1: each adds surface to learn, and none is needed for a lesson |
 | D17 | Code owns an agent's workflow: one loop, and tools without a shell or network. | Assumed, G3. See section 8.4 and after |
 | D18 | A model writes a storyboard; `gm_author` computes the scene. | Assumed, G3 |
 | D19 | In exercises the assistant gives hints before answers. | Assumed, G4 |
@@ -55,18 +59,18 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 ```text
  learner
     |
- grandmath (binary, overlay on Zed) ------ gm_panel (stage, atlas, lessons, AI gate)
+ grandmath (binary, overlay on Zed) ------ gm_panel (stage, atlas, lens, assistant)
     |                                          |                 |
  Zed crates, pinned                        gm_native         gm_web_host
  workspace editor project lsp              GPUI painter      webview + React stage
- terminal git agent                            |                 |
+ search terminal diagnostics                   |                 |
                                                +---- scene v1 ---+---- Studio (Tauri), browser
                                                        |
                          gm_author <--- gm_index ---> gm_layout ---> gm_compute
                              |              |
                           gm_ai        gm_extract (one Lean process per toolchain)
                              |              |
-                         gm_verify      gm_repos ---- gln, openai/math, any repository
+                         gm_verify      gm_repos ---- three first libraries, any repository
                                             |
                                        gm_rust2lean (Charon, Aeneas)
 ```
@@ -85,19 +89,24 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_extract` | Runs the Lean extractor and the trace of a recursion, parses their JSON lines | `gm_author`, `gm_process` | MIT |
 | `gm_lean` | What the editor needs for Lean without an editor: abbreviations, goals, finding Lean, the relay of D21 | `serde_json` | MIT |
 | `gm_process` | Runs one program, listens to it and can stop it with its children | `rustix` | MIT |
-| `gm_rust2lean` | Runs Charon and Aeneas, reports unsupported Rust | `gm_extract` | MIT |
+| `gm_rust2lean` | Downloads and runs Charon and Aeneas, reports unsupported Rust | `gm_author`, `gm_index`, `gm_process`, `reqwest` | MIT |
 | `gm_repos` | Registry, clone, update, publish, prune | `gm_process`, `toml`, system `git` | MIT |
 | `gm_author` | Turns declarations into scenes with templates, draws maps, checks that texts can be read | `gm_scene`, `gm_layout`, `gm_index`, RaTeX for the size of formulas | MIT |
 | `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
 | `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
-| `gm_compute` | Backend probe, calibration, dispatch | `rayon`; `cubecl` behind a feature | MIT |
+| `gm_compute` | Sums of waves on the processor or the graphics card, and which is faster here | `rayon`; `wgpu` behind a feature | MIT |
+| `gm_explore` | Lessons as functions of numbers, for sliders | `gm_author`, `gm_compute` | MIT |
+| `gm_learn` | Paths, exercises and the schedule of reviews | `gm_explore`, `toml` | MIT |
+| `gm_desk` | The assistant's index and templates, without a window | `gm_ai`, `gm_author`, `gm_index`, `gm_explore` | MIT |
+| `gm_update` | Looks for a newer GrandMath and exchanges the files | `reqwest`, `sha2` | MIT |
+| `gm_wasm` | Sliders, paths and reviews for the browser | `gm_explore`, `gm_learn`, `wasm-bindgen` | MIT |
 | `gm_native` | Paints a scene with GPUI | `gpui`, `gm_scene`, RaTeX (D16) | MIT |
-| `gm_web_host` | Serves and controls the React stage in a webview | `gpui`, `wry`, `gm_scene` | MIT |
+| `gm_web_host` | Serves and controls the React stage in a webview or the browser | `gpui`, `wry`, `gm_scene`, `gm_explore` | MIT |
 | `gm_cli` | `grandmath-cli`: the same functions without a window | core crates | MIT |
 | `lean/gate` | Lean program that compares two compiled files and replays the second in the kernel | Lean core only | MIT |
 | `lean/extractor` | Lean program that prints declarations as JSON lines | Lean core only | MIT |
 | `packages/stage` | React renderer `@grandmath/stage` | see section 6.2 | MIT |
-| `apps/studio` | Tauri shell around the stage | `packages/stage`, core crates | MIT |
+| `apps/studio` | Studio: lessons, paths and the scene editor, in a browser or a Tauri window | `packages/stage`, `gm_wasm` | MIT |
 
 `grandmath`, `gm_panel`, `gm_native` and `gm_web_host` are in `desktop/`, because they link GPUI at Zed's commit. The other crates are in `crates/`.
 
@@ -114,7 +123,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Rust | 1.100.0, as in Zed's `rust-toolchain.toml` |
 | Lean for the pilots | `leanprover/lean4:v4.34.1`; `riemann-hypothesis` uses `v4.38.0-rc2` |
 | Lean for Aeneas | `leanprover/lean4:v4.38.0-rc2`, Aeneas `f06cd91e`, Charon at the commit in Aeneas's `charon-pin` |
-| wry 0.58, tauri 2.13, wgpu 31.0, cubecl 0.11, rayon 1.12 | crates.io |
+| wry 0.58, tauri 2.13, wgpu 31.0, rayon 1.12 | crates.io |
 | react 19.3, motion 15.1, @nivo 0.99, @react-three/fiber 9.8, three 0.188, @xyflow/react 13.1, d3 7.9, katex 0.19, vite 8.4, typescript 7.1, zod 4.6 | npm |
 
 ## 4. The shell
@@ -122,15 +131,15 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 ### 4.1 Overlay on Zed
 
 `GM-SHELL-1` `desktop/grandmath` must depend on Zed crates by Git URL and the pinned commit. GPUI must resolve to exactly the commit that Zed pins, or GPUI types will not match.
-`GM-SHELL-2` `desktop/Cargo.toml` must repeat the entries of Zed's `[patch.crates-io]` table that the app uses, because Cargo ignores patches declared by dependencies. `desktop/Cargo.lock` starts from Zed's own, so that shared dependencies keep the versions Zed tests. Zed's `util` needs the feature `debug-embed`, or a debug build looks for Zed's assets in the folder it runs from.
+`GM-SHELL-2` `desktop/Cargo.toml` must repeat the entries of Zed's `[patch.crates-io]` table that the app uses, because Cargo ignores patches declared by dependencies. `desktop/Cargo.lock` starts from Zed's own, so that shared dependencies keep the versions Zed tests. It moves past them only for known security faults; `desktop/deny.toml` names the ones that stay and why. Zed's `util` needs the feature `debug-embed`, or a debug build looks for Zed's assets in the folder it runs from.
 `GM-SHELL-3` GrandMath must share no folder with an installed Zed. Zed's `APP_NAME` names the data, settings, log and cache folders, so `desktop/patches/zed/paths` changes that constant. `paths::set_custom_data_dir` alone is not enough: on macOS it leaves logs and caches in Zed's folders. It serves the `--data-dir` option, and must then be called before anything else.
 `GM-SHELL-4` Start-up follows the order in Zed's `crates/zed/src/main.rs`, leaving out removed components. Logic in `crates/zed/src/zed.rs` is in a binary crate and cannot be imported; GrandMath writes its own `initialize_workspace`. It is written against public interfaces, not copied.
-`GM-SHELL-5` If a Zed crate must change, use `[patch."https://github.com/zed-industries/zed"]` with a copy under `desktop/patches/zed/<crate>`, keep its GPL header and record why in `desktop/patches/zed/README.md`. Each patch needs an issue for its removal. `paths` is patched (`GM-SHELL-3`). `release_channel`, which holds the display name "Zed", is the next expected case.
-`GM-SHELL-6` `xtask zed-bump` moves the pin: it updates the commit, the patch table and the GPUI commit, builds, runs the tests and opens a pull request. Run it every two weeks. The pin never follows `main` automatically.
+`GM-SHELL-5` If a Zed crate must change, use `[patch."https://github.com/zed-industries/zed"]` with a copy under `desktop/patches/zed/<crate>`, keep its GPL header and record why in `desktop/patches/zed/README.md`. Each patch needs an issue for its removal. `paths` is patched (`GM-SHELL-3`). No other crate is patched.
+`GM-SHELL-6` `desktop/zed_bump.py` moves the pin: it shows which commit, patches and GPUI commit would change, writes them when asked with `--write`, and names the checks to run. A person reads the result and opens the pull request. Run it every two weeks. The pin never follows `main` automatically.
 
-**Kept roots:** `workspace editor project lsp language languages language_extension extension_host theme_settings settings_ui project_panel terminal_view file_finder command_palette search diagnostics git_ui markdown_preview agent_ui language_models vim`. Their closure is 164 of Zed's 222 crates.
+**Parts of Zed in a window:** the editor and its tabs, `language`, `languages`, `lsp`, `project_panel` (files), `search` (in a file and in all files), `file_finder`, `go_to_line`, `outline`, `command_palette`, `terminal_view` and `diagnostics` (problems). `desktop/grandmath/src/parts.rs` starts them (D26). Settings, also light or dark, are a file that explains itself, opened from the menu.
 
-**Not initialised:** `collab_ui`, `call`, `channel`, `notifications`, `auto_update`, `auto_update_ui`, `onboarding`, `feedback`, `crashes`, `debugger_ui`, `dap_adapters`, `dev_container`, `journal`, `repl`, `edit_prediction_ui`, `copilot_ui`, `web_search_providers`. Some remain linked because a kept crate depends on them. They must stay inactive.
+**Not initialised:** `collab_ui`, `call`, `channel`, `notifications`, `auto_update`, `auto_update_ui`, `onboarding`, `feedback`, `crashes`, `debugger_ui`, `dap_adapters`, `dev_container`, `journal`, `repl`, `edit_prediction_ui`, `copilot_ui`, `web_search_providers`, `agent_ui`, `git_ui`, `settings_ui`, `vim`, `extension_host`. Some remain linked because a kept crate depends on them. They must stay inactive.
 
 `GM-SHELL-7` No telemetry, no crash upload, no Zed sign-in and no update check against Zed's servers. Linking `workspace` is enough to send usage data: the first build tried to reach `api.zed.dev` at start, although nothing started telemetry. So the defaults turn it off, and the shared web client refuses `zed.dev`. `desktop/check_window.py` must show that a fresh start asks for no web address.
 `GM-SHELL-8` Name "GrandMath", bundle identifier `id.gaussian.grandmath`, icons, interface font and the themes GrandMath Light and GrandMath Dark from `brand/`. `brand/src/make_theme.py` stops if a text colour has too little contrast (`GM-A11Y-3`). The Zed name and logo must not appear except in credits. `brand/zed-overlay/` mirrors Zed's icon paths.
@@ -143,7 +152,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | Lean 4 | New, in the overlay: `tree-sitter-lean` grammar, `lake serve` as language server behind the relay of D21, goals in the Lens, abbreviation input (`\alpha` → `α`) with the table of `vscode-lean4` |
 | JavaScript, TypeScript, JSX, TSX, JSON, CSS, Markdown | Zed's built-in support |
 
-`GM-LEAN-1` The infoview must use Lean's own requests `$/lean/plainGoal` and `$/lean/plainTermGoal` first, and `$/lean/rpc/*` in phase 4 for interactive widgets.
+`GM-LEAN-1` The infoview must use Lean's own requests `$/lean/plainGoal` and `$/lean/plainTermGoal` first. Interactive widgets through `$/lean/rpc/*` are not in version 1; goals are shown as text.
 `GM-LEAN-2` The Lean server runs with the toolchain of the file's own repository.
 `GM-LEAN-3` Opening a file in a pilot repository must not start a build. The learner sees the cost and decides. `grandmath --lean-server` is the relay that sets `dependencyBuildMode` to `never` and passes everything else on. "Build imports" in the Lens says how many modules that means, and only then sends the one request that builds.
 `GM-LEAN-4` Lean is looked for in the learner's shell, on the app's own search path and in `~/.elan/bin`. If it or the version that a project wants is missing, the Lens says which command installs it. GrandMath does not install it.
@@ -154,12 +163,12 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 
 | Area | Content |
 |---|---|
-| Left dock | **Atlas** (repositories, topics, search) or the file tree |
+| Left dock | **Atlas** (lessons, paths, libraries, search) or the file tree |
 | Centre | Editor tabs and **Stage** tabs, side by side |
-| Right dock | **Lens** (statement in words, goals, axioms, status) or the agent |
-| Bottom dock | Terminal, diagnostics, **Jobs** |
+| Right dock | **Lens** (statement in words, goals, axioms, status) or the **Assistant** |
+| Bottom dock | Terminal. The list of problems opens as a tab |
 
-Actions are in the namespace `grandmath`: `OpenStage`, `AnimateDeclaration`, `TogglePlay`, `StepForward`, `StepBack`, `ToggleAtlas`, `ToggleLens`, `AddRepository`, `AttachFolder`, `BuildImports`, `RustToLean`, `CheckProof`, `OpenInStudio`. Default keys: `space` plays when the stage has focus, arrow keys step, `cmd-alt-a` (`ctrl-alt-a` on Linux and Windows) animates the declaration under the cursor.
+Actions are in the namespace `grandmath`: `ToggleAtlas`, `ToggleLens`, `ToggleAssistant`, `OpenStage`, `OpenWebStage`, `AnimateDeclaration`, `RustToLean`, `BuildImports`, `AddRepository`, `AttachFolder`, `TogglePlay`, `StepForward`, `StepBack`, `OpenSource`, `CheckForUpdates`, and `FocusNext` and `FocusPrevious` for Tab. The command palette finds them all. Default keys: `space` plays when the stage has focus, arrow keys step, `cmd-alt-a` (`ctrl-alt-a` on Linux and Windows) animates the declaration under the cursor.
 
 ### 4.4 Packages and updates
 
@@ -269,7 +278,8 @@ For composite kinds `draw` means: the share of the characters of `code` that is 
 | Library | Use |
 |---|---|
 | GPUI paths | Chosen for the native stage: same window, same device, no extra renderer |
-| `vello`, `wgpu` | Later, for off-screen export and dense graphs |
+| `wgpu` | For sums in `gm_compute` (D23). Not for drawing |
+| `vello` | Later, for off-screen export and dense graphs |
 | `lyon`, `kurbo` | `kurbo` for curve geometry where GPUI's path builder is not enough |
 | `ranim`, `motion-canvas-rs` | Studied for ideas. Each has under 200 recent downloads; not a dependency |
 | `bevy`, `egui`, `rerun` | Separate event loops; not embedded |
@@ -316,17 +326,16 @@ Reads `.lean` files without building. Parses the module header exactly (nested c
 
 ### 7.4 From declaration to scene: `gm_author`
 
-Templates are tried in order; the first that matches wins.
+A declaration gets the first of these that fits:
 
 | Template | Applies to | Picture |
 |---|---|---|
-| `T-recursion` | recursive functions on numbers or lists, with sample arguments | the calls, step by step |
+| `T-recursion` | recursive functions, with the learner's own inputs | the calls, step by step |
 | `T-translation` | a Rust function or type and its translation | both side by side, then what the translation adds and leaves open |
-| `T-structure` | structures and inductive types | fields and constructors as a growing tree |
-| `T-algebra` | statements about matrices, groups, GL(n) | matrices acting on a grid |
-| `T-graph` | graphs, colourings | vertices, edges, colours |
 | `T-proof` | any theorem | its dependencies in layers, then the statement |
 | `T-statement` | everything else | the statement, symbol by symbol |
+
+Matrices, groups, graphs, colourings, lattices and surfaces are not guessed from a declaration. A template that recognises them by their type would sometimes show a picture that is about something else. They are lessons in `gm_explore` instead: functions of numbers, chosen by a person or by the assistant's storyboard. A running example of a translated Rust function (`T-recursion` after `T-translation`) is not in version 1.
 
 `GM-AUT-1` Every declaration gets at least `T-statement`.
 `GM-AUT-2` The same input must give the same bytes.
@@ -340,7 +349,7 @@ Templates are tried in order; the first that matches wins.
 | Claude | `POST https://api.anthropic.com/v1/messages` | default model `claude-opus-5-6`; changeable |
 | OpenAI | `POST https://api.openai.com/v1/responses` | model chosen by the learner |
 | OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions` | model chosen by the learner |
-| Local agent | Agent Client Protocol, through Zed's agent panel | uses the agent's own sign-in |
+| Local agent | `grandmath-cli mcp`: GrandMath's read and check tools over standard input and output | uses the agent's own sign-in; the agent runs outside the app |
 
 `GM-AI-1` Keys live in the system keychain. They never enter settings files, logs, scenes or the webview.
 `GM-AI-2` Nothing is sent until the learner has set a key and asked a question. The first request to each provider shows what will be sent.
@@ -393,7 +402,7 @@ Three ideas carry the design.
 
 `GM-AGT-1` One loop in `gm_ai` serves every use case. A use case is data: instructions, allowed tools, output schema, limits and the check that ends it. Adding one must not add a loop.
 `GM-AGT-2` Every task ends in one of `done`, `partial`, `stopped`, `limit`, `refused` or `failed`, with the reason in words. A task that could not do what was asked must have a way to say so; the interface never forces an answer.
-`GM-AGT-3` The learner sees each step as it happens in **Jobs**, can stop it, and can read the whole exchange later. Stopping ends requests and Lean processes within 1 second.
+`GM-AGT-3` The learner sees each step as it happens in the Assistant, can stop it, and can read the whole exchange later. Stopping ends requests and Lean processes within 1 second.
 `GM-AGT-4` Limits are those of `GM-AI-3`. Input tokens, output tokens and elapsed time are shown while the task runs, and money where the provider's price is known. The loop stops early when the same error comes back three times.
 `GM-AGT-5` An agent never starts by itself: not on opening a file, not on a schedule, not on an update.
 `GM-AGT-6` Every feature except the writing itself works without a key. Search, templates, checks, hints written by people and reviews stay available offline.
@@ -497,7 +506,7 @@ Parameters are a list of names and JSON values, because strict schemas do not al
 `GM-AGT-25` After a failure the model receives the errors, the open goals and a short record of what was tried. The record is kept by code, as attempt, error class and position.
 `GM-AGT-26` An accepted proof is followed by an offer, not a wall of text: explain it, draw it with `T-proof`, or remove it and try by hand.
 `GM-AGT-27` A9 has exactly three answers. *False* needs a counterexample that Lean's kernel accepts as a proof of the negation. *Proved* needs the gate. Anything else is *Not settled*, with what was tried. A failed proof is not evidence that a statement is false.
-`GM-AGT-28` A12 keeps a graph of lemmas in `.grandmath/blueprints/`, drawn with the Atlas. Each lemma is open, proved or abandoned. Lemmas that passed the gate are kept and reused. Before starting it shows a limit for the whole job, and it pauses at each tenth of it. It can resume after the app was closed.
+`GM-AGT-28` A12 keeps a graph of lemmas in the folder `blueprints` of the app's data, because a library is never written to. The Assistant shows it as a list: each lemma's state, its idea, and the lemmas it builds on. Each lemma is open, proved or abandoned. Lemmas that passed the gate are kept and reused. Before starting it shows a limit for the whole job, and it pauses at each tenth of it. It can resume after the app was closed.
 
 **Statements: A8, A11**
 
@@ -554,7 +563,7 @@ rev = "9924a353b78b2920c20fdf585ae0e302d6206451"
 track = "main"            # branch to compare with, or "pinned"
 lean_root = "."
 index = ["comparator.json"]
-trust = "ask"             # ask | allow-build
+trust = "ask"             # version 1 always asks before a build
 
 [[repo]]
 id = "openai-math"
@@ -584,27 +593,26 @@ trust = "ask"
 
 ## 10. Compute: `gm_compute`
 
-| Backend | Route | Phase |
+| Backend | Route | State |
 |---|---|---|
-| CPU | `rayon`, always present | 1 |
-| Apple, NVIDIA, AMD, other GPUs | `cubecl`: Metal, CUDA, ROCm, Vulkan, WebGPU | 3 |
-| TPU and other accelerators | optional PJRT plug-in behind the `Backend` trait | 5, experimental |
+| Processor | `rayon`, always present | used everywhere, also in the browser on one thread |
+| Graphics card: Apple, NVIDIA, AMD, Intel | `wgpu`: Metal, Vulkan, DirectX 12 (D23) | used by the desktop app when it is faster |
+| TPU and other accelerators | PJRT | tried, not shipped (D24) |
 
 ```rust
 pub trait Backend: Send + Sync {
-    fn id(&self) -> BackendId;
-    fn supports(&self, kernel: Kernel) -> bool;
-    fn run(&self, job: &Job) -> Result<Output, BackendError>;
+    fn name(&self) -> &str;
+    fn run(&self, job: &Job) -> Result<Vec<i32>, ComputeError>;
 }
 ```
 
-Kernels: force and crossing reduction for layouts, field sampling for surfaces, embedding search. Drawing always uses the system GPU through GPUI.
+There is one kernel: a sum of waves at every place of a grid. It draws the surfaces and the curves of the zeta function. Layouts take a few milliseconds on the processor and stay there. Drawing always uses the system's graphics card through GPUI.
 
-`GM-CMP-1` Calibrate once per machine: fit fixed and per-item cost for each backend, store it, and dispatch to the cheapest.
-`GM-CMP-2` Any device error falls back to the CPU and is logged.
-`GM-CMP-3` Results that reach a scene are rounded to integers after a fixed chunking, so the picture does not depend on the device. Tests compare backends.
+`GM-CMP-1` Calibrate once per machine: fit fixed and per-item cost for each backend, store them in `devices.json` in the app's data folder, and dispatch to the cheapest. The app does this in the background, so the first picture does not wait. A graphics card that is only simulated on the processor is not used.
+`GM-CMP-2` Any device error falls back to the processor and is logged.
+`GM-CMP-3` Results are whole numbers computed with whole numbers, so they are equal on every device. Tests compare the backends bit by bit; CI does so with a simulated card.
 
-CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are early. Version 1 does not promise TPU support.
+`research/pjrt_experiment.py` runs the same sum through PJRT. Bits are equal in all four sizes, and it took 2 to 9 times as long as the processor backend on the same machine. Nothing here was measured on a TPU.
 
 ## 11. Performance, safety, accessibility
 
@@ -616,7 +624,7 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 | `GM-PERF-4` | Cold start ≤ 1.5 s, no more than 1.2 × Zed of the same commit | script |
 | `GM-PERF-5` | Atlas opens either pilot in ≤ 1 s once indexed, ≤ 1.5 GB memory | script |
 | `GM-SEC-1` | Repository builds, AI output and webview content are untrusted | sections 6.2, 7.2, 8 |
-| `GM-SEC-2` | `cargo deny` and `npm audit` run in CI; lockfiles are committed | CI |
+| `GM-SEC-2` | `cargo deny` and `npm audit` run in CI, for the app the check of known faults (`desktop/deny.toml`); lockfiles are committed | CI |
 | `GM-A11Y-1` | Every stage works by keyboard, has `alt` text and a transcript from `steps` | test |
 | `GM-A11Y-2` | With reduced motion set, steps change without tweening | test |
 | `GM-A11Y-3` | Colour never carries meaning alone; text contrast is at least 4.5:1 | test |
@@ -633,7 +641,7 @@ Targets are goals until their gate passes. Measured numbers are in `research/dat
 
 **Pilot path A, towards `gln`:** greatest common divisors → modular arithmetic → matrices as motions → groups → GL₂ over a small field → representations and characters → the p-adic numbers → L-functions → modular forms → what reciprocity for GL(n) says.
 
-**Pilot path B, towards the plane-colouring result in `openai/math`:** graphs → colourings → unit-distance graphs → the Moser spindle needs four colours → hexagons show seven are enough → what the repository claims about seven, and how its finite checks work.
+**Pilot path B, towards the plane-colouring result in `openai/math`:** graphs → colourings → unit-distance graphs → the Moser spindle needs four colours → hexagons show seven are enough → what the repository claims about seven.
 
 **Path C, towards the Riemann hypothesis:** section 12.1.
 
@@ -694,7 +702,7 @@ C1 to C4 are played together in `spec/examples/riemann-squeeze.scene.json`, whic
 | **1 First stage**, 4 weeks | `gm_native`, `gm_panel`, timeline controls, Euclid scene, brand | **G1:** the Euclid scene plays, scrubs and opens its anchor; `GM-PERF-1` and `GM-PERF-2` pass |
 | **2 Lean route**, 5 weeks | Lean language support, `gm_repos`, `gm_index`, `gm_extract`, Atlas, `T-statement`, `T-proof`, `T-recursion` | **G2:** all three repositories index within limits; a declaration in `Init` and one in each repository open as scenes; an interrupted update leaves the old revision working |
 | **3 React, AI, devices**, 5 weeks | `packages/stage`, `gm_web_host`, Nivo, Studio, `gm_ai`, `gm_verify`, GPU backend | **G3:** both renderers match the golden files; the gate rejects a wrong statement, a `sorry` and a forbidden axiom; removing the GPU changes speed only |
-| **4 Rust route and learning**, 5 weeks | `gm_rust2lean`, paths A and B, reviews, infoview widgets, scene editor | **G4:** a Rust function becomes a Lean proof and a scene; five learners finish one path and their feedback is recorded |
+| **4 Rust route and learning**, 5 weeks | `gm_rust2lean`, paths A and B, reviews, scene editor | **G4:** a Rust function becomes a Lean proof and a scene; five learners finish one path and their feedback is recorded |
 | **5 Release**, 4 weeks | Windows and Linux, signing, updater of our own, accessibility audit, PJRT experiment | **G5:** every **must** here has a passing test; signed builds install on three systems |
 
 ### 13.1 First issues for phase 0
@@ -713,7 +721,7 @@ C1 to C4 are played together in `spec/examples/riemann-squeeze.scene.json`, whic
 | There is no sandbox for Lean on Windows yet, and Apple calls `sandbox-exec` deprecated although it still works | On Windows the tools that compile a model's code stay off. On macOS, check each new system before release |
 | A Lean statement can compile and say something else than was meant | The learner compares the two and decides (`GM-AGT-29`) |
 | Zed's crates are not published as a stable library | Pin; two-weekly bump; G0 fallback. Theorem `overlay_conflict_free` covers text conflicts only, not interface changes |
-| The overlay has not been built on Windows | Phase 5; the macOS and Linux builds run in CI from phase 0 |
+| Nobody has used the app on Windows yet | CI builds the package and opens the packed app there. Lean tools of the assistant stay off |
 | Webview stacking and keyboard focus | Native stage is the default; React stage is optional inside the IDE |
 | Aeneas and the pilots need different Lean versions | Separate processes, JSON between them |
 | The claims of these repositories are new, and we found no completed review of them | Status labels; scenes say whose claim it is, and who has checked what (`GM-RH-1`, `GM-RH-2`) |

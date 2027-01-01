@@ -65,6 +65,9 @@ jobs:
       - name: Play the lessons (gate G1)
         if: runner.os == 'Linux'
         run: python3 check_lessons.py target/debug/grandmath --pictures lessons
+      - name: Use the editor around code by keyboard
+        if: runner.os == 'Linux'
+        run: python3 check_editor.py target/debug/grandmath --pictures lessons
       - name: Read the window as a screen reader does (GM-A11Y-4)
         if: runner.os == 'Linux'
         run: |

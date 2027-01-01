@@ -276,7 +276,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -287,7 +287,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -711,6 +711,32 @@ dependencies = [
  "atspi-common",
  "serde",
  "zbus 5.19.3",
+]
+
+[[package]]
+name = "auto_update"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "client",
+ "db",
+ "futures-lite",
+ "gpui",
+ "gpui_http_client",
+ "log",
+ "paths",
+ "release_channel",
+ "semver",
+ "serde",
+ "serde_json",
+ "settings",
+ "smol",
+ "tempfile",
+ "util",
+ "which",
+ "workspace",
+ "zed_actions",
 ]
 
 [[package]]
@@ -1210,6 +1236,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "channel"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "client",
+ "clock",
+ "collections",
+ "futures",
+ "gpui",
+ "language",
+ "log",
+ "postage",
+ "release_channel",
+ "rpc",
+ "settings",
+ "text",
+ "util",
+]
+
+[[package]]
 name = "chardetng"
 version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1510,6 +1557,43 @@ checksum = "f849b92c694fe237ecd8fafd1ba0df7ae0d45c1df6daeb7f68ed4220d51640bd"
 dependencies = [
  "nix",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "command_palette"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "client",
+ "command_palette_hooks",
+ "db",
+ "fuzzy_nucleo",
+ "gpui",
+ "log",
+ "menu",
+ "picker",
+ "postage",
+ "serde",
+ "settings",
+ "telemetry",
+ "theme",
+ "time",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
+]
+
+[[package]]
+name = "command_palette_hooks"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "collections",
+ "derive_more",
+ "gpui",
+ "workspace",
 ]
 
 [[package]]
@@ -2283,6 +2367,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "diagnostics"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "collections",
+ "ctor",
+ "editor",
+ "futures-lite",
+ "gpui",
+ "indoc",
+ "itertools 0.14.0",
+ "language",
+ "log",
+ "lsp",
+ "markdown",
+ "project",
+ "rand 0.9.4",
+ "serde_json",
+ "settings",
+ "text",
+ "theme",
+ "theme_settings",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
+]
+
+[[package]]
 name = "diffy"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2341,7 +2455,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2759,7 +2873,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2947,6 +3061,35 @@ dependencies = [
  "chardetng",
  "encoding_rs",
  "futures-lite",
+]
+
+[[package]]
+name = "file_finder"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "channel",
+ "client",
+ "collections",
+ "editor",
+ "file_icons",
+ "futures",
+ "fuzzy",
+ "fuzzy_nucleo",
+ "gpui",
+ "language",
+ "menu",
+ "open_path_prompt",
+ "picker",
+ "picker_preview",
+ "project",
+ "settings",
+ "theme",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
 ]
 
 [[package]]
@@ -3515,6 +3658,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "git_ui_core"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "askpass",
+ "buffer_diff",
+ "collections",
+ "db",
+ "editor",
+ "fs",
+ "futures",
+ "fuzzy",
+ "git",
+ "gpui",
+ "language",
+ "log",
+ "menu",
+ "notifications",
+ "picker",
+ "project",
+ "proto",
+ "rand 0.9.4",
+ "remote",
+ "remote_connection",
+ "serde",
+ "serde_json",
+ "settings",
+ "terminal",
+ "ui",
+ "util",
+ "watch",
+ "workspace",
+ "zed_actions",
+ "zeroize",
+ "ztracing",
+]
+
+[[package]]
 name = "github_releases"
 version = "0.1.0"
 source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
@@ -3849,6 +4031,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "go_to_line"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "editor",
+ "gpui",
+ "language",
+ "menu",
+ "multi_buffer",
+ "settings",
+ "text",
+ "theme",
+ "ui",
+ "util",
+ "workspace",
+]
+
+[[package]]
 name = "gpu-allocator"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3859,7 +4059,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows 0.62.2",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -4354,12 +4554,16 @@ dependencies = [
  "anyhow",
  "assets",
  "client",
+ "command_palette",
  "db",
+ "diagnostics",
  "editor",
  "embed-resource",
+ "file_finder",
  "fs",
  "futures",
  "gm_panel",
+ "go_to_line",
  "gpui",
  "gpui_http_client",
  "gpui_platform",
@@ -4368,12 +4572,16 @@ dependencies = [
  "languages",
  "log",
  "open_path_prompt",
+ "outline",
  "paths",
  "project",
+ "project_panel",
  "release_channel",
  "reqwest_client",
+ "search",
  "session",
  "settings",
+ "terminal_view",
  "theme",
  "theme_settings",
  "ui_prompt",
@@ -4757,7 +4965,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -5135,7 +5343,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6027,6 +6235,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "markdown_preview"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "db",
+ "editor",
+ "gpui",
+ "language",
+ "log",
+ "markdown",
+ "project",
+ "settings",
+ "theme",
+ "theme_settings",
+ "ui",
+ "urlencoding",
+ "util",
+ "workspace",
+ "zed_actions",
+]
+
+[[package]]
 name = "markup5ever"
 version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6645,7 +6876,7 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "536bfad37a309d62069485248eeaba1e8d9853aaf951caaeaed0585a95346f08"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6874,6 +7105,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 
 [[package]]
+name = "notifications"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "client",
+ "component",
+ "futures-lite",
+ "gpui",
+ "gpui_sum_tree",
+ "rpc",
+ "time",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
+]
+
+[[package]]
 name = "notify"
 version = "9.0.0-rc.4"
 source = "git+https://github.com/zed-industries/notify?rev=d842f16b2716bd60f09caf3ae3a894237ab38f54#d842f16b2716bd60f09caf3ae3a894237ab38f54"
@@ -6929,7 +7179,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7595,6 +7845,25 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "outline"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "editor",
+ "fuzzy_nucleo",
+ "gpui",
+ "language",
+ "picker",
+ "picker_preview",
+ "settings",
+ "theme",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
 ]
 
 [[package]]
@@ -8357,6 +8626,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "picker_preview"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "editor",
+ "gpui",
+ "language",
+ "multi_buffer",
+ "picker",
+ "project",
+ "rope",
+ "settings",
+ "ui",
+ "util",
+]
+
+[[package]]
 name = "pico-args"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8773,6 +9059,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "project_panel"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "client",
+ "collections",
+ "editor",
+ "file_icons",
+ "fs",
+ "futures",
+ "git",
+ "git_ui_core",
+ "gpui",
+ "itertools 0.14.0",
+ "language",
+ "log",
+ "markdown",
+ "markdown_preview",
+ "menu",
+ "notifications",
+ "project",
+ "rayon",
+ "schemars",
+ "serde",
+ "serde_json",
+ "settings",
+ "smallvec",
+ "svg_preview",
+ "telemetry",
+ "theme",
+ "theme_settings",
+ "ui",
+ "util",
+ "workspace",
+ "worktree",
+ "zed_actions",
+]
+
+[[package]]
 name = "proptest"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8822,7 +9148,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03da047801ff44bb6a4d407d4860c05fd70bb81714e6b2f3812603d5b145b042"
 dependencies = [
  "heck",
- "itertools 0.13.0",
+ "itertools 0.14.0",
  "log",
  "multimap",
  "petgraph",
@@ -8839,7 +9165,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b570b25f7617e43d59005d0990ccb79e950a423952cea19671b7a876da390adf"
 dependencies = [
  "anyhow",
- "itertools 0.13.0",
+ "itertools 0.14.0",
  "proc-macro2",
  "quote",
  "syn 2.0.117",
@@ -9074,7 +9400,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.59.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -9526,6 +9852,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "remote_connection"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "anyhow",
+ "askpass",
+ "auto_update",
+ "futures",
+ "gpui",
+ "log",
+ "markdown",
+ "menu",
+ "release_channel",
+ "remote",
+ "semver",
+ "settings",
+ "theme_settings",
+ "ui",
+ "ui_input",
+ "workspace",
+]
+
+[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9792,7 +10141,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9871,7 +10220,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9983,6 +10332,44 @@ name = "seahash"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
+
+[[package]]
+name = "search"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "any_vec",
+ "anyhow",
+ "bitflags 2.13.2",
+ "collections",
+ "db",
+ "editor",
+ "file_icons",
+ "fs",
+ "futures",
+ "gpui",
+ "itertools 0.14.0",
+ "language",
+ "log",
+ "menu",
+ "multi_buffer",
+ "picker",
+ "picker_preview",
+ "project",
+ "regex",
+ "serde_json",
+ "settings",
+ "smol",
+ "text",
+ "theme",
+ "theme_settings",
+ "tracing",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
+ "ztracing",
+]
 
 [[package]]
 name = "secret-service"
@@ -10566,7 +10953,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10661,7 +11048,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "psm",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10864,6 +11251,21 @@ dependencies = [
  "serde_core",
  "sval",
  "sval_nested",
+]
+
+[[package]]
+name = "svg_preview"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "file_icons",
+ "gpui",
+ "language",
+ "multi_buffer",
+ "project",
+ "ui",
+ "workspace",
+ "zed_actions",
 ]
 
 [[package]]
@@ -11094,7 +11496,7 @@ dependencies = [
  "getrandom 0.4.1",
  "once_cell",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -11147,6 +11549,43 @@ dependencies = [
  "util",
  "vte",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "terminal_view"
+version = "0.1.0"
+source = "git+https://github.com/zed-industries/zed?rev=a83ce67129ca2ba66addf5f5707cd2aa775f9f5b#a83ce67129ca2ba66addf5f5707cd2aa775f9f5b"
+dependencies = [
+ "agent_settings",
+ "anyhow",
+ "async-recursion",
+ "breadcrumbs",
+ "collections",
+ "db",
+ "dirs 6.0.0",
+ "editor",
+ "futures",
+ "gpui",
+ "itertools 0.14.0",
+ "language",
+ "log",
+ "menu",
+ "project",
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
+ "settings",
+ "shellexpand",
+ "shlex",
+ "task",
+ "terminal",
+ "theme",
+ "theme_settings",
+ "ui",
+ "util",
+ "workspace",
+ "zed_actions",
 ]
 
 [[package]]
@@ -13203,7 +13642,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -14664,7 +15103,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.60.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
 ]
