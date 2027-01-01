@@ -30,6 +30,7 @@ cd desktop && python3 check_window.py target/debug/grandmath
 cd desktop && python3 check_lessons.py target/debug/grandmath      # Linux: Xvfb, xdotool, ImageMagick
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
 cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
+cd desktop && dbus-run-session -- /usr/bin/python3 check_screen_reader.py target/debug/grandmath  # needs at-spi2-core, python3-gi, gir1.2-atspi-2.0
 cd desktop && python3 check_rust.py target/debug/grandmath         # Rust to Lean, in the window
 cd desktop && python3 package.py target/release/grandmath packed GrandMath-linux-x86_64 && python3 check_update.py packed/GrandMath-linux-x86_64.tar.gz
 python3 spec/rust_to_lean.py target/debug/grandmath-cli <tools folder> [--lean]  # downloads Charon and Aeneas
@@ -39,7 +40,7 @@ cd desktop && cargo bench -p gm_native --bench frame                # opens a wi
 
 # React
 npm ci && npm run typecheck && npm test && npm run build
-node apps/studio/test/editor.e2e.mjs apps/studio/dist      # needs Playwright
+node apps/studio/test/editor.e2e.mjs apps/studio/dist      # needs Playwright, as do hosted.e2e.mjs and a11y.e2e.mjs
 ```
 
 Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100.0.

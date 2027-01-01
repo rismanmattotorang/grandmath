@@ -11,9 +11,10 @@ use gm_explore::{Exploration, ExploreError, Setting};
 use gm_learn::{Grade, Topic};
 use gm_scene::Scene;
 use gpui::{
-    AnyElement, Bounds, Context, DispatchPhase, Entity, EventEmitter, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollHandle, SharedString,
-    Subscription, Task, WeakEntity, Window, canvas, fill, point, px, size,
+    AccessibleAction, AnyElement, Bounds, Context, DispatchPhase, Entity, EventEmitter,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Render, Role, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, fill,
+    point, px, size,
 };
 use ui::{Divider, Tooltip, prelude::*};
 use ui_input::InputField;
@@ -22,6 +23,7 @@ use workspace::Workspace;
 use crate::assistant::{self, Ask, News, Part, Place, prose};
 use crate::exercise::{self, Outcome};
 use crate::learner::Learner;
+use crate::reach::{self, Label};
 
 /// The number changed, and this is the lesson now.
 pub(crate) struct Changed(pub Arc<Scene>);
@@ -170,6 +172,20 @@ impl Study {
             .ok();
         });
         cx.notify();
+    }
+
+    /// What a screen reader does to a slider.
+    fn stepper(
+        &self,
+        at: usize,
+        up: bool,
+        cx: &mut Context<Self>,
+    ) -> impl FnMut(Option<&gpui::accesskit::ActionData>, &mut Window, &mut App) + 'static + use<>
+    {
+        let this = cx.entity().downgrade();
+        move |_, _, cx| {
+            this.update(cx, |this, cx| this.step(at, up, cx)).ok();
+        }
     }
 
     fn step(&mut self, at: usize, up: bool, cx: &mut Context<Self>) {
@@ -416,10 +432,9 @@ impl Study {
 
     fn slider(&self, at: usize, setting: &Setting, cx: &mut Context<Self>) -> AnyElement {
         let button = |name: &'static str, icon, hint: &'static str, up: bool| {
-            IconButton::new((name, at), icon)
+            reach::icon_button((name, at), icon, hint)
                 .icon_size(IconSize::XSmall)
                 .disabled(setting.value == if up { setting.max } else { setting.min })
-                .tooltip(Tooltip::text(hint))
                 .on_click(cx.listener(move |this, _, _, cx| this.step(at, up, cx)))
         };
         let less = button("less", IconName::Dash, "Less", false);
@@ -451,7 +466,7 @@ impl Study {
         let (min, max) = (setting.min, setting.max);
         let position = share(setting.value, min, max);
         let colors = cx.theme().colors();
-        let (groove, filled) = (colors.border, colors.text_accent);
+        let (groove, filled, ring) = (colors.border, colors.text_accent, colors.border_focused);
         let this = cx.entity().downgrade();
         let value_at = move |x: Pixels, bounds: Bounds<Pixels>| {
             let share = ((x - bounds.left()) / bounds.size.width).clamp(0., 1.);
@@ -513,7 +528,34 @@ impl Study {
             },
         )
         .size_full();
-        div().h(px(20.)).flex_1().cursor_pointer().child(bar)
+        div()
+            .id(("track", at))
+            .role(Role::Slider)
+            .aria_label(setting.label.clone())
+            .aria_min_numeric_value(f64::from(min))
+            .aria_max_numeric_value(f64::from(max))
+            .aria_numeric_value(f64::from(setting.value))
+            .aria_value(setting.text.clone())
+            .on_a11y_action(AccessibleAction::Increment, self.stepper(at, true, cx))
+            .on_a11y_action(AccessibleAction::Decrement, self.stepper(at, false, cx))
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                let up = match event.keystroke.key.as_str() {
+                    "right" | "up" => true,
+                    "left" | "down" => false,
+                    _ => return,
+                };
+                this.step(at, up, cx);
+                cx.stop_propagation();
+            }))
+            .tab_index(0)
+            .rounded_sm()
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(ring))
+            .h(px(20.))
+            .flex_1()
+            .cursor_pointer()
+            .child(bar)
     }
 
     fn question(&self, topic: &Topic, cx: &mut Context<Self>) -> AnyElement {
@@ -660,14 +702,14 @@ fn quiet(text: impl Into<SharedString>) -> Label {
 }
 
 fn button(id: &'static str, label: &'static str) -> Button {
-    Button::new(id, label)
+    reach::button(id, label)
         .style(ButtonStyle::Outlined)
         .label_size(LabelSize::Small)
 }
 
 pub(crate) fn code(text: &str, cx: &App) -> AnyElement {
     let colors = cx.theme().colors();
-    div()
+    let drawn = div()
         .p_2()
         .rounded_md()
         .border_1()
@@ -675,8 +717,8 @@ pub(crate) fn code(text: &str, cx: &App) -> AnyElement {
         .bg(colors.editor_background)
         .text_size(px(12.))
         .font_buffer(cx)
-        .child(SharedString::from(text.to_owned()))
-        .into_any_element()
+        .child(SharedString::from(text.to_owned()));
+    reach::said(text.to_owned(), drawn)
 }
 
 impl Render for Study {

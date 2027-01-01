@@ -633,6 +633,8 @@ CubeCL does not list TPUs among its platforms, and the PJRT crates for Rust are 
 | `GM-A11Y-1` | Every stage works by keyboard, has `alt` text and a transcript from `steps` | test |
 | `GM-A11Y-2` | With reduced motion set, steps change without tweening | test |
 | `GM-A11Y-3` | Colour never carries meaning alone; text contrast is at least 4.5:1 | test |
+| `GM-A11Y-4` | In the app, Tab reaches every control of our panels and Enter presses it. Controls, pictures and texts have names for a screen reader, which says each new step when the animation stands still | `gm_panel` tests, `check_lessons.py`, `check_screen_reader.py` (Linux, AT-SPI) |
+| `GM-A11Y-5` | axe-core finds no violation on any kind of page in Studio | `apps/studio/test/a11y.e2e.mjs` |
 
 Targets are goals until their gate passes. Measured numbers are in `research/data/`.
 

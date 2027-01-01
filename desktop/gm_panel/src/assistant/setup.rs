@@ -12,6 +12,8 @@ use gpui::{App, Context, Entity, SharedString, Task, WeakEntity, Window};
 use ui::{Divider, prelude::*};
 use ui_input::InputField;
 
+use crate::reach::{self, Label};
+
 /// Shared with `grandmath-cli ai`.
 fn settings_file() -> PathBuf {
     paths::config_dir().join("ai.json")
@@ -275,7 +277,7 @@ impl Render for Setup {
         let notice = chosen.notice(&self.settings);
         let quiet = |text: String| Label::new(text).size(LabelSize::Small).color(Color::Muted);
         let providers = ProviderId::ALL.map(|provider| {
-            Button::new(provider.name(), provider.label())
+            reach::button(provider.name(), provider.label())
                 .style(ButtonStyle::Outlined)
                 .label_size(LabelSize::Small)
                 .toggle_state(provider == chosen)
@@ -292,7 +294,7 @@ impl Render for Setup {
                 Effort::Medium => "Medium",
                 Effort::High => "High",
             };
-            Button::new(label, label)
+            reach::button(label, label)
                 .style(ButtonStyle::Outlined)
                 .label_size(LabelSize::Small)
                 .toggle_state(effort == self.settings.effort)
@@ -343,11 +345,11 @@ impl Render for Setup {
                     .flex_wrap()
                     .gap_2()
                     .child(
-                        Button::new("accept", "Accept and save")
+                        reach::button("accept", "Accept and save")
                             .style(ButtonStyle::Tinted(ui::TintColor::Accent))
                             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
                     )
-                    .child(Button::new("back", "Not now").on_click(cx.listener(
+                    .child(reach::button("back", "Not now").on_click(cx.listener(
                         |this, _, _, cx| {
                             this.panel
                                 .update(cx, |panel, cx| panel.close_setup(cx))
@@ -356,7 +358,7 @@ impl Render for Setup {
                     )))
                     .when(self.has_key == Some(true), |row| {
                         row.child(
-                            Button::new("forget", "Forget the key").on_click(
+                            reach::button("forget", "Forget the key").on_click(
                                 cx.listener(|this, _, window, cx| this.forget(window, cx)),
                             ),
                         )

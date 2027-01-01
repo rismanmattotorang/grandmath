@@ -157,7 +157,8 @@ export function Editor({ scene: first, dark, onDone }: { scene: Scene; dark: boo
   };
 
   return (
-    <div className="editor" onKeyDown={onKeyDown}>
+    <main className="editor" onKeyDown={onKeyDown}>
+      <h1 className="unseen">Edit {scene.title}</h1>
       <div className="tools" role="toolbar" aria-label="Edit">
         <span>Add</span>
         <button type="button" onClick={() => add("rect")}>Rectangle</button>
@@ -239,7 +240,7 @@ export function Editor({ scene: first, dark, onDone }: { scene: Scene; dark: boo
         <Steps scene={scene} tick={tick} onSeek={setTick} onChange={apply} />
       </aside>
       <Time scene={scene} tick={tick} chosen={chosen} onSeek={setTick} />
-    </div>
+    </main>
   );
 }
 
@@ -313,7 +314,7 @@ function Properties({ scene, node, tick, onChange, onRemove }: { scene: Scene; n
   const { text, size } = node;
   return (
     <section aria-label={nameOf(node)}>
-      <h3>{nameOf(node)}</h3>
+      <h2>{nameOf(node)}</h2>
       {text !== undefined && (
         <Line tall title={node.kind === "math" ? "Formula in TeX" : "Words"}>
           {(id) => (
@@ -386,7 +387,7 @@ function Steps({ scene, tick, onSeek, onChange }: { scene: Scene; tick: number; 
   const more = edit.addStep(scene, tick);
   return (
     <section aria-label="Steps">
-      <h3>Step {at + 1} of {scene.steps.length}</h3>
+      <h2>Step {at + 1} of {scene.steps.length}</h2>
       {step && (
         <>
           <Line tall title="Title">
@@ -412,7 +413,7 @@ function Steps({ scene, tick, onSeek, onChange }: { scene: Scene; tick: number; 
         <button type="button" disabled={!more} title="Go to a moment without a step first" onClick={() => onChange(more)}>New step here</button>
         <button type="button" disabled={at === 0} onClick={() => onChange(edit.removeStep(scene, at))}>Delete</button>
       </div>
-      <h3>Scene</h3>
+      <h2>Scene</h2>
       <Line tall title="Title">
         {(id) => (
         <Field id={id} value={scene.title} lines={1} onCommit={(title) => onChange({ ...scene, title })} />

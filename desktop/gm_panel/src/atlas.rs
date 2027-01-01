@@ -20,6 +20,7 @@ use workspace::{OpenPathPromptMode, Workspace};
 use crate::catalog::{Shelf, State};
 use crate::learner::Learner;
 use crate::library::{LibraryView, Wish};
+use crate::reach::{self, Label};
 use crate::study::Subject;
 use crate::{
     AddRepository, AttachFolder, Catalog, LESSONS, MapView, Opening, Stage, ToggleAtlas,
@@ -316,7 +317,8 @@ impl Panel for Atlas {
 }
 
 impl Render for Atlas {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::reach::stay_in_tree(window, cx);
         let content = match &self.library {
             Some((library, _)) => library.clone().into_any_element(),
             None => match self.path.clone() {
@@ -327,7 +329,11 @@ impl Render for Atlas {
         div()
             .key_context(CONTEXT)
             .track_focus(&self.focus_handle)
-            .on_action(cx.listener(Self::confirm))
+            .on_action(cx.listener(|this, action: &menu::Confirm, window, cx| {
+                if !crate::reach::meant_for_control(&this.focus_handle, window, cx) {
+                    this.confirm(action, window, cx);
+                }
+            }))
             .on_action(cx.listener(Self::cancel))
             .on_action(cx.listener(|this, _: &menu::SelectNext, _, cx| this.step(true, cx)))
             .on_action(cx.listener(|this, _: &menu::SelectPrevious, _, cx| this.step(false, cx)))
@@ -369,7 +375,7 @@ impl Atlas {
             .overflow_y_scroll()
             .p_3()
             .gap_3()
-            .child(Headline::new("Atlas").size(HeadlineSize::Small))
+            .child(reach::headline("Atlas", HeadlineSize::Small))
             .children(
                 self.learner
                     .read(cx)
@@ -398,7 +404,7 @@ impl Atlas {
                     .justify_between()
                     .child(heading(concat!("GrandMath ", env!("CARGO_PKG_VERSION"))))
                     .child(
-                        Button::new("check-for-updates", "Check for updates")
+                        reach::button("check-for-updates", "Check for updates")
                             .label_size(LabelSize::Small)
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(crate::CheckForUpdates), cx);
@@ -429,7 +435,7 @@ impl Atlas {
                 .justify_between()
                 .child(Label::new(text).color(Color::Accent))
                 .child(
-                    Button::new("review", "Review")
+                    reach::button("review", "Review")
                         .style(ButtonStyle::Filled)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.study(first, window, cx);
@@ -451,7 +457,7 @@ impl Atlas {
             .iter()
             .filter(|topic| learned.contains(&topic.id));
         let progress = format!("{} of {} learned", known.count(), path.topics.len());
-        card(("path", at), cx)
+        card(("path", at), format!("{}. {progress}", path.title), cx)
             .child(Label::new(path.title.clone()))
             .child(
                 Label::new(path.summary.clone())
@@ -513,12 +519,21 @@ impl Atlas {
                 } else {
                     format!("Builds on: {}", needs.join(", "))
                 };
-                ListItem::new(("topic", at))
+                let name = match says {
+                    "" => format!("{title}. {hint}"),
+                    says => format!("{title}. {says}. {hint}"),
+                };
+                let item = ListItem::new(("topic", at))
                     .spacing(ListItemSpacing::Sparse)
                     .start_slot(Icon::new(icon).size(IconSize::Small).color(color))
                     .child(Label::new(title).size(LabelSize::Small).truncate())
                     .end_slot(Label::new(says).size(LabelSize::XSmall).color(color))
-                    .tooltip(Tooltip::text(hint))
+                    .tooltip(Tooltip::text(hint));
+                reach::pressed(("open-topic", at), name, cx)
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .child(item)
                     .on_click(cx.listener(move |this, _, window, cx| this.study(topic, window, cx)))
                     .into_any_element()
             })
@@ -538,8 +553,7 @@ impl Atlas {
                     .items_start()
                     .gap_1()
                     .child(
-                        IconButton::new("leave-path", IconName::ArrowLeft)
-                            .tooltip(Tooltip::text("Back to the Atlas"))
+                        reach::icon_button("leave-path", IconName::ArrowLeft, "Back to the Atlas")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.path = None;
                                 cx.notify();
@@ -549,7 +563,7 @@ impl Atlas {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Headline::new(path.title.clone()).size(HeadlineSize::Small)),
+                            .child(reach::headline(path.title.clone(), HeadlineSize::Small)),
                     ),
             )
             .child(
@@ -583,13 +597,13 @@ impl Atlas {
                     h_flex()
                         .gap_2()
                         .child(
-                            Button::new("add-address", "Add")
+                            reach::button("add-address", "Add")
                                 .style(ButtonStyle::Filled)
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.confirm(&menu::Confirm, window, cx);
                                 })),
                         )
-                        .child(Button::new("no-address", "Cancel").on_click(cx.listener(
+                        .child(reach::button("no-address", "Cancel").on_click(cx.listener(
                             |this, _, window, cx| this.cancel(&menu::Cancel, window, cx),
                         ))),
                 )
@@ -598,7 +612,7 @@ impl Atlas {
         h_flex()
             .gap_2()
             .child(
-                Button::new("add", "Add repository")
+                reach::button("add", "Add repository")
                     .style(ButtonStyle::Outlined)
                     .tooltip(Tooltip::for_action_title(
                         "Add by its address",
@@ -607,7 +621,7 @@ impl Atlas {
                     .on_click(cx.listener(|this, _, window, cx| this.ask_for_address(window, cx))),
             )
             .child(
-                Button::new("attach", "Attach folder")
+                reach::button("attach", "Attach folder")
                     .style(ButtonStyle::Outlined)
                     .tooltip(Tooltip::text("Use a folder of yours. It is only read."))
                     .on_click(|_, window, cx| {
@@ -648,7 +662,7 @@ impl Atlas {
         };
         let is_ready = matches!(state, State::Ready { .. });
         let button = |name: &'static str, label: &'static str| {
-            Button::new((name, at), label)
+            reach::button((name, at), label)
                 .style(ButtonStyle::Outlined)
                 .label_size(LabelSize::Small)
         };
@@ -691,9 +705,8 @@ impl Atlas {
         };
         let look = (is_ready && repository.track != Track::Pinned).then(|| {
             let id = id.clone();
-            IconButton::new(("look", at), IconName::RotateCw)
+            reach::icon_button(("look", at), IconName::RotateCw, "Look for a newer version")
                 .icon_size(IconSize::XSmall)
-                .tooltip(Tooltip::text("Look for a newer version"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.catalog
@@ -702,9 +715,8 @@ impl Atlas {
         });
         let remove = {
             let repository = repository.clone();
-            IconButton::new(("remove", at), IconName::Trash)
+            reach::icon_button(("remove", at), IconName::Trash, "Remove")
                 .icon_size(IconSize::XSmall)
-                .tooltip(Tooltip::text("Remove"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.ask_to_remove(&repository, window, cx);
@@ -758,56 +770,64 @@ impl Atlas {
             scene.steps.len(),
             scene.duration.div_euclid(1000)
         );
-        card(("open-lesson", index), cx)
-            .child(Label::new(scene.title.clone()))
-            .children(scene.summary.clone().map(|summary| {
-                Label::new(summary)
-                    .color(Color::Muted)
-                    .size(LabelSize::Small)
-            }))
-            .child(
-                h_flex()
-                    .pt_1()
-                    .gap_2()
-                    .child(
-                        Icon::new(IconName::PlayFilled)
-                            .size(IconSize::XSmall)
-                            .color(Color::Accent),
-                    )
-                    .child(
-                        Label::new(length)
-                            .size(LabelSize::Small)
-                            .color(Color::Accent),
-                    ),
-            )
-            .child(
-                Label::new(scene.source.status.label())
-                    .color(Color::Muted)
-                    .size(LabelSize::XSmall),
-            )
-            .on_click(move |_, window, cx| {
-                workspace
-                    .update(cx, |workspace, cx| {
-                        Stage::open(workspace, opened.clone(), Opening::Playing, window, cx);
-                    })
-                    .ok();
-            })
+        card(
+            ("open-lesson", index),
+            format!("{}. {length}", scene.title),
+            cx,
+        )
+        .child(Label::new(scene.title.clone()))
+        .children(scene.summary.clone().map(|summary| {
+            Label::new(summary)
+                .color(Color::Muted)
+                .size(LabelSize::Small)
+        }))
+        .child(
+            h_flex()
+                .pt_1()
+                .gap_2()
+                .child(
+                    Icon::new(IconName::PlayFilled)
+                        .size(IconSize::XSmall)
+                        .color(Color::Accent),
+                )
+                .child(
+                    Label::new(length)
+                        .size(LabelSize::Small)
+                        .color(Color::Accent),
+                ),
+        )
+        .child(
+            Label::new(scene.source.status.label())
+                .color(Color::Muted)
+                .size(LabelSize::XSmall),
+        )
+        .on_click(move |_, window, cx| {
+            workspace
+                .update(cx, |workspace, cx| {
+                    Stage::open(workspace, opened.clone(), Opening::Playing, window, cx);
+                })
+                .ok();
+        })
     }
 }
 
 /// A box that can be clicked.
-fn card(id: impl Into<gpui::ElementId>, cx: &App) -> gpui::Stateful<Div> {
+fn card(
+    id: impl Into<gpui::ElementId>,
+    name: impl Into<SharedString>,
+    cx: &App,
+) -> gpui::Stateful<Div> {
     let colors = cx.theme().colors();
     let focused = colors.border_focused;
-    v_flex()
-        .id(id)
+    reach::pressed(id, name, cx)
+        .flex()
+        .flex_col()
         .p_3()
         .gap_1()
         .rounded_md()
         .border_1()
         .border_color(colors.border)
         .bg(colors.editor_background)
-        .cursor_pointer()
         .hover(move |card| card.border_color(focused))
 }
 

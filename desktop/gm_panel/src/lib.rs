@@ -11,6 +11,7 @@ mod learner;
 mod library;
 mod map;
 mod playhead;
+mod reach;
 mod rust;
 mod stage;
 mod study;
@@ -73,7 +74,8 @@ pub(crate) const LESSONS: [&[u8]; 2] = [
 
 /// Registers GrandMath's actions with every workspace that opens.
 pub fn init(cx: &mut App) {
-    cx.observe_new(|workspace: &mut Workspace, _, _| {
+    cx.observe_new(|workspace: &mut Workspace, _, cx| {
+        reach::register(workspace, cx);
         workspace.register_action(|workspace, _: &ToggleAtlas, window, cx| {
             workspace.toggle_panel_focus::<Atlas>(window, cx);
         });
@@ -114,6 +116,7 @@ pub fn init(cx: &mut App) {
     })
     .detach();
     update::tidy(cx);
+    reach::bind_keys(cx);
     atlas::bind_keys(cx);
     stage::bind_keys(cx);
     map::bind_keys(cx);

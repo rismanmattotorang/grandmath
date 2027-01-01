@@ -48,6 +48,7 @@ util.workspace = true
 workspace.workspace = true
 
 [dev-dependencies]
+theme.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 
 [lints]

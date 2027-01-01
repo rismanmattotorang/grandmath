@@ -6,16 +6,18 @@ use std::time::Duration;
 use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::{Scene, Step};
 use gpui::{
-    AnyElement, App, Bounds, Context, DispatchPhase, Entity, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    SharedString, Subscription, WeakEntity, Window, canvas, fill, point, px, relative, size,
+    AccessibleAction, AnyElement, App, Bounds, Context, DispatchPhase, Entity, EventEmitter,
+    FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent,
+    Pixels, Render, Role, SharedString, Subscription, WeakEntity, Window, canvas, fill, point, px,
+    relative, size,
 };
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
-use ui::{IconButtonShape, Tooltip, prelude::*};
+use ui::{IconButtonShape, prelude::*};
 use workspace::{Item, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
+use crate::reach::{self, CONTROLS, Label};
 use crate::study::{self, Changed, Study};
 use crate::web_stage::{self, Wanted};
 use crate::{OpenSource, OpenWebStage, StepBack, StepForward, TogglePlay, anchor};
@@ -29,13 +31,19 @@ const WEB_STAGE: &str = if cfg!(any(target_os = "macos", target_os = "windows"))
 
 /// Below this width the picture stands above the study column instead of beside it.
 const BESIDE: Pixels = px(640.);
+const TIMELINE: &str = "GrandMathTimeline";
 
 pub(crate) fn bind_keys(cx: &mut App) {
+    // On a button these two keys press it.
+    let picture = format!("{CONTEXT} && !{CONTROLS}");
     cx.bind_keys([
-        KeyBinding::new("space", TogglePlay, Some(CONTEXT)),
+        KeyBinding::new("space", TogglePlay, Some(&picture)),
         KeyBinding::new("right", StepForward, Some(CONTEXT)),
         KeyBinding::new("left", StepBack, Some(CONTEXT)),
-        KeyBinding::new("enter", OpenSource, Some(CONTEXT)),
+        KeyBinding::new("enter", OpenSource, Some(&picture)),
+        // The timeline is not a button, and a mouse that has moved it leaves the focus there.
+        KeyBinding::new("space", TogglePlay, Some(TIMELINE)),
+        KeyBinding::new("enter", OpenSource, Some(TIMELINE)),
     ]);
 }
 
@@ -56,6 +64,8 @@ pub struct Stage {
     /// The width of the tab when it was last drawn.
     width: Pixels,
     notice: Option<SharedString>,
+    /// All steps are shown as text (GM-A11Y-1).
+    transcript: bool,
     /// The sliders, and the topic if the lesson belongs to a path.
     study: Option<(Entity<Study>, Subscription)>,
     workspace: WeakEntity<Workspace>,
@@ -74,6 +84,7 @@ impl Stage {
             scrubbing: false,
             width: px(f32::MAX),
             notice: None,
+            transcript: false,
             study: None,
             workspace,
             focus_handle: cx.focus_handle(),
@@ -260,7 +271,7 @@ impl Stage {
     fn picture(&self, palette: Palette, fonts: Fonts) -> impl IntoElement {
         let drawing = self.drawing.clone();
         let tick = self.playhead.tick();
-        canvas(
+        let drawn = canvas(
             |_, _, _| {},
             move |bounds, _, window, cx| {
                 let frame = drawing.frame(tick);
@@ -268,7 +279,13 @@ impl Stage {
                 paint(&frame, scene.canvas, &palette, &fonts, bounds, window, cx);
             },
         )
-        .size_full()
+        .size_full();
+        div()
+            .id("picture")
+            .role(Role::Image)
+            .aria_label(described(self.scene()))
+            .size_full()
+            .child(drawn)
     }
 
     fn timeline(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -356,7 +373,36 @@ impl Stage {
             },
         )
         .size_full();
-        div().h(HEIGHT).flex_1().cursor_pointer().child(bar)
+        let (forward, back) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let title = self.step().map_or("", |step| step.title.as_str());
+        let ring = cx.theme().colors().border_focused;
+        div()
+            .id("timeline")
+            .key_context(TIMELINE)
+            .role(Role::Slider)
+            .aria_label("Timeline")
+            .aria_min_numeric_value(0.)
+            .aria_max_numeric_value(f64::from(duration))
+            .aria_numeric_value(f64::from(self.playhead.tick()))
+            .aria_value(format!("{}, {title}", clock(self.playhead.tick())))
+            .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                forward
+                    .update(cx, |this, cx| this.step_forward(&StepForward, window, cx))
+                    .ok();
+            })
+            .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                back.update(cx, |this, cx| this.step_back(&StepBack, window, cx))
+                    .ok();
+            })
+            .tab_index(0)
+            .rounded_sm()
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(ring))
+            .h(HEIGHT)
+            .flex_1()
+            .cursor_pointer()
+            .child(bar)
     }
 
     fn controls(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -366,34 +412,33 @@ impl Stage {
         } else {
             (IconName::PlayFilled, "Play")
         };
-        let button = |id: &'static str, icon| {
-            IconButton::new(id, icon)
+        let button = |id: &'static str, icon, name| {
+            reach::icon_button(id, icon, name)
                 .shape(IconButtonShape::Square)
                 .icon_size(IconSize::Small)
         };
         h_flex()
+            .key_context(CONTROLS)
             .w_full()
             .gap_2()
             .child(
-                button("step-back", IconName::ArrowLeft)
-                    .tooltip(Tooltip::text("Step back"))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button("step-back", IconName::ArrowLeft, "Step back").on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.step_back(&StepBack, window, cx);
-                    })),
+                    },
+                )),
             )
             .child(
-                button("play", icon)
-                    .tooltip(Tooltip::text(hint))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_play(&TogglePlay, window, cx);
-                    })),
+                button("play", icon, hint).on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_play(&TogglePlay, window, cx);
+                })),
             )
             .child(
-                button("step-forward", IconName::ArrowRight)
-                    .tooltip(Tooltip::text("Step forward"))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button("step-forward", IconName::ArrowRight, "Step forward").on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.step_forward(&StepForward, window, cx);
-                    })),
+                    },
+                )),
             )
             .child(self.timeline(palette, cx))
             .child(
@@ -406,11 +451,11 @@ impl Stage {
                 .color(Color::Muted),
             )
             .child(
-                button("web-stage", IconName::ArrowUpRight)
-                    .tooltip(Tooltip::text(WEB_STAGE))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button("web-stage", IconName::ArrowUpRight, WEB_STAGE).on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.open_web_stage(&OpenWebStage, window, cx);
-                    })),
+                    },
+                )),
             )
     }
 
@@ -420,32 +465,85 @@ impl Stage {
         let count = self.scene().steps.len();
         let anchor = step.anchor.as_ref().map(|anchor| {
             let name = anchor.declaration.as_ref().unwrap_or(&anchor.path);
-            Button::new("open-anchor", format!("Open {name}"))
+            reach::button("open-anchor", format!("Open {name}"))
                 .style(ButtonStyle::Outlined)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_source(&OpenSource, window, cx);
                 }))
         });
-        Some(
-            v_flex()
-                .gap_1()
-                // Keeps the picture still when the text changes length.
-                .min_h(px(112.))
-                .child(
-                    Label::new(format!("Step {number} of {count}"))
-                        .size(LabelSize::Small)
-                        .color(Color::Muted),
-                )
-                .child(Headline::new(step.title.clone()).size(HeadlineSize::Small))
-                .children(step.say.clone().map(Label::new))
-                .children(step.ask.as_ref().map(|ask| self.question(ask.clone(), cx)))
-                .children(anchor.map(|button| h_flex().child(button)))
-                .into_any_element(),
-        )
+        let words = [Some(&step.title), step.say.as_ref(), step.ask.as_ref()];
+        let words: Vec<&str> = words.into_iter().flatten().map(String::as_str).collect();
+        let words = format!("Step {number} of {count}. {}", words.join(". "));
+        // While it plays, a screen reader would fall behind.
+        let steady = !self.playhead.is_playing() && self.playhead.tick() > 0;
+        let drawn = v_flex()
+            .key_context(CONTROLS)
+            .gap_1()
+            // Keeps the picture still when the text changes length.
+            .min_h(px(112.))
+            .child(
+                Label::new(format!("Step {number} of {count}"))
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            )
+            .child(reach::headline(step.title.clone(), HeadlineSize::Small))
+            .children(step.say.clone().map(Label::new))
+            .children(step.ask.as_ref().map(|ask| self.question(ask.clone(), cx)))
+            .children(anchor.map(|button| h_flex().child(button)));
+        Some(if steady {
+            reach::announced("explanation", words, drawn)
+        } else {
+            div().id("explanation").child(drawn).into_any_element()
+        })
     }
 }
 
+/// The picture in words: its title, and what the author says about its parts.
+fn described(scene: &Scene) -> String {
+    let parts = scene.nodes.iter().filter_map(|node| node.alt.as_deref());
+    let words: Vec<&str> = std::iter::once(scene.title.as_str()).chain(parts).collect();
+    words.join(". ")
+}
+
 impl Stage {
+    /// Every step as text. Each leads to its place in the picture (`GM-A11Y-1`).
+    fn all_steps(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let now = self.scene().step_at(self.playhead.tick());
+        let steps = self.scene().steps.iter().enumerate().map(|(at, step)| {
+            let time = step.t;
+            let words = [step.say.as_ref(), step.ask.as_ref()];
+            let words: Vec<&str> = words.into_iter().flatten().map(String::as_str).collect();
+            let name = format!("Step {}. {}. {}", at + 1, step.title, words.join(" "));
+            let color = if at == now {
+                Color::Accent
+            } else {
+                Color::Default
+            };
+            reach::pressed(("transcript", at), name, cx)
+                .p_1()
+                .rounded_sm()
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .child(Label::new(format!("{}. {}", at + 1, step.title)).color(color))
+                .child(
+                    Label::new(words.join(" "))
+                        .size(LabelSize::Small)
+                        .color(Color::Muted),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.playhead.pause();
+                    this.seek(time, cx);
+                }))
+        });
+        v_flex()
+            .id("all-steps")
+            .key_context(CONTROLS)
+            .max_h(px(220.))
+            .overflow_y_scroll()
+            .gap_1()
+            .children(steps)
+    }
+
     /// A question stands out, and while playback waits for it the way on is next to it.
     fn question(&self, ask: String, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.theme().colors();
@@ -459,7 +557,7 @@ impl Stage {
             .child(Label::new(ask).color(Color::Accent))
             .when(self.playhead.is_waiting(), |row| {
                 row.child(
-                    Button::new("show-answer", "Show me")
+                    reach::button("show-answer", "Show me")
                         .style(ButtonStyle::Outlined)
                         .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -476,14 +574,18 @@ impl Stage {
         }
         let colors = cx.theme().colors();
         Some(
-            v_flex()
-                .id("start")
+            reach::pressed("start", format!("Play {}", self.scene().title), cx)
+                .key_context(CONTROLS)
+                .flex()
+                .flex_col()
                 .absolute()
                 .inset_0()
                 .items_center()
                 .justify_center()
                 .gap_3()
-                .cursor_pointer()
+                .rounded_md()
+                .border_1()
+                .border_color(gpui::transparent_black())
                 .child(
                     h_flex()
                         .size(px(72.))
@@ -496,7 +598,10 @@ impl Stage {
                                 .color(Color::Custom(Palette::light().ink)),
                         ),
                 )
-                .child(Headline::new(self.scene().title.clone()))
+                .child(reach::headline(
+                    self.scene().title.clone(),
+                    HeadlineSize::default(),
+                ))
                 .children(self.scene().summary.clone().map(|summary| {
                     div()
                         .max_w(px(520.))
@@ -607,6 +712,7 @@ impl Render for Stage {
             )
             .children(missing.map(|text| {
                 h_flex()
+                    .key_context(CONTROLS)
                     .gap_2()
                     .child(
                         div()
@@ -615,25 +721,46 @@ impl Render for Stage {
                             .child(Label::new(text).color(Color::Warning)),
                     )
                     .child(
-                        Button::new("whole", "Show all of it")
+                        reach::button("whole", "Show all of it")
                             .style(ButtonStyle::Outlined)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.open_web_stage(&OpenWebStage, window, cx);
                             })),
                     )
             }))
-            .children(
-                self.notice
-                    .clone()
-                    .map(|text| Label::new(text).color(Color::Warning)),
-            )
+            .children(self.notice.clone().map(|text| {
+                let drawn = Label::new(text.clone()).color(Color::Warning);
+                reach::announced("notice", text, drawn)
+            }))
             .child(self.controls(palette, cx))
             .children(self.explanation(cx))
             .child(
-                Label::new(self.scene().source.status.label())
-                    .size(LabelSize::Small)
-                    .color(Color::Muted),
-            );
+                h_flex()
+                    .key_context(CONTROLS)
+                    .justify_between()
+                    .child(
+                        Label::new(self.scene().source.status.label())
+                            .size(LabelSize::Small)
+                            .color(Color::Muted),
+                    )
+                    .child(
+                        reach::button(
+                            "transcript",
+                            if self.transcript {
+                                "Hide transcript"
+                            } else {
+                                "Transcript"
+                            },
+                        )
+                        .label_size(LabelSize::Small)
+                        .aria_expanded(self.transcript)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.transcript = !this.transcript;
+                            cx.notify();
+                        })),
+                    ),
+            )
+            .children(self.transcript.then(|| self.all_steps(cx)));
         let study = self.study.as_ref().map(|(study, _)| study.clone());
         let narrow = self.width < BESIDE;
         let (this, known) = (cx.entity().downgrade(), self.width);
@@ -673,5 +800,130 @@ impl Render for Stage {
                     column.h_full().w(px(320.))
                 }
             }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use serde_json::Value;
+
+    /// A lesson with sliders, a question and an exercise.
+    fn open(cx: &mut TestAppContext) -> (Entity<Stage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            settings::init(cx);
+            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            bind_keys(cx);
+        });
+        let topic = gm_learn::topic("clock").unwrap();
+        let subject = study::Subject::of(topic).unwrap();
+        let (stage, cx) = cx.add_window_view(|window, cx| {
+            let scene = Arc::new(subject.scene().unwrap());
+            let mut stage = Stage::new(scene, WeakEntity::new_invalid(), cx);
+            let study = cx.new(|cx| Study::new(subject, WeakEntity::new_invalid(), cx));
+            let changes = cx.subscribe(&study, |this: &mut Stage, _, Changed(scene), cx| {
+                this.follow(scene.clone(), cx);
+            });
+            stage.study = Some((study, changes));
+            stage.focus_handle.focus(window, cx);
+            stage
+        });
+        cx.simulate_accessibility_activation();
+        cx.run_until_parked();
+        (stage, cx)
+    }
+
+    /// Role, name and value of each thing that a screen reader finds.
+    fn found(cx: &mut VisualTestContext) -> Vec<(String, String, String)> {
+        fn walk(value: &Value, found: &mut Vec<(String, String, String)>) {
+            if let Some(aria) = value.get("aria") {
+                let word = |name: &str| aria[name].as_str().unwrap_or_default().to_owned();
+                found.push((word("role"), word("label"), word("value")));
+            }
+            match value {
+                Value::Object(inner) => inner.values().for_each(|value| walk(value, found)),
+                Value::Array(inner) => inner.iter().for_each(|value| walk(value, found)),
+                _ => {}
+            }
+        }
+        let text = cx.update(|window, _| window.debug_a11y_tree_json());
+        let mut all = Vec::new();
+        walk(&serde_json::from_str(&text.unwrap()).unwrap(), &mut all);
+        all
+    }
+
+    #[gpui::test]
+    fn a_screen_reader_finds_every_control_and_the_words(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        let all = found(cx);
+        for (role, name, _) in &all {
+            let must = ["Button", "Slider", "Image", "Heading"].contains(&role.as_str());
+            assert!(!must || !name.is_empty(), "a {role} without a name");
+        }
+        let named = |role: &str, part: &str| {
+            let fits = |one: &&(String, _, _)| one.0 == role;
+            all.iter().filter(fits).any(|one| one.1.contains(part))
+        };
+        let title = stage.read_with(cx, |stage, _| stage.scene().title.clone());
+        assert!(named("Image", &title));
+        for name in [
+            "Play",
+            "Step back",
+            "Step forward",
+            "Transcript",
+            "Less",
+            "More",
+        ] {
+            assert!(named("Button", name), "{name} is missing in {all:#?}");
+        }
+        assert!(named("Slider", "Timeline"));
+        // A lesson has sliders besides the timeline, and each says its value.
+        let sliders = all.iter().filter(|one| one.0 == "Slider");
+        assert!(sliders.clone().count() > 1);
+        assert!(sliders.into_iter().all(|one| !one.2.is_empty()));
+    }
+
+    #[gpui::test]
+    fn the_transcript_has_every_step_and_leads_there(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        stage.update(cx, |stage, cx| {
+            stage.transcript = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let all = found(cx);
+        let steps = stage.read_with(cx, |stage, _| stage.scene().steps.clone());
+        for (at, step) in steps.iter().enumerate() {
+            let name = format!("Step {}. {}", at + 1, step.title);
+            let fits = |one: &(String, String, String)| {
+                one.1.starts_with(&name) && step.say.as_ref().is_none_or(|say| one.1.contains(say))
+            };
+            assert!(all.iter().any(fits), "{name}");
+        }
+    }
+
+    #[gpui::test]
+    fn space_plays_the_picture_but_presses_a_button_that_has_the_keyboard(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        cx.simulate_keystrokes("space");
+        assert!(stage.read_with(cx, |stage, _| stage.playhead.is_playing()));
+        cx.simulate_keystrokes("space");
+        assert!(!stage.read_with(cx, |stage, _| stage.playhead.is_playing()));
+        // Back, play, forward: the third control moves one step.
+        stage.update(cx, |stage, cx| stage.seek(1, cx));
+        cx.run_until_parked();
+        for _ in 0..3 {
+            cx.update(|window, cx| window.focus_next(cx));
+        }
+        cx.run_until_parked();
+        // A button counts as pressed when the key comes up again.
+        let keystroke = gpui::Keystroke::parse("space").unwrap();
+        cx.simulate_keystrokes("space");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        stage.read_with(cx, |stage, _| {
+            assert!(!stage.playhead.is_playing());
+            assert_eq!(stage.playhead.tick(), stage.scene().steps[1].t);
+        });
     }
 }

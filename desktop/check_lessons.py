@@ -89,7 +89,10 @@ def open_topic(app):
     app.expect("clock-arithmetic follows its numbers", "the picture follows the slider"); app.do("mouseup", 1); app.picture("slider")
 
 def check_path(app):
-    app.opened("the window opens again"); open_topic(app)
+    app.opened("the window opens again")
+    app.do("mousemove", 150, 18, "click", 1); app.do("key", "Tab"); time.sleep(0.3); app.picture("keyboard"); app.do("key", "Return")
+    app.expect(r"euclid-gcd-48-18 stopped at 1999", "Tab reaches the first lesson in the Atlas, and Enter plays it")
+    open_topic(app)
     app.do("mousemove", 937, 588, "click", 1); app.expect("the React stage shows clock-arithmetic", "a button opens the topic in the browser")
     addresses = app.home / "addresses"
     for _ in range(100):
