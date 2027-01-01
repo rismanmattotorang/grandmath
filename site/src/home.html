@@ -1,0 +1,79 @@
+<section class="hero dark" style="padding:0"><div class="in">
+<div>
+<h1>Relearn mathematics by watching it&nbsp;move.</h1>
+<p class="lead">GrandMath is an editor in which an idea is first a picture, then a number you can change, then a statement that a computer can check. It has an AI tutor that runs on your own computer.</p>
+<div class="row"><a class="button main" href="studio/">Try it in the browser</a><a class="button" href="docs/install.html">Install</a></div>
+</div>
+<div class="clock">
+<canvas id="clock" role="img" aria-label="Points on a circle, each joined to the point that multiplying leads to" aria-describedby="says"></canvas>
+<div class="dials">
+<label>Hours on the clock <output id="hours-now">120</output><input id="hours" type="range" min="3" max="240" value="120"></label>
+<label>Multiply by <output id="factor-now">2</output><input id="factor" type="range" min="2" max="60" value="2"></label>
+</div>
+<p id="says">2 and 120 share the divisor 2, so only 60 of 120 hours are reached. Multiplying by 2 cannot be undone.</p>
+</div>
+</div></section>
+
+<section class="film dark"><div class="in">
+<video controls preload="none" playsinline poster="film/poster.jpg" aria-label="GrandMath in 82 seconds. It has music and no speech; all words are on the screen."><source src="film/grandmath.mp4" type="video/mp4"></video>
+</div></section>
+
+<section><div class="in">
+<h2>Three walks from school to the edge</h2>
+<p class="lead">Each topic gives you a picture, something to change, a question to answer first, and a proof to try. What you learned comes back just before you would forget it.</p>
+<ul class="paths">
+<li><a href="studio/#clock"><img src="images/path-clock.webp" alt="A clock with arrows from each hour to five times that hour" width="960" height="600" loading="lazy"><h3>From common divisors to reciprocity</h3><p>Eleven topics, from Euclid's algorithm to a theorem of the Langlands programme.</p></a></li>
+<li><a href="studio/#seven-enough"><img src="images/path-colours.webp" alt="The plane in tiles of seven colours" width="960" height="600" loading="lazy"><h3>The colours of the plane</h3><p>Six topics, from a party to a question of 1950 that still looks like a game.</p></a></li>
+<li><a href="studio/#waves"><img src="images/path-riemann.webp" alt="A staircase of primes and a wave that follows it" width="960" height="600" loading="lazy"><h3>The Riemann hypothesis</h3><p>Fifteen topics, from a number that turns the plane to the statement in Lean.</p></a></li>
+</ul>
+</div></section>
+
+<section style="padding-top:0"><div class="in two turn">
+<img class="shot" src="images/calls.webp" alt="Lean code of a recursive function beside a tree of its calls" width="1600" height="1000" loading="lazy">
+<div><h2>The code is right beside it</h2><p class="lead">Definitions are written in Lean, which is exact enough for a computer to read. Put the cursor on one and GrandMath makes the animation. Add a library from GitHub, walk through its map, and open any theorem.</p><a class="button" href="docs/lean.html">Lean and libraries</a></div>
+</div></section>
+
+<section class="dark"><div class="in">
+<h2>An assistant that has to prove it</h2>
+<p class="lead">Language models can be wrong and sound sure. So here the model only suggests. A fresh Lean process decides, and a proof counts only when it has passed.</p>
+<ol class="route">
+<li><b>You ask</b><span>in your words, or at a gap in a proof</span></li>
+<li><b>Code looks it up</b><span>in a graph of the library and of mathematical ideas</span></li>
+<li><b>Tactics try</b><span>because many proofs need no model at all</span></li>
+<li><b>The model answers</b><span>on your computer, or in the cloud if you chose that</span></li>
+<li><b>Lean checks</b><span>no gaps, no new axioms, the same statement</span></li>
+</ol>
+</div></section>
+
+<section><div class="in">
+<h2>Your computer first. The cloud if you choose.</h2>
+<p class="lead">The jobs, the buttons and the checks are the same. GrandMath never changes from one to the other by itself.</p>
+<div class="sides">
+<div><h3>Local AI</h3><p>It is the default. No account, no key, no cost, and it works without a network.</p><ul><li>GrandMath lists the models that fit your computer, and recommends one</li><li>A small model runs on an ordinary processor</li><li>Larger ones use a card from NVIDIA, AMD, Intel or Apple, through llama.cpp</li><li>Your questions stay where you are</li></ul></div>
+<div><h3>Cloud AI</h3><p>For the hardest proofs, with your own key. It waits in your system's keychain.</p><ul><li>Claude, OpenAI, DeepSeek and OpenRouter</li><li>Only models that are strong in mathematics, with their price</li><li>You see what will be sent before the first question</li><li>Each answer says what it cost</li></ul></div>
+</div>
+<img class="shot" src="images/local.webp" alt="The list of local models in GrandMath, beside a Lean file" width="1600" height="1000" loading="lazy">
+</div></section>
+
+<section class="dark"><div class="in">
+<h2>Measured, with the misses</h2>
+<p class="lead">With the default local model on four cores of an ordinary server processor, without a graphics card. These questions were kept apart while GrandMath was built.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Measurements"><table>
+<tr><td class="num">18 of 20</td><td>theorems proved, all of them by Lean's tactics before the model was asked. Half took 4 seconds or less. Without the tactics this model proved none of the first six in six minutes each.</td></tr>
+<tr><td class="num">15 of 20</td><td>questions in plain words answered with the right declaration. Half took 31 seconds or less.</td></tr>
+<tr><td class="num">0.9 seconds</td><td>to read 29,636 declarations into a graph.</td></tr>
+</table></div>
+<p class="note" style="margin-top:24px">The <a href="https://github.com/rismanmattotorang/grandmath/tree/main/research/data">data</a> and the <a href="https://github.com/rismanmattotorang/grandmath/blob/main/research/hybrid-ai.md">notes</a> are public. We have not yet measured the cloud models.</p>
+</div></section>
+
+<section><div class="in two">
+<div><h2>For a class, and for a seminar</h2><p class="lead">Every lesson opens in a browser. Draw your own scene by hand or from Lean, save it as one file, and play it in a React page. Researchers can open libraries with more than a hundred thousand Lean files and see what a change touched.</p><a class="button" href="docs/studio.html">Studio</a></div>
+<img class="shot" src="images/studio-dark.webp" alt="Studio in dark: the primes as a staircase, with a slider for the number of zeros" width="1600" height="1164" loading="lazy">
+</div></section>
+
+<section class="end dark"><div class="in">
+<h2>Start with one picture</h2>
+<p class="lead">GrandMath is free and open source, for macOS, Windows and Linux.</p>
+<div class="row"><a class="button main" href="studio/">Try it in the browser</a><a class="button" href="docs/">Read the guide</a><a class="button" href="paper/grandmath.pdf">Read the paper</a></div>
+</div></section>
+<script type="module" src="clock.js"></script>

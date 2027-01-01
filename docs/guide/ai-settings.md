@@ -2,14 +2,14 @@
 
 The same assistant works with a model on your computer or with a model at a company. Jobs, checks and buttons are the same. The gear in the assistant opens the settings.
 
-| | Local AI | Cloud AI |
+| Question | Local AI | Cloud AI |
 |---|---|---|
 | Needs | Space for a model, and 8 GB of memory or more | A key from a provider |
 | Costs | Nothing | Each request |
 | Your questions | Stay on your computer | Go to the provider you chose |
 | Without internet | Works | Does not |
 | Speed | Seconds to minutes, depending on your computer | Usually seconds |
-| Hard proofs | Often too hard | Better |
+| Hard proofs | Often too hard | Larger models, usually better |
 
 Local AI is the default. GrandMath never changes from one to the other by itself, and a local question is never sent anywhere.
 

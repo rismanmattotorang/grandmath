@@ -1,0 +1,49 @@
+# The website: built and looked at on every request, published from main.
+name: site
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/pages
+      - run: npm run build
+      - run: node site/build.mjs site/dist
+      - name: Open every page in a real browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node site/check.mjs site/dist pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: site-pictures
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site/dist
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      # If this says that Pages is not enabled: Settings, Pages, Source, GitHub Actions.
+      - uses: actions/deploy-pages@v4
+        id: publish
