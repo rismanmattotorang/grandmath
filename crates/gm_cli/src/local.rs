@@ -1,13 +1,12 @@
 //! The models of this computer: `local …`, and the process that runs one.
 
-use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io::Write;
 use std::time::Instant;
 
 use gm_ai::block_on;
 use gm_local::{
     CancellationToken, Fit, Launch, LocalAi, Machine, Model, OLDEST_BUILD, Size, Store,
-    default_model, models, worker,
+    default_model, models,
 };
 use serde_json::{Value, json};
 
@@ -22,21 +21,6 @@ pub const GROUP: Group = Group {
   grandmath-cli local remove <model>
   grandmath-cli local try <model> <question>  ask a model directly, and measure it",
     run,
-};
-
-/// Started by GrandMath itself (`GM-LOC-4`).
-pub const ENGINE: Group = Group {
-    name: gm_local::ENGINE_COMMAND,
-    usage: "",
-    run: |rest, mut output| {
-        let arguments: Vec<OsString> = rest.iter().map(OsString::from).collect();
-        let options = worker::Options::parse(&arguments).ok_or_else(Failure::unknown)?;
-        Ok(worker::run(
-            &options,
-            io::BufReader::new(io::stdin()),
-            &mut output,
-        )?)
-    },
 };
 
 fn run(rest: &[&str], output: &mut dyn Write) -> Result<(), Failure> {

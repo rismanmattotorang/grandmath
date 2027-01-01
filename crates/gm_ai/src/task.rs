@@ -70,6 +70,9 @@ impl fmt::Display for StartError {
             Self::NoKey(provider) => {
                 write!(formatter, "there is no key for {} yet", provider.label())
             }
+            Self::NoModel(ProviderId::Local) => {
+                formatter.write_str("download a model for this computer")
+            }
             Self::NoModel(provider) => {
                 write!(formatter, "choose a model for {} first", provider.label())
             }

@@ -5,10 +5,11 @@
 //! It listens on a port of this computer only, and answers nobody without a key that is made
 //! for each start and given to it through its environment, where other users cannot read it.
 
-use std::io::{BufRead, BufReader, Read};
+use std::ffi::OsString;
+use std::io::{self, BufRead, BufReader, Read};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -17,7 +18,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::worker::Options;
-use crate::{Card, LocalError};
+use crate::{Card, Launch, LocalError};
 
 /// Reading a large model from a slow disk takes this long at most.
 const START: Duration = Duration::from_secs(300);
@@ -119,10 +120,44 @@ fn cards(said: &str) -> Vec<Card> {
         .collect()
 }
 
+/// The first argument of the process that looks after llama.cpp.
+pub(crate) const GUARD: &str = "guard";
+
+/// Runs a program until it ends or the input closes, which it does when the app ends, even
+/// after a crash. llama.cpp would go on alone and keep the memory of the card.
+pub(crate) fn guard(
+    arguments: &[OsString],
+    mut input: impl Read + Send + 'static,
+) -> io::Result<()> {
+    let (program, arguments) = arguments.split_first().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut child = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .spawn()?;
+    let closed = Arc::new(AtomicBool::new(false));
+    let seen = closed.clone();
+    std::thread::spawn(move || {
+        // However the input ends, nobody is there any more.
+        let _ = io::copy(&mut input, &mut io::sink());
+        seen.store(true, Ordering::Relaxed);
+    });
+    while child.try_wait()?.is_none() {
+        if closed.load(Ordering::Relaxed) {
+            child.kill()?;
+            child.wait()?;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
+}
+
 /// The program at work with one model.
 pub struct Server {
     options: Options,
+    /// The guard, and the input that keeps it waiting.
     child: Mutex<Child>,
+    input: Option<ChildStdin>,
     address: String,
     key: String,
     client: reqwest::Client,
@@ -133,8 +168,17 @@ pub struct Server {
 impl Drop for Server {
     fn drop(&mut self) {
         let child = self.child.get_mut().unwrap_or_else(PoisonError::into_inner);
-        let _ = child.kill();
-        let _ = child.wait();
+        // The guard ends llama.cpp when its input closes, and then itself.
+        self.input = None;
+        let start = Instant::now();
+        while matches!(child.try_wait(), Ok(None)) {
+            if start.elapsed() > Duration::from_secs(3) {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 
@@ -144,7 +188,12 @@ impl Server {
     }
 
     /// Starts the program. It is not ready before [`Self::ready`] says so.
-    pub fn start(program: &Program, options: &Options, on_card: bool) -> Result<Self, LocalError> {
+    pub fn start(
+        launch: &Launch,
+        program: &Program,
+        options: &Options,
+        on_card: bool,
+    ) -> Result<Self, LocalError> {
         let failed = |error: std::io::Error| LocalError::Start(error.to_string());
         // Free at this moment. Should somebody else take it first, the start fails and the
         // next question tries again.
@@ -158,7 +207,10 @@ impl Server {
         } else {
             &["--device", "none"]
         };
-        let mut child = Command::new(&program.path)
+        let mut child = Command::new(&launch.program)
+            .args(&launch.arguments)
+            .arg(GUARD)
+            .arg(&program.path)
             .arg("--model")
             .arg(&options.model)
             .args(["--host", "127.0.0.1", "--port"])
@@ -170,7 +222,7 @@ impl Server {
             .args(["--parallel", "1", "--offline", "--no-webui"])
             .args(device)
             .env("LLAMA_API_KEY", &key)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
@@ -187,6 +239,7 @@ impl Server {
             .map_err(|error| LocalError::Start(error.to_string()))?;
         Ok(Self {
             options: options.clone(),
+            input: child.stdin.take(),
             child: Mutex::new(child),
             address: format!("http://127.0.0.1:{port}"),
             key,

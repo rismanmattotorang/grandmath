@@ -201,7 +201,12 @@ impl LocalAi {
         // The old one goes first: two models may not fit into memory.
         *serving = None;
         self.process.unload();
-        let server = Arc::new(Server::start(program, options, on_card)?);
+        let server = Arc::new(Server::start(
+            self.process.launch(),
+            program,
+            options,
+            on_card,
+        )?);
         *serving = Some(Serving {
             server: server.clone(),
             used: Instant::now(),
@@ -289,7 +294,7 @@ mod tests {
 
     /// Stands in for llama-server. It wants the key, and answers through the tool.
     const PROGRAM: &str = r#"#!/usr/bin/env python3
-import http.server, json, os, sys
+import http.server, json, os, sys, threading
 if "--version" in sys.argv:
     print("version: 0.6.0 (build 12000, commit abc)", file=sys.stderr); sys.exit()
 if "--list-devices" in sys.argv:
@@ -308,6 +313,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = asked["tools"][-1]["function"]["name"]
         self.reply(200, {"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": [
             {"function": {"name": name, "arguments": "{\"said\": 1}"}}]}}]})
+threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0))).start()
 port = int(sys.argv[sys.argv.index("--port") + 1])
 http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 "#;
@@ -329,8 +335,9 @@ http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
             ..LocalSettings::default()
         };
         let launch = Launch {
-            program: "/nonexistent".into(),
-            arguments: Vec::new(),
+            program: "/bin/sh".into(),
+            // Starts the program without the guard. Smiley Core is nowhere.
+            arguments: ["-c", r#"shift; exec "$@""#, "sh"].map(Into::into).to_vec(),
         };
         let local = LocalAi::new(settings, launch);
         // Only its size is looked at.
@@ -370,13 +377,8 @@ http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
         let smiley = model("qwen3-1.7b").unwrap();
         let file = std::fs::File::create(local.store().unwrap().path(smiley)).unwrap();
         file.set_len(smiley.bytes).unwrap();
-        let reply = local.answer(&question()).await;
-        // Smiley Core was asked, and there is no such program in this test.
-        assert!(
-            reply.body.contains("could not be started"),
-            "{}",
-            reply.body
-        );
+        // Smiley Core is asked then, and there is none in this test.
+        assert_eq!(local.chat(&question()).await, Err(LocalError::Ended));
         assert!(
             local
                 .notice()

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -13,6 +13,7 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::worker::{Event, Message, Options};
+use crate::{llama, worker};
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum LocalError {
@@ -35,13 +36,28 @@ pub struct Launch {
 pub const ENGINE_COMMAND: &str = "local-engine";
 
 impl Launch {
-    /// Each program that uses this crate starts [`crate::worker::run`] for [`ENGINE_COMMAND`].
+    /// Each program that uses this crate calls [`serve`] before anything else.
     pub fn this_program() -> std::io::Result<Self> {
         Ok(Self {
             program: std::env::current_exe()?,
             arguments: vec![ENGINE_COMMAND.into()],
         })
     }
+}
+
+/// The work of the process, if this program was started as one (`GM-LOC-4`).
+pub fn serve(mut arguments: impl Iterator<Item = OsString>) -> Option<io::Result<()>> {
+    if arguments.next()? != ENGINE_COMMAND {
+        return None;
+    }
+    let arguments: Vec<OsString> = arguments.collect();
+    Some(match arguments.split_first() {
+        Some((first, rest)) if first == llama::GUARD => llama::guard(rest, io::stdin()),
+        _ => match Options::parse(&arguments) {
+            Some(options) => worker::run(&options, BufReader::new(io::stdin()), &mut io::stdout()),
+            None => Err(io::ErrorKind::InvalidInput.into()),
+        },
+    })
 }
 
 /// What the learner can watch while a model works.
@@ -99,6 +115,10 @@ impl Local {
             running: Mutex::new(None),
             next: AtomicU64::new(1),
         }
+    }
+
+    pub(crate) fn launch(&self) -> &Launch {
+        &self.launch
     }
 
     pub fn activity(&self) -> Activity {

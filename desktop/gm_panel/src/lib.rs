@@ -18,7 +18,7 @@ mod study;
 mod update;
 mod web_stage;
 
-pub use assistant::Assistant;
+pub use assistant::{Assistant, serve_model};
 pub use atlas::Atlas;
 pub use catalog::Catalog;
 pub use map::MapView;

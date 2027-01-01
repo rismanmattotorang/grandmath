@@ -3,11 +3,14 @@
 //! `GM-AGT-8`).
 
 mod ask;
+mod local;
+mod local_pane;
 mod prose;
 mod setup;
 mod view;
 
 pub(crate) use ask::{Ask, News, Part, Place, start};
+pub use local::serve_model;
 pub(crate) use prose::prose;
 pub(crate) use setup::ready;
 

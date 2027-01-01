@@ -17,7 +17,7 @@ pub mod worker;
 pub use catalog::{
     Engine, Fit, Job, Model, OLDEST_BUILD, Plan, Size, default_model, model, models, suited,
 };
-pub use client::{Activity, ENGINE_COMMAND, Launch, Local, LocalError};
+pub use client::{Activity, ENGINE_COMMAND, Launch, Local, LocalError, serve};
 pub use llama::Program;
 pub use machine::{Card, Machine};
 pub use store::{Progress, Store, StoreError};

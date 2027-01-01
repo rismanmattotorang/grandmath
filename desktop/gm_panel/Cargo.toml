@@ -23,6 +23,7 @@ gm_index.workspace = true
 gm_layout.workspace = true
 gm_lean.workspace = true
 gm_learn.workspace = true
+gm_local.workspace = true
 gm_native.workspace = true
 gm_repos.workspace = true
 gm_rust2lean.workspace = true

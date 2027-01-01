@@ -19,6 +19,7 @@ gm_web_host = { path = "gm_web_host" }
 gm_scene = { path = "../crates/gm_scene" }
 gm_author = { path = "../crates/gm_author" }
 gm_index = { path = "../crates/gm_index" }
+gm_local = { path = "../crates/gm_local" }
 gm_layout = { path = "../crates/gm_layout" }
 gm_lean = { path = "../crates/gm_lean" }
 gm_extract = { path = "../crates/gm_extract" }
@@ -111,6 +112,8 @@ debug = "line-tables-only"
 gm_author = { opt-level = 3 }
 gm_index = { opt-level = 3 }
 gm_layout = { opt-level = 3 }
+# A model would write a word in seconds.
+smiley_core = { opt-level = 3 }
 
 [profile.dev.build-override]
 debug = false

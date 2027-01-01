@@ -53,6 +53,16 @@ fn main() -> ExitCode {
             }
         };
     }
+    // And to run a local model (GM-LOC-4).
+    if let Some(served) = gm_panel::serve_model(std::env::args_os().skip(1)) {
+        return match served {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("the local model ended: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     // And from the learner's login shell, to learn the settings there.
     if std::env::args_os()
         .nth(1)
