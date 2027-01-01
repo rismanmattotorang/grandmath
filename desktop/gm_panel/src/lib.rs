@@ -11,6 +11,7 @@ mod learner;
 mod library;
 mod map;
 mod playhead;
+mod rust;
 mod stage;
 mod study;
 mod web_stage;
@@ -46,6 +47,8 @@ actions!(
         ToggleAssistant,
         /// Builds the files that this Lean file imports, after a question.
         BuildImports,
+        /// Translates the Rust function under the cursor to Lean, and animates both.
+        RustToLean,
         /// Plays or pauses the scene.
         TogglePlay,
         /// Goes to the next step of the scene.
@@ -90,6 +93,9 @@ pub fn init(cx: &mut App) {
         });
         workspace.register_action(|workspace, _: &AnimateDeclaration, window, cx| {
             declaration::animate_at_cursor(workspace, window, cx);
+        });
+        workspace.register_action(|workspace, _: &RustToLean, window, cx| {
+            rust::translate_at_cursor(workspace, window, cx);
         });
         workspace.register_action(|workspace, _: &AddRepository, window, cx| {
             if let Some(atlas) = workspace.focus_panel::<Atlas>(window, cx) {

@@ -1,11 +1,16 @@
 import { loadScene, Parameters, type Scene, SceneError, Stage } from "@grandmath/stage";
 import "@grandmath/stage/style.css";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { EMPTY, MOST_NODES } from "./edit.ts";
 import { type Core, type Grade, loadCore, type Path, type Plan, type Topic } from "./core.ts";
+import { reason, startScene } from "./app.ts";
 import { SCENES } from "./scenes.ts";
 import { Study } from "./Study.tsx";
 import "./studio.css";
+
+// Most learners never open it.
+const Editor = lazy(() => import("./Editor.tsx").then((module) => ({ default: module.Editor })));
 
 function useHash(): string {
   return useSyncExternalStore(
@@ -108,13 +113,20 @@ function PathShelf({ core, path, plan }: { core: Core; path: Path; plan: Plan })
   );
 }
 
-function Studio({ core }: { core: Core }) {
+/** What Studio starts with: a scene, or why it cannot be shown. */
+interface Start {
+  scene?: Scene | undefined;
+  problem?: string;
+}
+
+function Studio({ core, start }: { core: Core; start: Start }) {
   const wanted = useHash();
   const system = useNight();
   const [chosen, setChosen] = useState<boolean>();
   const dark = chosen ?? system;
-  const [opened, setOpened] = useState<Scene>();
-  const [problem, setProblem] = useState<string>();
+  const [opened, setOpened] = useState(start.scene);
+  const [edited, setEdited] = useState<Scene>();
+  const [problem, setProblem] = useState(start.problem);
   const picker = useRef<HTMLInputElement>(null);
   const { plan, answer } = useRecord(core);
   const topic = opened ? undefined : core.paths.flatMap((path) => path.topic).find((topic) => topic.id === wanted);
@@ -131,24 +143,22 @@ function Studio({ core }: { core: Core }) {
     if (!file) return;
     try {
       setOpened(loadScene(await file.text()));
+      setEdited(undefined);
       setProblem(undefined);
     } catch (error) {
       setProblem(`${file.name} cannot be shown. ${error instanceof SceneError ? error.message : "It could not be read."}`);
     }
   };
-  // The desktop app serves Studio with the scene that the learner has open (`GM-WEB-2`).
-  useEffect(() => {
-    if (wanted !== "scene") return;
-    let here = true;
-    fetch("./scene.json")
-      .then((reply) => (reply.ok ? reply.text() : Promise.reject(new Error("there is none"))))
-      .then((text) => here && setOpened(loadScene(text)))
-      .catch((error: unknown) => here && setProblem(`The scene cannot be shown. ${error instanceof Error ? error.message : ""}`));
-    return () => {
-      here = false;
-    };
-  }, [wanted]);
+  const edit = (scene: Scene) => {
+    if (scene.nodes.length > MOST_NODES) {
+      setProblem(`This scene has ${scene.nodes.length} parts. The editor takes up to ${MOST_NODES}.`);
+      return;
+    }
+    setProblem(undefined);
+    setEdited(scene);
+  };
   const close = () => {
+    setEdited(undefined);
     setOpened(undefined);
     window.location.hash = "";
   };
@@ -156,7 +166,7 @@ function Studio({ core }: { core: Core }) {
   return (
     <div className="studio">
       <header>
-        {title ? (
+        {title || edited ? (
           <button type="button" onClick={close}>
             ← All lessons
           </button>
@@ -164,6 +174,11 @@ function Studio({ core }: { core: Core }) {
           <h1>GrandMath Studio</h1>
         )}
         <span />
+        {scene && !edited && (
+          <button type="button" onClick={() => edit(scene)}>
+            Edit
+          </button>
+        )}
         <button type="button" onClick={() => picker.current?.click()}>
           Open a scene
         </button>
@@ -173,7 +188,18 @@ function Studio({ core }: { core: Core }) {
         </button>
       </header>
       {problem && <p role="alert">{problem}</p>}
-      {topic ? (
+      {edited ? (
+        <Suspense fallback={<p className="due">The editor is loading.</p>}>
+          <Editor
+            scene={edited}
+            dark={dark}
+            onDone={(scene) => {
+              setEdited(undefined);
+              setOpened(scene);
+            }}
+          />
+        </Suspense>
+      ) : topic ? (
         <Lesson key={topic.id} core={core} topic={topic} dark={dark} onGrade={(grade) => answer(topic.id, grade)} />
       ) : scene ? (
         <main className="play">
@@ -195,6 +221,10 @@ function Studio({ core }: { core: Core }) {
               <p>Made from a file, and the same in the desktop app.</p>
             </header>
             <div className="shelf">
+              <button type="button" onClick={() => edit(EMPTY)}>
+                <strong>Make a scene</strong>
+                <span>Draw shapes, words and formulas, and let them move.</span>
+              </button>
               {SCENES.map((scene) => (
                 <a key={scene.id} href={`#${scene.id}`}>
                   <strong>{scene.title}</strong>
@@ -212,8 +242,12 @@ function Studio({ core }: { core: Core }) {
 const element = document.getElementById("root");
 if (element) {
   const root = createRoot(element);
-  loadCore().then(
-    (core) => root.render(<Studio core={core} />),
-    (error: unknown) => root.render(<p role="alert">The lessons could not be loaded. {error instanceof Error ? error.message : ""}</p>),
+  const start: Promise<Start> = startScene().then(
+    (scene) => ({ scene }),
+    (error: unknown) => ({ problem: `The scene cannot be shown. ${reason(error)}` }),
+  );
+  Promise.all([loadCore(), start]).then(
+    ([core, start]) => root.render(<Studio core={core} start={start} />),
+    (error: unknown) => root.render(<p role="alert">The lessons could not be loaded. {reason(error)}</p>),
   );
 }

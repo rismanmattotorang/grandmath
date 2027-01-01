@@ -45,23 +45,23 @@ pub fn animate_at_cursor(
         );
         return;
     };
-    let (text, line, file) = editor.update(cx, |editor, cx| {
+    let file = editor.update(cx, |editor, cx| editor.target_file_abs_path(cx));
+    let ends_with = |end: &str| {
+        let extension = file.as_deref().and_then(std::path::Path::extension);
+        extension.is_some_and(|found| found == end)
+    };
+    if ends_with("rs") {
+        return crate::rust::translate_at_cursor(workspace, window, cx);
+    }
+    if file.is_some() && !ends_with("lean") {
+        let words = "GrandMath can animate Lean declarations and Rust functions.";
+        return workspace.show_error(words.to_owned(), cx);
+    }
+    let (text, line) = editor.update(cx, |editor, cx| {
         let snapshot = editor.display_snapshot(cx);
         let cursor = editor.selections.newest::<Point>(&snapshot).head();
-        (
-            editor.text(cx),
-            cursor.row + 1,
-            editor.target_file_abs_path(cx),
-        )
+        (editor.text(cx), cursor.row + 1)
     });
-    let is_lean = |file: &std::path::PathBuf| file.extension().is_some_and(|end| end == "lean");
-    if !file.as_ref().is_none_or(is_lean) {
-        workspace.show_error(
-            "GrandMath can animate Lean declarations. Rust follows in a later version.".to_owned(),
-            cx,
-        );
-        return;
-    }
     let catalog = Catalog::global(cx);
     let owner = file
         .as_deref()

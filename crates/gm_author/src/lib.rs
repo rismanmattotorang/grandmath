@@ -13,6 +13,7 @@ mod reading;
 mod recursion;
 mod statement;
 mod storyboard;
+mod translation;
 
 pub use library::{
     Provenance, Template, calls_itself, calls_scene, declaration_picture, declaration_scene,
@@ -27,6 +28,7 @@ pub use reading::{Given, Reading, read};
 pub use recursion::{Call, Trace, recursion};
 pub use statement::statement;
 pub use storyboard::{StoryStep, moments, scene, told};
+pub use translation::{Note, Translated, translation};
 
 use gm_scene::{SceneError, Status};
 

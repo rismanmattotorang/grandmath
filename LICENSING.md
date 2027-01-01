@@ -9,6 +9,7 @@
 | The Lean grammar `tree-sitter-lean` and the colour rules in `desktop/gm_panel/src/lean/highlights.scm`, adapted from it | MIT, Julian Berman |
 | GPUI and Zed's `extension_api` | Apache-2.0 |
 | **The built GrandMath desktop app**, because it links Zed's GPL crates | GPL-3.0-or-later as a whole, see [LICENSES/GPL-3.0-or-later.txt](LICENSES/GPL-3.0-or-later.txt) |
+| Charon and Aeneas, which the app downloads when a learner asks for Rust to Lean. They run as programs of their own and are not part of GrandMath | Apache-2.0 |
 | GrandMath Studio, the React package, the command-line tool and the library crates, which link no Zed GPL crate | MIT, plus the notices of their own dependencies |
 
 What this means in practice:
