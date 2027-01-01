@@ -136,6 +136,18 @@ function Studio({ core }: { core: Core }) {
       setProblem(`${file.name} cannot be shown. ${error instanceof SceneError ? error.message : "It could not be read."}`);
     }
   };
+  // The desktop app serves Studio with the scene that the learner has open (`GM-WEB-2`).
+  useEffect(() => {
+    if (wanted !== "scene") return;
+    let here = true;
+    fetch("./scene.json")
+      .then((reply) => (reply.ok ? reply.text() : Promise.reject(new Error("there is none"))))
+      .then((text) => here && setOpened(loadScene(text)))
+      .catch((error: unknown) => here && setProblem(`The scene cannot be shown. ${error instanceof Error ? error.message : ""}`));
+    return () => {
+      here = false;
+    };
+  }, [wanted]);
   const close = () => {
     setOpened(undefined);
     window.location.hash = "";

@@ -4,7 +4,7 @@ on:
     paths: ["desktop/bundle_mac.py", "desktop/gm_native/**", ".github/workflows/mac-app.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "crates/**", "brand/**", "spec/examples/**", ".github/workflows/mac-app.yml"]
+    paths: ["desktop/**", "crates/**", "brand/**", "apps/studio/**", "packages/**", ".github/actions/**", "spec/examples/**", ".github/workflows/mac-app.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,20 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
 jobs:
+  # The pages that the app carries. They are the same for every system.
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/pages
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
+          if-no-files-found: error
   app:
+    needs: pages
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +42,10 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
       - run: rustup show active-toolchain || rustup toolchain install
       - run: rustup target add ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2

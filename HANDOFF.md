@@ -2,7 +2,7 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 16:05 UTC. The assistant's window check is complete; the React stage inside the app is next.*
+*Last update: 1 January 2027, 16:30 UTC. The React stage opens from the app; Studio as a small app is next.*
 
 ## Start here
 
@@ -43,12 +43,12 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 ## In progress
 
-`desktop/gm_web_host`, the React stage inside the app.
+`apps/studio/src-tauri`, Studio as a small app.
 
 ## Left to do
 
 1. "What changed" (A13) in the app, and a statement in `SPECS.md` that plans of long proofs are kept in the app's data folder and not in `.grandmath/blueprints`. Of the assistant's answers, find, long proof, test a guess, write in Lean, read a claim and plan a path were not looked at in a window.
-2. **`desktop/gm_web_host`:** the React stage inside the app with `wry`, closed to the network. Linux may open Studio in the browser instead.
+2. **`desktop/gm_web_host`** is built and used (`gm_panel/src/web_stage.rs`). On Linux it was played in a window and in Chromium. On macOS a job plays a lesson in a webview; nobody has looked at that tab yet. On Windows it only passes the type check.
 3. **`apps/studio/src-tauri`:** Studio as a small app (Tauri 2).
 4. **`gm_rust2lean`:** Rust through Charon and Aeneas at fixed commits (`GM-R2L-1` to `4`). Report unsupported Rust first.
 5. **Scene editor** in Studio (`@xyflow/react`).

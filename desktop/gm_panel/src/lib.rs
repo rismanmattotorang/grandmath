@@ -13,6 +13,7 @@ mod map;
 mod playhead;
 mod stage;
 mod study;
+mod web_stage;
 
 pub use assistant::Assistant;
 pub use atlas::Atlas;
@@ -53,6 +54,8 @@ actions!(
         StepBack,
         /// Opens the source code that this step is about.
         OpenSource,
+        /// Shows the scene in the web stage, which also draws surfaces.
+        OpenWebStage,
     ]
 );
 

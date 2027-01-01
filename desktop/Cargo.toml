@@ -2,7 +2,7 @@
 # Zed's patch table, neither of which may reach the MIT crates next door (GM-ARCH-1).
 [workspace]
 resolver = "2"
-members = ["gm_native", "gm_panel", "grandmath"]
+members = ["gm_native", "gm_panel", "gm_web_host", "grandmath"]
 exclude = ["patches"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 gm_native = { path = "gm_native" }
 gm_panel = { path = "gm_panel" }
+gm_web_host = { path = "gm_web_host" }
 gm_scene = { path = "../crates/gm_scene" }
 gm_author = { path = "../crates/gm_author" }
 gm_index = { path = "../crates/gm_index" }

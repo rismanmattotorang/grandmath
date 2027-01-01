@@ -5,19 +5,22 @@ usage: check_lessons.py <grandmath> [--pictures <folder>]
 Starts the app on its own display with an empty home folder and a stand-in for Lean's
 source files. Reads what happened from the app's log. Needs Xvfb and xdotool.
 """
-import argparse, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, os, pathlib, re, subprocess, sys, tempfile, time, urllib.request
 
 GCD = ".elan/toolchains/leanprover--lean4---v4.34.1/src/lean/Init/Data/Nat/Gcd.lean"
 
 class App:
     def __init__(self, binary, home, pictures, arguments=()):
-        self.home, self.pictures, self.seen = home, pictures, 0
+        self.home, self.pictures, self.seen, self.browse = home, pictures, 0, None
         reader, writer = os.pipe()
         self.display = subprocess.Popen(["Xvfb", "-displayfd", str(writer), "-screen", "0", "1280x800x24"], pass_fds=[writer], stderr=subprocess.DEVNULL)
         os.close(writer)
         runtime = home / "runtime"; runtime.mkdir(mode=0o700)
+        # Stands in for the browser and keeps the addresses that it should open.
+        programs = home / "programs"; programs.mkdir()
+        browser = programs / "xdg-open"; browser.write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> "{home}/addresses"\n'); browser.chmod(0o755)
         self.environment = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k != "WAYLAND_DISPLAY"} | {
-            "HOME": str(home), "DISPLAY": ":" + os.read(reader, 16).decode().strip(),
+            "HOME": str(home), "PATH": f"{programs}:{os.environ['PATH']}", "DISPLAY": ":" + os.read(reader, 16).decode().strip(),
             "XDG_RUNTIME_DIR": str(runtime), "ZED_LOG": os.environ.get("GM_LOG", "info,gm_panel=debug")}
         self.process = subprocess.Popen([binary, *arguments], env=self.environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -87,6 +90,17 @@ def open_topic(app):
 
 def check_path(app):
     app.opened("the window opens again"); open_topic(app)
+    app.do("mousemove", 937, 588, "click", 1); app.expect("the React stage shows clock-arithmetic", "a button opens the topic in the browser")
+    addresses = app.home / "addresses"
+    for _ in range(100):
+        if addresses.exists(): break
+        time.sleep(0.1)
+    address = addresses.read_text().split()[0]
+    if not re.fullmatch(r"http://127\.0\.0\.1:\d+/[0-9a-f]{32}/index\.html#clock", address): sys.exit(f"a wrong address opened: {address}")
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(address, timeout=10) as page:
+        if "default-src 'none'" not in page.headers["Content-Security-Policy"] or b"<script" not in page.read(): sys.exit("Studio did not arrive")
+    print("ok: Studio comes from the app, on this computer only")
+    if app.browse: app.browse(address)
 
 def timeline(app):
     """The timeline's height, found by its handle, the only round marigold mark below the picture."""

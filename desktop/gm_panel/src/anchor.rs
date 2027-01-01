@@ -2,7 +2,69 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use editor::Editor;
 use gm_scene::{Anchor, Scene};
+use gpui::{App, Task, WeakEntity, Window};
+use workspace::{OpenOptions, OpenVisible, Workspace};
+
+use crate::Catalog;
+
+/// Opens the source code at the anchor. The error is for the learner.
+pub(crate) fn open(
+    anchor: Anchor,
+    scene: &Scene,
+    workspace: &WeakEntity<Workspace>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Task<Result<(), String>> {
+    // The copy that the scene was made from comes first: its lines are the right ones.
+    let catalog = Catalog::global(cx);
+    let copy = scene.source.repo.as_deref();
+    let copy = copy.and_then(|source| catalog.read(cx).files_of(source));
+    let found = workspace.update(cx, |workspace, cx| {
+        let open = workspace
+            .visible_worktrees(cx)
+            .map(|tree| tree.read(cx).abs_path().to_path_buf());
+        let projects: Vec<_> = copy.into_iter().chain(open).collect();
+        let file = find(&anchor, scene, &projects, paths::home_dir())?;
+        // The file is usually outside the project, which should not change.
+        let options = OpenOptions {
+            visible: Some(OpenVisible::None),
+            ..OpenOptions::default()
+        };
+        Some(workspace.open_abs_path(file, options, window, cx))
+    });
+    let Ok(Some(opening)) = found else {
+        return Task::ready(Err(not_here(&anchor, scene)));
+    };
+    window.spawn(cx, async move |cx| {
+        let item = opening
+            .await
+            .map_err(|error| format!("The source could not open: {error}"))?;
+        cx.update(|window, cx| {
+            if let Some(editor) = item.downcast::<Editor>() {
+                editor.update(cx, |editor, cx| {
+                    let row = row(&anchor, &editor.text(cx));
+                    log::debug!("{} opened at line {}", anchor.path, row + 1);
+                    editor.go_to_singleton_buffer_point(language::Point::new(row, 0), window, cx);
+                });
+            }
+        })
+        .map_err(|error| format!("The source could not open: {error}"))
+    })
+}
+
+/// How to get a file that is not on this computer.
+fn not_here(anchor: &Anchor, scene: &Scene) -> String {
+    let path = &anchor.path;
+    match (&scene.source.repo, &scene.source.toolchain) {
+        (Some(repo), _) => format!("Get {repo} in the Atlas to see {path}."),
+        (None, Some(toolchain)) => format!(
+            "{path} is not on this computer. It comes with Lean: elan toolchain install {toolchain}"
+        ),
+        (None, None) => format!("{path} is not in the open project."),
+    }
+}
 
 /// Scenes are untrusted, so an anchor may only name a file below a known folder.
 fn is_inside(path: &Path) -> bool {

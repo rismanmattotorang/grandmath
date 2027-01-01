@@ -249,7 +249,7 @@ For composite kinds `draw` means: the share of the characters of `code` that is 
 | Not used | `remotion`, `mafs`, `@theatre/core` | Own licence; last release 2024; last release 2024 |
 
 `GM-WEB-1` In the IDE the stage runs in a system webview hosted by `gm_web_host`. Assets come from a custom protocol inside the binary. Navigation, pop-ups, remote URLs and file access are blocked by a content security policy and by the host.
-`GM-WEB-2` macOS comes first, through GPUI's `NativeView`. Windows follows through `gpui-wry`. Linux opens Studio instead, because `gpui-wry` supports only macOS and Windows.
+`GM-WEB-2` On macOS and Windows the stage is a tab of its own, opened with the arrow next to the timeline, or with "Show all of it" when the native stage leaves something out. macOS shows the view through GPUI's `NativeView`, Windows as a child window below the element's bounds. On Linux, where GPUI can show no webview, the same button opens Studio in the browser. It comes from a small server inside the app that answers only this computer, only under an address with a random secret, and only requests that name that address as their host.
 `GM-WEB-3` A webview may draw over GPUI content, so menus and palettes must hide it or must be drawn by a path shown to stack correctly.
 
 ### 6.3 Rust libraries considered
