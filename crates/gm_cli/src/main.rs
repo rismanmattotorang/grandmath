@@ -1,5 +1,7 @@
 //! `grandmath-cli`: GrandMath's functions without a window.
 
+mod ai;
+
 use std::fmt;
 use std::io::{self, Write};
 use std::path::Path;
@@ -10,13 +12,16 @@ use gm_scene::{Scene, SceneError};
 const USAGE: &str = "\
 Usage:
   grandmath-cli scene check <file>            check a scene
-  grandmath-cli scene eval <file> <tick>...   print the animated values at each tick";
+  grandmath-cli scene eval <file> <tick>...   print the animated values at each tick
+  grandmath-cli ai                            the assistant: its commands and settings
+  grandmath-cli mcp [--in <folder>]           serve the library and Lean to a local agent";
 
 enum Failure {
     Usage(String),
     Read(String, io::Error),
     Scene(String, SceneError),
     Write(io::Error),
+    Ai(ai::Problem),
 }
 
 impl fmt::Display for Failure {
@@ -26,6 +31,7 @@ impl fmt::Display for Failure {
             Self::Read(path, error) => write!(formatter, "cannot read {path}: {error}"),
             Self::Scene(path, error) => write!(formatter, "{path} is not a valid scene\n{error}"),
             Self::Write(error) => write!(formatter, "cannot write the result: {error}"),
+            Self::Ai(problem) => problem.fmt(formatter),
         }
     }
 }
@@ -45,7 +51,7 @@ fn main() -> ExitCode {
         Err(failure) => {
             eprintln!("{failure}");
             match failure {
-                Failure::Usage(_) => ExitCode::from(2),
+                Failure::Usage(_) | Failure::Ai(ai::Problem::Usage(_)) => ExitCode::from(2),
                 _ => ExitCode::FAILURE,
             }
         }
@@ -84,6 +90,11 @@ fn run(arguments: &[&str], output: &mut impl Write) -> Result<(), Failure> {
             }
             Ok(())
         }
+        ["ai" | "mcp", ..] => match ai::run(arguments, &ai::World::real(), output) {
+            Ok(()) => Ok(()),
+            Err(ai::Problem::Write(error)) => Err(Failure::Write(error)),
+            Err(problem) => Err(Failure::Ai(problem)),
+        },
         [] => Err(Failure::Usage("No command given.".into())),
         _ => Err(Failure::Usage("This command is not known.".into())),
     }
