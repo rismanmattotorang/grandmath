@@ -1,0 +1,5 @@
+name = "grandmath-proofs"
+defaultTargets = ["GrandMath"]
+
+[[lean_lib]]
+name = "GrandMath"

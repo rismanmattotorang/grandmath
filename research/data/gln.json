@@ -1,0 +1,21 @@
+{
+ "modules": 129497,
+ "edges": 344046,
+ "bytes": 1237758691,
+ "lines": 18202147,
+ "decls": {
+  "theorem": 1151356,
+  "lemma": 48173,
+  "def": 282353,
+  "structure": 33353,
+  "instance": 17433,
+  "abbrev": 27102,
+  "class": 1365,
+  "inductive": 778
+ },
+ "acyclic": true,
+ "depth": 289,
+ "max_layer_width": 4076,
+ "max_fan_in": 2561,
+ "max_fan_out": 1817
+}
