@@ -6,7 +6,7 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 **To launch**
 
-1. Merge 9, then 10, then 11 (`claude/project-thread-exqubv`), each when every check is green.
+1. Number 9 is merged. Number 10 has one check that GitHub cancelled because it found no Mac machine for three hours. Number 11 (`claude/project-thread-exqubv`) contains all of it: when 11 is green, merge 11, and 10 is merged with it.
 2. See that `main` is green and that the website is published.
 3. Push the tag `v0.1.0`. `packages.yml` builds the packages and makes a draft release with the text in `docs/releases/0.1.0.md`. Look at the draft, then publish it.
 4. Match the owner's clone with `main`, without touching files that were changed there, and run `cargo clean`.

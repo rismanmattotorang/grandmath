@@ -192,7 +192,8 @@ pub struct Signature {
 }
 
 impl Signature {
-    /// Splits `(n : Nat) : n = n`. Refuses anything that would end the statement early or
+    /// Splits `(n : Nat) : n = n`. Text without binders in front, such as `∀ n : Nat, n = n`,
+    /// is a claim as a whole. Refuses anything that would end the statement early or
     /// start another command, which would let a statement smuggle in more code.
     pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim();
@@ -205,6 +206,9 @@ impl Signature {
         }
         let mut depth = 0_i32;
         let mut split = None;
+        // Binders stand in brackets. Anything outside them belongs to the claim.
+        let mut only_binders = true;
+        let mut claimed = false;
         let characters: Vec<(usize, char)> = code.char_indices().collect();
         for (index, &(at, character)) in characters.iter().enumerate() {
             let next = characters.get(index + 1).map(|&(_, next)| next);
@@ -214,8 +218,11 @@ impl Signature {
                 ':' if depth == 0 && next == Some('=') => {
                     return Err("a statement ends before `:=`".into());
                 }
-                ':' if depth == 0 && split.is_none() => split = Some(at),
-                _ => {}
+                ':' if depth == 0 && split.is_none() => {
+                    split = Some(at);
+                    only_binders = !claimed;
+                }
+                other => claimed |= depth == 0 && !other.is_whitespace(),
             }
             if depth < 0 {
                 return Err("the brackets do not match".into());
@@ -224,7 +231,16 @@ impl Signature {
         if depth != 0 {
             return Err("the brackets do not match".into());
         }
-        let split = split.ok_or("a statement needs a `:` before what it claims")?;
+        let split = match split.filter(|_| only_binders) {
+            Some(split) => split,
+            None if claimed => {
+                return Ok(Self {
+                    binders: String::new(),
+                    claim: text.to_owned(),
+                });
+            }
+            None => return Err("a statement needs a `:` before what it claims".into()),
+        };
         let claim = text[split + 1..].trim();
         if claim.is_empty() {
             return Err("nothing is claimed after the `:`".into());
@@ -292,6 +308,18 @@ mod tests {
             "∀ (n : Nat) (h : 0 < n), ∃ m : Nat, n = m + 1"
         );
         assert_eq!(Signature::parse(": 1 = 1").unwrap().closed(), "1 = 1");
+        for whole in [
+            "∀ n : Nat, ∃ m : Nat, n < m",
+            "1 + 1 = 2",
+            "¬ (∃ n : Nat, n < 0)",
+            "(2 : Int) + 1 = 3",
+        ] {
+            let signature = Signature::parse(whole).unwrap();
+            assert_eq!(
+                (signature.binders.as_str(), signature.claim.as_str()),
+                ("", whole)
+            );
+        }
     }
 
     #[test]
@@ -303,6 +331,8 @@ mod tests {
             ": True)",
             "(n : Nat)",
             "",
+            "True := trivial",
+            "∀ n : Nat, n = n\n#eval 1",
         ] {
             assert!(Signature::parse(text).is_err(), "{text}");
         }

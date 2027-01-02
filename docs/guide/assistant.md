@@ -31,7 +31,7 @@ In an exercise it explains ideas and does not write the proof for you.
 
 A model can be wrong and sound sure. So a proof counts only after a fresh Lean process has accepted it, without `sorry`, without new axioms and without a change to the statement. You see the axioms it rests on. If Lean refuses it, the assistant reads the message and tries again until it reaches its limit, and then it says that it failed.
 
-Before a model is asked for a proof, GrandMath tries Lean's own tactics. This takes a few seconds, costs nothing, and is often enough. You can turn it off.
+Before a model is asked for a proof or about a guess, GrandMath tries Lean's own tactics. This takes a few seconds, costs nothing, and is often enough. You can turn it off.
 
 ## It looks things up first
 

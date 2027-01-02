@@ -1,6 +1,8 @@
 goals-held-out-model-only-qwen3-4b: 0 of 6, 0 by code alone, median 241 s. Missed: odd-plus-odd, square-of-odd, consecutive-product-even, divides-product-sum, powers-of-two-formula, sum-of-squares
 goals-held-out-qwen3-4b: 18 of 20, 18 by code alone, median 4 s. Missed: square-of-odd, surjective-composition
 goals-tactics-only: 20 of 20, 20 by code alone, median 4 s. Missed: none
+guesses-held-out-qwen3-4b: 17 of 20, 17 by code alone, median 4 s. Missed: prime-formula-small, append-commutes, or-gives-and
+guesses-qwen3-4b: 14 of 20, 14 by code alone, median 5 s. Missed: square-mod-four, gcd-divides-sum, euler-polynomial-mod, power-commutes, reverse-of-append, implication-converse
 search-first-3-qwen3.5-4b-llama: 3 of 3, 0 by code alone, median 152 s. Missed: none
 search-held-out-qwen3-1.7b: 14 of 20, 0 by code alone, median 65 s. Missed: held-out-2, held-out-4, held-out-5, held-out-6, held-out-12, held-out-15
 search-held-out-qwen3-4b: 15 of 20, 0 by code alone, median 30 s. Missed: held-out-2, held-out-4, held-out-5, held-out-12, held-out-18
