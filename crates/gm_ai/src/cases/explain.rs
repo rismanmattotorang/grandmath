@@ -80,7 +80,7 @@ pub struct Explanation {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct SaidSentence {
+pub(super) struct SaidSentence {
     text: String,
     /// True for general knowledge, false for statements about this library.
     general: bool,
@@ -148,7 +148,7 @@ pub async fn explain(
     .await
 }
 
-fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence> {
+pub(super) fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence> {
     sentences
         .into_iter()
         .filter(|sentence| !sentence.text.trim().is_empty())

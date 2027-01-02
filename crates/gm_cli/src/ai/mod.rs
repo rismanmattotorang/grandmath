@@ -38,6 +38,8 @@ Set up:
   ai memory [forget]                 the accepted proofs that are remembered on this computer
 
 Ask:
+  ai ask <question>                  anything about mathematics, Lean or the library  [--about <declaration>]
+                                     [--talk <file>] keeps the conversation, for the next question
   ai explain <declaration>           --level new|familiar|expert  --question <words>
   ai explain --error <message> --file <file.lean>
   ai find <words>                    --file <file.lean> [--sorry <number>]
@@ -59,7 +61,7 @@ Ask:
                                      [--first <number of each kind>] [--model-only]
 
 Every question takes --in <folder> for the library (the current folder otherwise) and --json.
-No command changes a file of yours. --write only ever creates a new file.";
+No command changes a file of yours, except the one of --talk. --write only ever creates a new file.";
 
 /// Makes the way to the models of the settings.
 pub type Connect = dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>;

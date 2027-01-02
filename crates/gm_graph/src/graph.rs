@@ -201,6 +201,11 @@ impl Graph {
         self.by_name.get(name).copied()
     }
 
+    /// The different words of a name, cut to their stems.
+    pub(crate) fn words_of(&self, at: u32) -> &[String] {
+        self.names.get(at as usize).map_or(&[], Vec::as_slice)
+    }
+
     /// From, to, and how they belong together.
     pub fn edges(&self) -> &[(u32, u32, Edge)] {
         &self.edges
@@ -467,7 +472,7 @@ impl Words {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
 
     use super::*;
@@ -483,10 +488,15 @@ theorem Num.double_comm (a b : Nat) : Num.double (a * b) = Num.double (b * a) :=
 ";
 
     fn graph() -> Result<Graph, Box<dyn std::error::Error>> {
-        let folder =
-            std::env::temp_dir().join(format!("gm-graph-{:?}", std::thread::current().id()));
+        graph_of("num", TEXT)
+    }
+
+    /// The graph of one file. `name` keeps tests apart that run at the same time.
+    pub(crate) fn graph_of(name: &str, text: &str) -> Result<Graph, Box<dyn std::error::Error>> {
+        let thread = std::thread::current().id();
+        let folder = std::env::temp_dir().join(format!("gm-graph-{name}-{thread:?}"));
         fs::create_dir_all(&folder)?;
-        fs::write(folder.join("Num.lean"), TEXT)?;
+        fs::write(folder.join("Num.lean"), text)?;
         let graph = Graph::of(&Library::scan(&folder)?)?;
         fs::remove_dir_all(folder)?;
         Ok(graph)

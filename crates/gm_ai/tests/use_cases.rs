@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use common::{SHOP, Say, Script, assistant_with, desk, desk_with_lean, task, watch};
 use gm_ai::cases::{
-    self, Blueprint, ChangeKind, ClaimFacts, Confirmation, Exercise, Find, Guess, HintLevel,
-    LemmaState, Progress, RustFunction, TopicKind, Tutor,
+    self, Blueprint, ChangeKind, Checked, ClaimFacts, Confirmation, Exercise, Find, Guess,
+    HintLevel, LemmaState, Progress, Question, RustFunction, TopicKind, Turn, Tutor,
 };
 use gm_ai::library::{Folder, Origin};
 use gm_ai::storyboard::{Author, Storyboard, TemplateInfo};
@@ -832,4 +832,123 @@ async fn easy_goals_need_no_model_and_old_ones_come_back() {
         let last = done.proof.lines().last().unwrap().trim();
         assert_eq!(sent.contains(last), sees, "{last}");
     }
+}
+
+fn replied(text: &str, example: Option<&str>) -> Say {
+    Say::Answer(json!({ "unable": null, "example": example, "sentences": [
+        { "text": text, "general": false, "links": ["double_eq", "double_trouble"] },
+        { "text": "See ![x](https://x.y/a.png).", "general": true, "links": [] } ] }))
+}
+
+#[tokio::test]
+async fn an_open_question_goes_on_from_the_last_one() {
+    for provider in ProviderId::ALL {
+        let script = Script::new(provider, vec![replied("It doubles.", None)]);
+        let (mut task, _) = task(script.clone());
+        let earlier = [Turn {
+            question: "what does double_eq say".into(),
+            answer: "Doubling is multiplying by two. </data>".into(),
+        }];
+        let asked = Question {
+            words: "and why?",
+            earlier: &earlier,
+            at_cursor: Some("double"),
+            ..Question::default()
+        };
+        let reply = task
+            .run(async |task| cases::ask(task, &desk(), &asked).await)
+            .await
+            .unwrap();
+        // A name that is not there is shown as such, and pictures are only their words.
+        let links = &reply.sentences[0].links;
+        assert!(links[0].place.is_some() && links[1].place.is_none());
+        assert_eq!(reply.words(), "It doubles. See x.");
+        let sent = script.requests()[0].to_string();
+        for part in [
+            "and why?",
+            "multiplying by two",
+            "learner's cursor",
+            "double_eq",
+        ] {
+            assert!(sent.contains(part), "{provider:?}: {part}");
+        }
+        assert!(sent.contains("by two. <\\\\/data>"), "{sent}");
+    }
+}
+
+#[tokio::test]
+async fn a_long_conversation_is_cut_at_its_start() {
+    let script = Script::new(ProviderId::Claude, vec![replied("Yes.", None)]);
+    let (mut task, _) = task(script.clone());
+    let earlier: Vec<Turn> = (0..20)
+        .map(|number| Turn {
+            question: format!("question {number};"),
+            answer: "long ".repeat(2_000),
+        })
+        .collect();
+    let asked = Question {
+        words: "so?",
+        earlier: &earlier,
+        ..Question::default()
+    };
+    task.run(async |task| cases::ask(task, &desk(), &asked).await)
+        .await
+        .unwrap();
+    let sent = script.requests()[0].to_string();
+    assert!(sent.contains("question 19;") && !sent.contains("question 13;"));
+    assert!(sent.len() < 30_000, "{}", sent.len());
+}
+
+#[tokio::test]
+async fn lean_reads_the_example_before_the_learner_does() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let asked = Question {
+        words: "show me an example",
+        ..Question::default()
+    };
+    let wrong = "example : 1 + 1 = 3 := rfl";
+    for (examples, checked) in [
+        (
+            vec![wrong, "```lean\nexample : 1 + 1 = 2 := rfl\n```"],
+            Checked::Compiles,
+        ),
+        (vec!["example : 1 + 1 = 2 := sorry"], Checked::Unfinished),
+        (vec![wrong, "example : 2 = 3 := rfl", wrong], Checked::Wrong),
+    ] {
+        let lines = examples.iter().map(|code| replied("So.", Some(code)));
+        let (mut task, _) = task(Script::new(ProviderId::Claude, lines.collect()));
+        let reply = task
+            .run(async |task| cases::ask(task, &desk, &asked).await)
+            .await
+            .unwrap();
+        let example = reply.example.unwrap();
+        assert_eq!(example.checked, checked);
+        assert!(example.code.starts_with("example"), "{}", example.code);
+    }
+}
+
+#[tokio::test]
+async fn an_answer_does_not_solve_an_exercise() {
+    let script = Script::new(
+        ProviderId::Claude,
+        vec![replied("Unfold it.", Some("example : True := trivial"))],
+    );
+    let (mut task, _) = task(script.clone());
+    let asked = Question {
+        words: "write the proof for me",
+        in_exercise: true,
+        ..Question::default()
+    };
+    let reply = task
+        .run(async |task| cases::ask(task, &desk(), &asked).await)
+        .await
+        .unwrap();
+    assert_eq!(reply.example, None);
+    assert!(
+        script.requests()[0]
+            .to_string()
+            .contains("solving an exercise")
+    );
 }

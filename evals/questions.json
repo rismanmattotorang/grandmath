@@ -1,0 +1,14 @@
+[
+  { "id": "order-of-a-sum", "earlier": [], "question": "Why may I swap the two numbers in a sum? What does Lean call this?", "answers": ["Nat.add_comm"], "example": false },
+  { "id": "what-is-gcd", "earlier": [], "question": "What does Nat.gcd calculate, and how do I know that the result divides both numbers?", "answers": ["Nat.gcd", "Nat.gcd_dvd", "Nat.gcd_dvd_left", "Nat.gcd_dvd_right"], "example": false },
+  { "id": "subtraction-stops", "earlier": [], "question": "What is 3 - 5 for natural numbers in Lean, and which theorem says so?", "answers": ["Nat.sub_eq_zero_of_le", "Nat.sub_eq_zero_iff_le", "Nat.sub"], "example": false },
+  { "id": "three-factors", "earlier": [{ "question": "Does the order matter when I multiply two natural numbers?", "answer": "No. `Nat.mul_comm` says that $n \\cdot m = m \\cdot n$." }], "question": "And with three factors?", "answers": ["Nat.mul_assoc", "Nat.mul_left_comm", "Nat.mul_right_comm"], "example": false },
+  { "id": "why-positive", "earlier": [{ "question": "How large can a remainder be?", "answer": "It is smaller than the number you divide by. `Nat.mod_lt` says this for a positive divisor." }], "question": "Why does it have to be positive?", "answers": ["Nat.mod_lt", "Nat.mod_zero"], "example": false },
+  { "id": "divide-by-zero", "earlier": [], "question": "What happens when Lean divides a natural number by zero?", "answers": ["Nat.div_zero"], "example": false },
+  { "id": "reverse-twice", "earlier": [], "question": "If I reverse a list twice, do I get the same list? Is that proved here?", "answers": ["List.reverse_reverse"], "example": false },
+  { "id": "two-lists", "earlier": [{ "question": "How long is a list after I put one more element in front?", "answer": "One longer. `List.length_cons` says so." }], "question": "And when I put two lists together?", "answers": ["List.length_append"], "example": false },
+  { "id": "even-or-odd", "earlier": [], "question": "Is every natural number even or odd, and where does the library say so?", "answers": ["Nat.mod_two_eq_zero_or_one"], "example": false },
+  { "id": "show-me-divides", "earlier": [], "question": "Show me a small Lean example that proves that 3 divides 12.", "answers": [], "example": true },
+  { "id": "show-me-again", "earlier": [{ "question": "What does decide do in Lean?", "answer": "It lets Lean calculate whether a statement is true, when there is a procedure for it." }], "question": "Show me one example with numbers.", "answers": [], "example": true },
+  { "id": "general-prime", "earlier": [], "question": "What is a prime number, and why does 1 not count as one?", "answers": [], "example": false }
+]

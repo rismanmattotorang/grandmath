@@ -151,6 +151,10 @@ impl Assistant {
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
+
+    pub fn provider(&self) -> ProviderId {
+        self.provider
+    }
 }
 
 /// What a task tells the learner while it works (`GM-AGT-3`).

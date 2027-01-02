@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use gm_ai::cases::{self, Exercise, Find, Guess, Tutor};
+use gm_ai::cases::{self, Checked, Exercise, Find, Guess, Turn, Tutor};
 use gm_ai::{Assistant, Checker, Desk, Ending, State, Task, Usage, block_on};
 use gm_author::Provenance;
 use gm_desk::{Indexed, Templates};
@@ -20,13 +20,14 @@ use serde_json::json;
 use super::options::Options;
 use super::{Problem, World, dollars, lean, tell};
 
-const KINDS: [&str; 6] = [
+const KINDS: [&str; 7] = [
     "goals",
     "guesses",
     "statements",
     "search",
     "storyboards",
     "tutor",
+    "questions",
 ];
 /// In dollars. `--budget` changes it.
 const BUDGET: u64 = 10;
@@ -88,6 +89,19 @@ pub struct Wish {
     pub id: String,
     pub declaration: Option<String>,
     pub wish: String,
+}
+
+/// An open question, with what was said before it (A14).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Open {
+    pub id: String,
+    pub earlier: Vec<Turn>,
+    pub question: String,
+    /// The answer should rest on one of these. Empty for general knowledge.
+    pub answers: Vec<String>,
+    /// The learner asks for Lean code, which should compile.
+    pub example: bool,
 }
 
 pub fn read<T: DeserializeOwned>(folder: &Path, kind: &str) -> Result<Vec<T>, Problem> {
@@ -278,6 +292,48 @@ pub async fn dialogue(
     })
 }
 
+/// What can be decided without a person: whether the answer rests on a right declaration, names
+/// none that is not there, and shows code that compiles when it was asked for.
+pub async fn open(task: &mut Task, desk: &Desk, item: &Open) -> Result<Outcome, Ending> {
+    let question = cases::Question {
+        words: &item.question,
+        earlier: &item.earlier,
+        ..cases::Question::default()
+    };
+    let reply = match cases::ask(task, desk, &question).await {
+        Ok(reply) => reply,
+        Err(ending) => return ended(ending),
+    };
+    let links: Vec<_> = reply.sentences.iter().flat_map(|it| &it.links).collect();
+    let invented = links.iter().any(|link| link.place.is_none());
+    let compiles = reply
+        .example
+        .as_ref()
+        .is_some_and(|example| example.checked == Checked::Compiles);
+    let (outcome, good) = if item.example {
+        let outcome = if compiles {
+            "example compiles"
+        } else {
+            "no example that compiles"
+        };
+        (outcome, Some(compiles))
+    } else if item.answers.is_empty() {
+        ("to read", None)
+    } else if links.iter().any(|link| item.answers.contains(&link.name)) {
+        ("right source", Some(true))
+    } else {
+        ("other source", Some(false))
+    };
+    let names: Vec<&str> = links.iter().map(|link| link.name.as_str()).collect();
+    let mark = if invented {
+        " (some are not there)"
+    } else {
+        ""
+    };
+    let detail = format!("{}\nSources{mark}: {}", reply.words(), names.join(", "));
+    Ok(Outcome::new(outcome, good, detail))
+}
+
 fn broken(why: &str) -> Ending {
     Ending {
         state: State::Failed,
@@ -329,7 +385,7 @@ pub fn run(
     if !yes {
         return Ok(writeln!(
             output,
-            "This asks {} with {model} up to 120 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes.\nTo start: add --yes",
+            "This asks {} with {model} up to 132 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes.\nTo start: add --yes",
             settings.provider.label()
         )?);
     }
@@ -396,6 +452,12 @@ pub fn run(
                 &read::<Wish>(folder, kind)?,
                 |item| &item.id,
                 async |task, item| picture(task, &desk, item).await,
+            )?,
+            "questions" => session.each(
+                kind,
+                &read::<Open>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| open(task, &desk, item).await,
             )?,
             _ => session.each(
                 kind,

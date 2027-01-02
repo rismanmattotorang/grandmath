@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use gm_ai::library::{Declaration, Dependencies, Library, Origin};
+use gm_ai::library::{Declaration, Dependencies, Library, Origin, Topic};
 use gm_author::Provenance;
 use gm_graph::Graph;
 use gm_index::IndexError;
@@ -180,6 +180,21 @@ impl Library for Indexed {
             used_by,
             exact: false,
         })
+    }
+
+    fn topics(&self, limit: usize) -> Vec<Topic> {
+        let graph = self.graph();
+        let topics = graph.topics(limit, 5).into_iter();
+        topics
+            .map(|topic| {
+                let central = topic.central.iter().filter_map(|at| graph.node(*at));
+                Topic {
+                    declarations: topic.size,
+                    ideas: topic.ideas.into_iter().map(str::to_owned).collect(),
+                    central: central.map(|node| node.declaration.name.clone()).collect(),
+                }
+            })
+            .collect()
     }
 
     fn source(&self, path: &str, first: usize, last: usize) -> Option<String> {

@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use gm_ai::cases::{
-    self, Blueprint, ChangeKind, ClaimFacts, Draft, Exercise, Explanation, Find, Guess, Level,
-    Progress, RustFunction, Sentence, Subject, TopicKind, Tutor,
+    self, Blueprint, ChangeKind, Checked, ClaimFacts, Draft, Exercise, Explanation, Find, Guess,
+    Level, Progress, Question, RustFunction, Sentence, Subject, TopicKind, Turn, Tutor,
 };
 use gm_ai::library::{Folder, not_here};
 use gm_ai::storyboard::Storyboard;
@@ -79,6 +79,7 @@ pub fn run(
     let settings = world.load()?;
     let open = || open(&folder);
     match case {
+        "ask" => question(world, &settings, options, &folder, json, output),
         "explain" => {
             let level = match options.take("level") {
                 None | Some("new") => Level::New,
@@ -315,6 +316,62 @@ fn open(folder: &Path) -> Result<Desk, Problem> {
         eprintln!("· {missing}");
     }
     Ok(desk)
+}
+
+/// Answers an open question (A14). `--talk` names a file that holds the conversation, so that
+/// the next question can go on from it.
+fn question(
+    world: &World,
+    settings: &Settings,
+    mut options: Options<'_>,
+    folder: &Path,
+    json: bool,
+    output: &mut impl Write,
+) -> Result<(), Problem> {
+    let words = options.word("The question")?;
+    let (at_cursor, talk) = (options.take("about"), options.take("talk"));
+    options.done()?;
+    let mut earlier: Vec<Turn> = match talk.map(|file| (file, std::fs::read(file))) {
+        None => Vec::new(),
+        Some((file, Ok(bytes))) => serde_json::from_slice(&bytes)
+            .map_err(|error| Problem::other(format!("{file} is not a conversation: {error}")))?,
+        Some((_, Err(error))) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Some((file, Err(error))) => {
+            return Err(Problem::other(format!("cannot read {file}: {error}")));
+        }
+    };
+    let desk = open(folder)?;
+    let asked = Question {
+        words,
+        earlier: &earlier,
+        at_cursor,
+        in_exercise: false,
+    };
+    let reply = ask(world, settings, "ask", async |task| {
+        cases::ask(task, &desk, &asked).await
+    })?;
+    if let Some(file) = talk {
+        earlier.push(Turn {
+            question: words.to_owned(),
+            answer: reply.words(),
+        });
+        let text = serde_json::to_string_pretty(&earlier).map_err(Problem::other)?;
+        std::fs::write(file, text)
+            .map_err(|error| Problem::other(format!("cannot write {file}: {error}")))?;
+    }
+    show(output, json, &reply, |reply| {
+        let mut text = sentences(&reply.sentences);
+        if let Some(example) = &reply.example {
+            let checked = match example.checked {
+                Checked::Compiles => "Lean accepts this example.",
+                Checked::Unfinished => "Lean accepts this example, but a proof in it is missing.",
+                Checked::Wrong => "Lean does not accept this example.",
+                Checked::Not => "Lean did not check this example.",
+            };
+            let _ = write!(text, "\n{}\n\n{checked}", example.code);
+        }
+        text
+    })
 }
 
 /// Draws an idea or a declaration (A3). `--run` is the learner's consent to run the

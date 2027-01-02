@@ -146,6 +146,32 @@ fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     assert!(why.contains("Similar names: double"), "{why}");
 }
 
+/// A14: the file of a conversation takes the next question along, and is made when it is new.
+#[test]
+fn a_conversation_goes_on_in_its_file() {
+    let here = here(json!({ "unable": null, "example": null, "sentences": [
+        { "text": "It adds a number to itself.", "general": false, "links": ["double"] } ] }));
+    here.set_up();
+    here.file("shop/Shop.lean", "def double (n : Nat) : Nat := n + n\n");
+    let folder = here.folder.path().join("shop");
+    let talk = here.folder.path().join("talk.json");
+    let (folder, talk) = (folder.to_str().unwrap(), talk.to_str().unwrap());
+    for question in ["what is double", "and why"] {
+        let arguments = ["ai", "ask", question, "--in", folder, "--talk", talk];
+        let text = here.say(&arguments, "").unwrap();
+        assert!(text.contains("[double, Shop.lean:1]"), "{text}");
+    }
+    let kept: Vec<gm_ai::cases::Turn> =
+        serde_json::from_slice(&std::fs::read(talk).unwrap()).unwrap();
+    let questions: Vec<&str> = kept.iter().map(|turn| turn.question.as_str()).collect();
+    assert_eq!(questions, ["what is double", "and why"]);
+    assert_eq!(kept[0].answer, "It adds a number to itself.");
+    let other = here.file("notes.txt", "mine");
+    let arguments = ["ai", "ask", "why", "--in", folder, "--talk", &other];
+    assert!(here.say(&arguments, "").is_err());
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "mine");
+}
+
 /// Who never opened the settings has Local AI (`GM-LOC-1`).
 #[test]
 fn local_ai_is_there_from_the_start() {
@@ -281,6 +307,7 @@ fn the_task_set_is_right() {
     let guesses: Vec<eval::Conjecture> = ok(eval::read(&evals(), "guesses"));
     let claims: Vec<eval::Claim> = ok(eval::read(&evals(), "statements"));
     let questions: Vec<eval::Question> = ok(eval::read(&evals(), "search"));
+    let open: Vec<eval::Open> = ok(eval::read(&evals(), "questions"));
     let dialogues: Vec<eval::Dialogue> = ok(eval::read(&evals(), "tutor"));
     let storyboards: Vec<eval::Wish> = ok(eval::read(&evals(), "storyboards"));
     for count in [
@@ -346,6 +373,7 @@ fn the_task_set_is_right() {
     let missing: Vec<&String> = questions
         .iter()
         .flat_map(|question| &question.answers)
+        .chain(open.iter().flat_map(|question| &question.answers))
         .filter(|answer| gm_ai::library::Library::declaration(&library, answer).is_none())
         .collect();
     assert!(missing.is_empty(), "not in the library: {missing:?}");

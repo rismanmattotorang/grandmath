@@ -7,19 +7,23 @@
 //!
 //! The approach comes from the knowledge base of Nafs-Aql
 //! (<https://github.com/rismanmattotorang/nafsaql>, Apache-2.0): an ontology that types what
-//! is extracted, several rankings fused into one, and communities found with Louvain's
-//! method, whose code is in `louvain.rs`.
+//! is extracted, several rankings fused into one, and communities of what belongs together.
+//! `louvain.rs`, `topics.rs` and `export.rs` are its code, changed for Lean libraries.
 #![allow(
     clippy::float_arithmetic,
     reason = "scores of a search, which order results and reach no scene"
 )]
 
+mod export;
 mod graph;
 mod louvain;
 mod ontology;
 mod rank;
+mod topics;
 mod words;
 
+pub use export::{Dump, Entity, Format, RULES, Relation, Rule, Type};
 pub use graph::{Edge, Found, Graph, Node};
 pub use ontology::{Idea, ideas, ideas_in};
 pub use rank::fuse;
+pub use topics::Topic;

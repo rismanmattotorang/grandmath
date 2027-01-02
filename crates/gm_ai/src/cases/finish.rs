@@ -153,10 +153,10 @@ fn remembered(task: &Task, known: &[Remembered]) -> String {
 }
 
 /// How many declarations code looks up before a model is asked (`GM-LOC-11`).
-const NEAR: usize = 10;
+pub(super) const NEAR: usize = 10;
 
 /// What a search found, one declaration to a line, for a model that reads slowly.
-fn looked_up(found: &[Declaration]) -> String {
+pub(super) fn looked_up(found: &[Declaration]) -> String {
     /// Longer statements are there to be read with the tools.
     const LONGEST: usize = 240;
     if found.is_empty() {

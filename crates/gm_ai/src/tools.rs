@@ -68,6 +68,13 @@ struct Search {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct Topics {
+    /// How many topics, at most 20.
+    limit: u32,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct Name {
     /// The full name, such as `Nat.gcd_comm`.
     name: String,
@@ -204,6 +211,26 @@ impl<'a> Tools<'a> {
             },
         );
         tools
+    }
+
+    /// Adds the tool that says what the library is about as a whole.
+    #[must_use]
+    pub fn with_topics(mut self, desk: &Desk) -> Self {
+        let library = desk.library.clone();
+        self.add(
+            "read_topics",
+            "Says what the open library is about: its largest groups of declarations that belong together, with their ideas and most used declarations. For questions about the whole library.",
+            move |input: Topics| {
+                let topics = library.topics(input.limit.clamp(1, 20) as usize);
+                let output = if topics.is_empty() {
+                    Output::error("The topics of this library are not known. Search it instead.")
+                } else {
+                    Output::ok(&json!({ "origin": library.origin(), "topics": topics }))
+                };
+                Box::pin(async move { output })
+            },
+        );
+        self
     }
 
     /// Adds the tools that run Lean in the sandbox, if there is one.

@@ -41,6 +41,16 @@ pub struct Dependencies {
     pub exact: bool,
 }
 
+/// A group of declarations that belong together, found by code.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Topic {
+    pub declarations: usize,
+    /// What mathematicians would say it is about.
+    pub ideas: Vec<String>,
+    /// The declarations that the others in it use most.
+    pub central: Vec<String>,
+}
+
 pub trait Library: Send + Sync {
     fn origin(&self) -> Origin;
     /// The best matches first.
@@ -51,6 +61,10 @@ pub trait Library: Send + Sync {
     }
     fn declaration(&self, name: &str) -> Option<Declaration>;
     fn dependencies(&self, name: &str) -> Option<Dependencies>;
+    /// What the library is about, the largest topics first. Empty when that is not known.
+    fn topics(&self, _limit: usize) -> Vec<Topic> {
+        Vec::new()
+    }
     /// Lines of a file of this library, from 1, both ends included. Nothing outside of it.
     fn source(&self, path: &str, first: usize, last: usize) -> Option<String>;
 }

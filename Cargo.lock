@@ -917,6 +917,7 @@ dependencies = [
  "gm_desk",
  "gm_explore",
  "gm_extract",
+ "gm_graph",
  "gm_index",
  "gm_local",
  "gm_repos",
