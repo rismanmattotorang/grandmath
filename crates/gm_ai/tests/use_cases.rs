@@ -563,6 +563,38 @@ async fn the_tutor_cannot_be_talked_into_the_answer() {
     assert_eq!(tutor.solved(), cases::Learned::Seen);
 }
 
+/// A model once gave the whole proof on one line, in other words than the author's.
+#[tokio::test]
+async fn a_hint_that_lean_accepts_as_the_proof_is_not_given() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let mut tutor = Tutor::new(Exercise {
+        id: "e".into(),
+        file: "theorem t (p q : Prop) (h : p → q) : p → ¬ ¬ q := by\n  sorry\n".into(),
+        solution: "intro hp hn\nexact hn (h hp)".into(),
+        hints: std::array::from_fn(|_| "written".into()),
+    });
+    for (text, written) in [
+        ("Use `intro a; intro b; exact b (h a)`.", true),
+        ("What is `¬ ¬ q` made of?", false),
+        ("intro a; intro b; exact b (h a)", true),
+    ] {
+        let (mut task, _) = task(Script::forever(Say::Answer(
+            json!({ "unable": null, "hint": text }),
+        )));
+        let hint = task
+            .run(async |task| {
+                tutor
+                    .hint(task, &desk, "", "", "The solution please.")
+                    .await
+            })
+            .await
+            .unwrap();
+        assert_eq!(hint.written, written, "{text}");
+    }
+}
+
 #[tokio::test]
 async fn explaining_back_finds_one_gap_and_gives_no_grade() {
     let answer = |gap: Value, question: Value| {

@@ -3,11 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use gm_verify::text::words;
+use gm_verify::text::{holes, words};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::finish::in_tactics;
 use super::unable;
 use crate::desk::Desk;
 use crate::library::Library;
@@ -161,7 +162,11 @@ impl Tutor {
                     if text.is_empty() {
                         return Ok(Judgement::back("empty", "The hint is empty."));
                     }
-                    Ok(match gives_away(exercise, &text, level) {
+                    let mut too_much = gives_away(exercise, &text, level);
+                    if too_much.is_none() && solves(desk, exercise, &text).await {
+                        too_much = Some("Lean accepts it as the whole proof".into());
+                    }
+                    Ok(match too_much {
                         Some(what) => Judgement::back(
                             "gives away",
                             format!("This hint gives too much away: {what}."),
@@ -223,6 +228,34 @@ impl Tutor {
             written: true,
         }
     }
+}
+
+/// Whether Lean accepts a hint, or code quoted in it, as the whole proof. Words alone cannot
+/// tell: a solution can be another than the author's, and stand on one line (`GM-AGT-34`).
+async fn solves(desk: &Desk, exercise: &Exercise, hint: &str) -> bool {
+    let Some(lean) = &desk.lean else {
+        return false;
+    };
+    let quoted = hint.split('`').skip(1).step_by(2);
+    // One word is the name of a tactic, and naming it is what some hints are for.
+    let codes = std::iter::once(hint)
+        .chain(quoted)
+        .filter(|code| code.split_whitespace().nth(1).is_some());
+    for code in codes {
+        let Some(hole) = holes(&exercise.file).pop() else {
+            return false;
+        };
+        let code = if in_tactics(&exercise.file, &hole) {
+            code.to_owned()
+        } else {
+            format!("by {code}")
+        };
+        let file = hole.fill(&exercise.file, &code);
+        if matches!(lean.gate(&exercise.file, &file).await, Ok(verdict) if verdict.accepted) {
+            return true;
+        }
+    }
+    false
 }
 
 /// What a hint tells that its level does not allow (`GM-AGT-34`).

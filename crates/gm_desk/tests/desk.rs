@@ -160,6 +160,15 @@ fn lessons_take_numbers_and_new_words() {
     assert_eq!(scene.steps[1].title, "A title");
     plan.parameters = vec![parameter(largest + 1)];
     assert!(templates.build(&plan).is_err());
+
+    // A small model names a part with its title, and asks what no part answers.
+    let mut slips = step("step:2: Multiply by 5");
+    slips.question = Some(Question {
+        ask: "What?".into(),
+        answer_from: "clock-arithmetic".into(),
+    });
+    let scene = templates.build(&story("clock-arithmetic", None, vec![slips]));
+    assert!(scene.unwrap().steps[1].ask.is_none());
 }
 
 #[test]

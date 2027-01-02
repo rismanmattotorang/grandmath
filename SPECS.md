@@ -538,7 +538,7 @@ Parameters are a list of names and JSON values, because strict schemas do not al
 
 `GM-AGT-32` In an exercise the assistant is the tutor. Hints have five levels: a question back, the idea, the name of a lemma, the next step, the full answer. The tutor starts at the first and moves up only when asked. Level 5 needs a separate click, and A4 is not offered inside an open exercise.
 `GM-AGT-33` An exercise solved with level 4 or 5 counts as seen, not as learned. Its review comes sooner and is done without help.
-`GM-AGT-34` The tutor sees the exercise, its reference solution, the learner's attempt and Lean's messages. Hints at levels 1 to 4 are searched for the reference solution's text before they are shown, and replaced by a written hint if it is there.
+`GM-AGT-34` The tutor sees the exercise, its reference solution, the learner's attempt and Lean's messages. Hints at levels 1 to 4 are searched for the reference solution's text before they are shown, and Lean tries whether the hint or code in it is a whole proof. If so, a written hint takes its place.
 `GM-AGT-35` Reviews are scheduled by the ordinary algorithm of `GM-LRN-3` from recorded answers. A model does not estimate what the learner knows; published comparisons favour dedicated models for this. A6 may add a question to the next review, and the learner can remove it.
 `GM-AGT-36` A7 uses only topics that exist or declarations in the index. A topic without a lesson is shown as missing, not invented. The result is a path file (`GM-LRN-1`) that the learner can edit.
 `GM-AGT-37` What the learner wrote, and the record of answers, stay on the computer. They are sent only within the task where the learner is writing.
