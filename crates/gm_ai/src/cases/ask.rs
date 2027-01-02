@@ -74,8 +74,7 @@ impl Reply {
 struct Answer {
     unable: Option<String>,
     sentences: Vec<SaidSentence>,
-    /// A complete Lean example, if the learner asked for code or if it says more than words.
-    /// Otherwise null.
+    /// A complete Lean file, only if the learner asks to see code. Otherwise null.
     example: Option<String>,
 }
 
@@ -85,7 +84,7 @@ The first sentence answers the question. Then say why, with a small example wher
 Some declarations of the open library are looked up for you already, by words alone, so most of them may have nothing to do with the question. Use the tools when you need others.
 A sentence about this library names the declarations or lines it rests on in `links`, as full names. A sentence from general knowledge has `general` set to true and no links.
 If the learner asks whether something is true, say what is known and from where. Only Lean can settle it, and the learner can let it: with Test a guess.
-An example in `example` is a complete Lean 4 file that compiles by itself: it imports the `module` of every declaration that it takes from this library, or defines what it needs.";
+Set `example` to null unless the learner asks to see code. If they do, it is a complete Lean 4 file that compiles by itself: it imports the `module` of every declaration that it takes from this library, or defines what it needs.";
 
 /// Added while the learner solves an exercise.
 const EXERCISE: &str = "

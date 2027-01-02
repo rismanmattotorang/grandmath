@@ -15,12 +15,6 @@
   <a href="https://rismanmattotorang.github.io/grandmath/"><b>Website</b></a>
 </p>
 
-## Watch
-
-<a href="#watch"><img src="assets/film/grandmath.webp" width="100%" alt="A film of 82 seconds without sound: lessons that move, the code beside them, the assistant on your own computer, and Lean checking a proof."></a>
-
-<sub>82 seconds, silent here. The website plays it with sound.</sub>
-
 ## Learn by changing something
 
 Every topic has a picture, a number to change, a question to answer before you see the answer, and a proof to try. What you learned comes back for review at the right time.
@@ -50,7 +44,7 @@ Starting from Rust? [Charon](https://github.com/AeneasVerif/charon) and [Aeneas]
 
 ## An assistant that has to prove it
 
-It explains, finds, animates, tests a guess and finishes proofs. A model can be wrong and sound sure, so here a proof counts only after a fresh Lean process has accepted it.
+Ask it anything, and go on from its answer. It also explains, finds, animates, tests a guess and finishes proofs. A model can be wrong and sound sure, so here a proof counts only after a fresh Lean process has accepted it.
 
 <picture>
   <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/readme/assistant-narrow-dark.svg">

@@ -15,6 +15,8 @@ grandmath-cli scene check my.scene.json          # is this scene right?
 ```sh
 grandmath-cli index build ~/lean/my-library my.index
 grandmath-cli index search my.index add comm
+grandmath-cli index topics my.index               # what the library is about
+grandmath-cli index graph my.index library.ttl   # its graph: .json, .ttl, .jsonld, .graphml, .nodes.csv, .links.csv
 grandmath-cli author scene my.index Nat.add_comm > comm.scene.json
 ```
 
@@ -32,13 +34,14 @@ grandmath-cli ai key set claude                  # reads the key from standard i
 ## The assistant
 
 ```sh
+grandmath-cli ai ask "why is the remainder always smaller?" --in ~/lean/my-library --talk talk.json
 grandmath-cli ai find "does the order matter when I add" --in ~/lean/my-library
 grandmath-cli ai explain Nat.add_comm --level new
 grandmath-cli ai finish Proof.lean --write Proved.lean
 grandmath-cli ai guess "∀ n : Nat, n * n + n + 41 < 2000"
 ```
 
-No command changes a file of yours. `--write` only creates a new one. `--json` gives an answer that a program can read.
+The file of `--talk` holds the conversation, and the next question with it goes on from there. No other command changes a file of yours. `--write` only creates a new one. `--json` gives an answer that a program can read.
 
 ## For other agents
 
@@ -46,4 +49,4 @@ No command changes a file of yours. `--write` only creates a new one. `--json` g
 grandmath-cli mcp --in ~/lean/my-library
 ```
 
-This serves the library and Lean to any program that speaks the Model Context Protocol: searching, reading declarations, and checking a proof.
+This serves the library and Lean to any program that speaks the Model Context Protocol: searching, reading declarations and topics, and checking a proof.

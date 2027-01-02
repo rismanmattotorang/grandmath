@@ -143,7 +143,7 @@ LAYERS = (
     ("Scene, version 1", "One file. Every view computes the same frame from it.", None),
     ("Making", "scenes, answers", (("Scene author", "gm_author"), ("Lessons", "gm_explore"), ("Assistant", "gm_ai"), ("Proof gate", "gm_verify"), ("Local models", "gm_local"), ("Engine", "smiley_core"), ("Graph and ideas", "gm_graph"), ("Waves", "gm_compute"))),
     ("Reading", "understands code", (("Library index", "gm_index"), ("Lean extractor", "gm_extract"), ("Rust to Lean", "gm_rust2lean"), ("Repositories", "gm_repos"))),
-    ("Libraries", "any Git repository", (("openai/math", "Lean"), ("constantterm/gln", "Lean"), ("Your own", "Lean or Rust"))),
+    ("Libraries", "any Git repository", (("openai/math", "Lean"), ("constantterm/gln", "Lean"), ("riemann-hypothesis", "Lean"), ("Your own", "Lean or Rust"))),
 )
 ARCH = ("Architecture in layers. Libraries are read by the index, the Lean extractor and the Rust to Lean translator. Lessons, templates and the assistant turn them into scenes, with local models and a proof gate. "
         "One scene file feeds the native view, the web view and Studio. The desktop app, built on Zed, holds the native and web views.")
@@ -176,7 +176,7 @@ def architecture(c, narrow):
                 bx, by = side + pad + (i % cols) * (bw + gap), y + top + (i // cols) * (bh + gap)
                 wide = bw if not (narrow and i == len(items) - 1 and len(items) % 2) else W - 2 * pad
                 b += f'<rect x="{bx:.1f}" y="{by}" width="{wide:.1f}" height="{bh}" rx="10" fill="{c["paper"]}" stroke="{c["line"]}" stroke-width="1.5"/>'
-                b += text(t, bx + 16, by + bh * .43, fs, c["ink"], weight=500)
+                b += text(t, bx + 16, by + bh * .43, fs if len(t) < 17 else fs * 17 / 20, c["ink"], weight=500)
                 b += text(code_name, bx + 16, by + bh * .78, cs, c["teal"], "code" if "_" in code_name or "/" in code_name or code_name == "grandmath" else "ui")
         y += h
         if n < len(LAYERS):

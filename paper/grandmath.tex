@@ -398,7 +398,7 @@ Scenes are written by templates, by the learner or by a model. A model returns s
 \begin{problem}Can a model small enough for an ordinary computer serve a learner, without a second, weaker product beside the one for large models?\end{problem}
 \begin{hypothesis}It can, if code does what code can do, the model is asked only for what is left, and a checker decides in either case.\end{hypothesis}
 
-There is one assistant with nine jobs in the editor: explain, find, animate, finish a proof, write a long proof from a plan, test a guess, write a claim in Lean, read a claim, and plan a path. Lessons add hints for an attempt and a comparison of the learner's own explanation with the points of the lesson. Each job is data: instructions, allowed tools, an output schema, limits, and the check that ends it. What differs between a local and a cloud model is only the transport (Fig.~\ref{fig:hybrid}).
+There is one assistant with ten jobs in the editor: answer an open question in a conversation, explain, find, animate, finish a proof, write a long proof from a plan, test a guess, write a claim in Lean, read a claim, and plan a path. Lessons add hints for an attempt and a comparison of the learner's own explanation with the points of the lesson. Each job is data: instructions, allowed tools, an output schema, limits, and the check that ends it. What differs between a local and a cloud model is only the transport (Fig.~\ref{fig:hybrid}).
 
 \begin{figure}[t]\centering
 \begin{tikzpicture}[node distance=4mm]
@@ -435,7 +435,7 @@ Our first design let the local model call tools as a cloud model does. One quest
 \end{enumerate}
 
 \subsection{A library as a graph}\label{sec:graph}
-Nodes are declarations. An edge says that a statement names another declaration or that a proof uses it. Both come from source text, so no build is needed. Beside the graph stands an ontology, in the spirit of Nafs-Aql: 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it. ``Order does not matter when I add'' thus meets \lean{add\_comm}. Rankings are fused by place~\cite{rrf}. For a goal, the search also follows links from the theorems most like it. Theorems that say the same for another number type are shown once.
+Nodes are declarations. An edge says that a statement names another declaration or that a proof uses it. Both come from source text, so no build is needed. Beside the graph stands an ontology, in the spirit of Nafs-Aql: 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it. ``Order does not matter when I add'' thus meets \lean{add\_comm}. Rankings are fused by place~\cite{rrf}. For a goal, the search also follows links from the theorems most like it. Theorems that say the same for another number type are shown once. Communities found with Louvain's method~\cite{louvain} give the topics of a library without a model, and the graph can be exported as Turtle, JSON-LD, GraphML, JSON or CSV. This code comes from Nafs-Aql and was adapted to Lean: the library itself says what names what, so no model extracts anything.
 
 \section{Evaluation}\label{sec:eval}
 \subsection{Retrieval}

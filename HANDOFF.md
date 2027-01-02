@@ -2,12 +2,12 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 1 January 2027, 22:45 UTC. Every check passes except the Windows package, whose cause (two versions of the crate `windows` in the lock) is fixed; `desktop/check_lock.py` guards it. When all checks are green, merge pull request 9.*
+*Last update: 2 January 2027. Pull request 9 (phases 3 to 5) and then 10 (Hybrid AI, documents) are merged when their last packages are built; no check has failed on their newest commits. The branch `claude/project-thread-exqubv` adds open questions and more graph code.*
 
 ## Start here
 
 1. Read `CLAUDE.md` (rules), `SPECS.md` sections 2, 3 and 13, and `ROADMAP.md`. Then this file.
-2. Work on branch `claude/project-thread-qxmuaa`. It is [pull request 9](https://github.com/rismanmattotorang/grandmath/pull/9) into `main`. If a new account may only push to another branch, start that branch from this one and open a new pull request that replaces number 9.
+2. See which pull requests are open. Number 9 comes before number 10, and number 10 before the branch `claude/project-thread-exqubv`, because each contains the one before. Work on the newest. A push starts the slow macOS checks again, so push to an open request only when it needs a change.
 3. Look at the checks of the last commit. Fix what is red first.
 4. Go on with "In progress", then "Left to do", in order.
 
@@ -35,13 +35,13 @@ For whoever continues this work, with or without the earlier conversations. Ever
 - **`gm_compute`:** sums of waves on the processor or the graphics card with equal bits, through `wgpu`. This replaces CubeCL of the plan (D23).
 - **`gm_explore`:** 32 lessons as functions of numbers. `grandmath-cli explore`.
 - **`gm_learn`** and `lessons/*.toml`: three paths, 32 exercises whose solutions pass the real gate, reviews by SM-2. **`gm_wasm`** brings both to Studio, which shows paths, sliders, reviews, hints and solutions.
-- **`gm_ai`, `gm_verify`:** every use case A1 to A13 and the gate, on the command line (`grandmath-cli ai`). Tested with a scripted model only.
+- **`gm_ai`, `gm_verify`:** every use case A1 to A14 and the gate, on the command line (`grandmath-cli ai`). Tested with a scripted model only.
 
 - **Paths, sliders, exercises and reviews in the desktop app** (`gm_panel`: `learner.rs`, `study.rs`, `exercise.rs`, `stage.rs`, `atlas.rs`). `check_lessons.py` opens a path, a topic and moves a slider; `check_atlas.py` opens an exercise, sees `sorry` refused and a proof accepted by Lean.
 
 - **The editor around code**, `desktop/grandmath/src/parts.rs`: files, find, go to file, line and name, command palette, terminal, problems and a settings file, all from Zed. `desktop/check_editor.py` uses them by keyboard.
 
-- **The assistant in the app**, `desktop/gm_panel/src/assistant/`: nine jobs (`mod.rs`, `view.rs`), the work on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`), and in a lesson a hint for the learner's attempt and "explain it in your own words" (`study.rs`). `gm_desk` gives it an index and templates, also for `grandmath-cli ai draw`. `desktop/check_assistant.py` plays it in a real window with answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only): notice, key, explanation, stop, a proof into the file and one undo, an animation and a change, hint, explaining back.
+- **The assistant in the app**, `desktop/gm_panel/src/assistant/`: ten jobs, the first of them an open question with follow-ups (`mod.rs`, `view.rs`), the work on a thread of its own (`ask.rs`), provider, model, key and notice (`setup.rs`), formulas between words (`prose.rs`), and in a lesson a hint for the learner's attempt and "explain it in your own words" (`study.rs`). `gm_desk` gives it an index and templates, also for `grandmath-cli ai draw`. `desktop/check_assistant.py` plays it in a real window with answers from a file (`GRANDMATH_AI_REPLIES`, debug builds only): notice, key, explanation, stop, a proof into the file and one undo, an animation and a change, hint, explaining back.
 
 ## In progress
 
@@ -67,7 +67,7 @@ From number 2 on this belongs to the work on Hybrid AI (models on the learner's 
 1. A final sweep from end to end: root causes first, then symptoms.
 2. New screenshots for the README, the website and the paper. All documents revised to match the app as built.
 3. A short film that introduces GrandMath for teaching and research.
-4. The README as a landing page with pictures, diagrams, the film and links to the documents.
+4. The README as a landing page with pictures, diagrams and links to the documents. The film is on the website only (the owner, 2 January 2027).
 5. A website on GitHub Pages. There is no Pages workflow on `main` yet.
 6. The paper: no development roadmap, the design and features as they are, ready to publish, with further research and development.
 

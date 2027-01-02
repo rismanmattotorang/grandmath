@@ -60,6 +60,8 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D34 | Code searches and tries tactics before a model is asked. | Measured: 20 of 20 task goals and 18 of 20 held-out goals need no model (section 15.6) |
 | D35 | Links between declarations are followed for goals and not for questions in words. | Measured: recall at 50 rises from 71.6 % to 80.0 % for goals; for sentences the links moved answers down |
 | D36 | Only proofs that passed the gate are remembered, and only on this computer. | A memory of what a model said would keep its mistakes. Other work of the learner was never agreed to be sent |
+| D37 | The assistant also answers open questions, in a conversation. | Ten set jobs left no place for "why?". The words of such an answer cannot be checked by code, so its sources and its Lean examples are |
+| D38 | Topics and export of the graph are code from Nafs-Aql; its reading of text by a model is not taken. | A Lean library says itself what names what, so nothing has to be guessed from prose |
 
 ## 3. Architecture
 
@@ -101,7 +103,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_author` | Turns declarations into scenes with templates, draws maps, checks that texts can be read | `gm_scene`, `gm_layout`, `gm_index`, RaTeX for the size of formulas | MIT |
 | `smiley_core` | The engine for local models on a processor, from Nafs-Aql | no GrandMath crate | Apache-2.0 |
 | `gm_local` | Model list, downloads, the engine's process, the choice for this computer | `smiley_core`, `gm_ai` | MIT |
-| `gm_graph` | Graph of a library, mathematical ideas, search | `gm_index` | MIT; `louvain.rs` Apache-2.0 from Nafs-Aql |
+| `gm_graph` | Graph of a library, mathematical ideas, search, topics, export | `gm_index` | MIT; `louvain.rs`, `topics.rs` and `export.rs` Apache-2.0 from Nafs-Aql |
 | `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
 | `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
 | `gm_compute` | Sums of waves on the processor or the graphics card, and which is faster here | `rayon`; `wgpu` behind a feature | MIT |
@@ -430,6 +432,7 @@ Three ideas carry the design.
 | `read_declaration` | Statement, documentation, kind, source lines, status | `gm_index`, `gm_extract` | read |
 | `read_lines` | Lines of a file of the library, and of no other file | `gm_index` | read |
 | `read_dependencies` | What a declaration uses, and what uses it | `gm_index` | read |
+| `read_topics` | The largest topics of the library, with their ideas and most used declarations (A14 and outside agents) | `gm_graph` | read |
 | `read_goal` | Goal and messages at a position | Lean server | read |
 | `check_lean` | Compiles a candidate and returns errors and open goals | `gm_verify` | sandbox |
 | `try_proof` | Puts a proof in the place of the open `sorry` and compiles the file | `gm_verify` | sandbox |
@@ -477,6 +480,7 @@ Replies are read whole, not streamed: an answer is judged before it is shown, an
 | **A11 Prove Rust** | "Show this function is correct" | Drafts the specification and proof for Aeneas's output | Learner confirms the specification, then the gate | 4 |
 | **A12 Long proof** | "Work on this theorem" | Splits it into lemmas as a map, proves them one by one, keeps what worked | Proof gate for each lemma and the whole | 5 |
 | **A13 What changed** | Updates a repository | Describes changed statements that matter for the learner's paths | The difference is computed; only the words are the model's | 5 |
+| **A14 Ask anything** | "Why does it need that?" | Answers an open question, and goes on from the last answer. Looks things up first, and may show a Lean example | Links must exist in the index; Lean reads the example; the learner judges the words | 11 |
 
 A1 to A4 share every part of the loop, so they come first. A5 to A7 teach. A8 to A12 are for research, where a wrong statement is the main danger.
 
@@ -538,10 +542,16 @@ Parameters are a list of names and JSON values, because strict schemas do not al
 `GM-AGT-36` A7 uses only topics that exist or declarations in the index. A topic without a lesson is shown as missing, not invented. The result is a path file (`GM-LRN-1`) that the learner can edit.
 `GM-AGT-37` What the learner wrote, and the record of answers, stay on the computer. They are sent only within the task where the learner is writing.
 
+**Open questions: A14**
+
+`GM-AGT-41` An open question gets the last six turns of the conversation, the declaration at the cursor and the nearest declarations. Each sentence names a source that code looks up, or says that it is general knowledge. Lean compiles an example before the learner sees it. If it still fails after two corrections, it is shown with that verdict. That an example compiles is never called a proof.
+`GM-AGT-42` A conversation belongs to one provider. When the learner changes the provider it begins again, so that what was asked of Local AI is never sent to the cloud. It lives in the window and is not stored, apart from the record of each exchange (`GM-AGT-3`).
+`GM-AGT-43` In an exercise an open question explains ideas and shows no code (`GM-AGT-32`).
+
 ### 8.8 How agents are tested
 
 `GM-AGT-38` Tests use recorded exchanges and a scripted model that can misbehave. Continuous integration needs no key and spends nothing.
-`GM-AGT-39` A fixed task set is in `evals/`: 20 goals with the library pinned, 20 storyboards, 20 search questions, 20 claims to state in Lean of which half have a known trap, 20 guesses of which half are false, and 20 tutor dialogues that ask for the answer. Lean checks every reference proof, and that no trap says the same as the right statement. A draft counts as right only if it is the reference by definition; two true statements are always equivalent, so a proof of that would show nothing. The others are read by a person. A live run is started by a person, with `grandmath-cli ai eval`. It records model, date, tokens, cost and every outcome in `research/data/`. Results are reported with their number of tasks, also when they are poor.
+`GM-AGT-39` A fixed task set is in `evals/`: 20 goals with the library pinned, 20 storyboards, 20 search questions, 20 claims to state in Lean of which half have a known trap, 20 guesses of which half are false, 20 tutor dialogues that ask for the answer, and 12 open questions. Lean checks every reference proof, and that no trap says the same as the right statement. A draft counts as right only if it is the reference by definition; two true statements are always equivalent, so a proof of that would show nothing. The others are read by a person. A live run is started by a person, with `grandmath-cli ai eval`. It records model, date, tokens, cost and every outcome in `research/data/`. Results are reported with their number of tasks, also when they are poor.
 `GM-AGT-40` A change to instructions, tools or default model is compared on that set before it ships.
 
 | Gate | Must pass |
@@ -787,6 +797,10 @@ question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> acce
 `GM-KG-3` A question in words is searched by words and ideas. Rankings of different kinds are joined by their places, not their scores.
 `GM-KG-4` A goal is searched by words, and by following links from the theorems most like it. Results that say the same for another type are left out.
 `GM-KG-5` Up to 2,000 modules are read in full, in about a second for 30,000 declarations on 4 cores. Beyond that only names are searched.
+`GM-KG-6` The groups of declarations that belong together are the topics of a library. Each is shown with the ideas in its names and the declarations that its others use most. No model is asked. The assistant reads them for questions about a whole library.
+`GM-KG-7` The graph can be written for other programs, as JSON, Turtle, JSON-LD, GraphML or the two CSV files of Neo4j, with its schema: declarations, modules and ideas, joined by `states`, `uses`, `in_module`, `imports` and `about`. It is checked against that schema before it is written, and no file is replaced.
+
+Louvain's method, the topics and the export are code from Nafs-Aql, changed for Lean libraries.
 
 ### 15.5 Cloud AI beside it
 

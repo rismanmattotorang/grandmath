@@ -11,6 +11,8 @@ State of phases 6 to 11, for whoever goes on with them. `HANDOFF.md` has the res
 - **Local engine.** `crates/smiley_core` (from Nafs-Aql) and `crates/gm_local`. Try it: `grandmath-cli local`, `grandmath-cli local get`, `grandmath-cli local try qwen3-4b "What is a prime number?"`.
 - **Providers.** Local AI by default, Claude, OpenAI, DeepSeek, OpenRouter, each with a short list: `grandmath-cli ai models`.
 - **Knowledge.** `crates/gm_graph`. Measure it: see `research/data/graph-search.json`, which names its two programs.
+- **Graph from Nafs-Aql.** `louvain.rs`, `topics.rs` and `export.rs` in `gm_graph` are its code, changed for Lean. Try `grandmath-cli index topics` and `index graph`.
+- **Open questions** (A14): `crates/gm_ai/src/cases/ask.rs`, the job "Question" in the window, `grandmath-cli ai ask`, `evals/questions.json`.
 - **Agent.** Look-up, tactics, hints and memory are in `crates/gm_ai/src/cases/finish.rs`, `by_code.rs`, `memory.rs` and `task.rs`.
 - **Task sets.** `evals/` and `evals/held-out/`. Do not tune on the second.
 
@@ -21,9 +23,10 @@ State of phases 6 to 11, for whoever goes on with them. `HANDOFF.md` has the res
 
 ## Next
 
-1. Pages must be set to "GitHub Actions" once (Settings, Pages, Source). Then `.github/workflows/site.yml` publishes the website from `main`.
+1. `.github/workflows/site.yml` publishes the website from `main`. Pages is set to "GitHub Actions". Look at the first publication.
+1. The film is on the website only, not in the README. The owner decided this on 2 January 2027.
 2. Local against Cloud on the same task sets. Needs keys.
-3. Gate G10 on a computer with a graphics card.
+3. Gate G10 on a computer with a graphics card. The owner put this off on 2 January 2027.
 4. A release: push a tag `v0.1.0`, and `packages.yml` publishes the packages.
 
 ## Good to know

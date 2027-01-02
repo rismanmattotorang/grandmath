@@ -6,7 +6,7 @@ Two positions were argued against each other before anything was drawn. They are
 |---|---|---|---|
 | What is at the top? | The product itself, moving and ready to be touched | A sentence that says what it is, and a button | Both in one view: the sentence on the left, and a real piece of mathematics on the right that answers to the hand. No stock pictures, no screenshot first |
 | Does it move by itself? | Yes, or nobody learns that it can move | Movement competes with the sentence | It moves slowly until touched, then belongs to the visitor. With reduced motion it stands still |
-| The film | Starts on its own | Starts when asked | When asked. It has sound, and it is heavy. The README shows the silent version |
+| The film | Starts on its own | Starts when asked | When asked. It has sound, and it is heavy. The README has no film |
 | How much on one page? | One idea for each screen | Everything a search may ask for | One idea for each screen, in the order in which people doubt: what is it, does it work, will it lie to me, where do my questions go, what can I do with it |
 | Proof of quality | Beauty | Numbers | Numbers that somebody can check, each linked to the file it comes from. No quotes and no logos of others |
 | Documents | In the app | On the page | The guide is Markdown in the repository and is rendered here, so there is one text |
