@@ -4,14 +4,15 @@ For whoever continues this work, with or without the earlier conversations. Ever
 
 *Last update: 2 January 2027. The owner asked to launch version 0.1.0 as soon as pull requests 9, 10 and 11 are merged and `main` is green. Signing, cloud keys and graphics cards come later.*
 
-**To launch**
+**Where the launch stands**
 
-1. Number 9 is merged. Number 10 has one check that GitHub cancelled because it found no Mac machine for three hours. Number 11 (`claude/project-thread-exqubv`) contains all of it: when 11 is green, merge 11, and 10 is merged with it.
-2. See that `main` is green and that the website is published.
-3. Push the tag `v0.1.0`. `packages.yml` builds the packages and makes a draft release with the text in `docs/releases/0.1.0.md`. Look at the draft, then publish it.
-4. Match the owner's clone with `main`, without touching files that were changed there, and run `cargo clean`.
+1. Pull requests 9, 10 and 11 are merged, `main` is green and the website is live.
+2. The tag `v0.1.0` is on commit `2119ba4`. `packages.yml` builds the packages and makes a draft release with the text in `docs/releases/0.1.0.md`. The Linux and Windows packages are built; the Mac packages waited for a machine at GitHub. Look at the draft, then publish it.
+3. Match the owner's clone with `main`, without touching files that were changed there, and run `cargo clean`.
 
-**Not tried:** the save dialog of the graph, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on statements, hints, animations and open questions is being measured; no number for these is published yet.
+The branch `claude/project-thread-my5d9w` has what came after the launch: better pictures and hints with a local model (`GM-AGT-34`, `GM-LOC-13`) and the measurements. It is not merged and needs the owner's yes.
+
+**Not tried:** the save dialog of the graph, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on statements, hints, animations and open questions is measured; the numbers are in `research/hybrid-ai.md`. Whether the hints and explanations help a learner was not judged.
 
 ## Start here
 

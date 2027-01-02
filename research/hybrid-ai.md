@@ -105,6 +105,8 @@ So for theorems of the size a learner meets, the tactics do the work and the 4B 
 
 **Animations.** With all the templates and the steps to write, the first two wishes reached the limit of 6 minutes. With four fitting templates and a clearer task, 5 of the first 11 were drawn, but the model wrote false sentences under some: it used the lesson on sums of two squares for odd numbers, and the clock that multiplies for an addition. Now the model chooses the template and the numbers, and the lesson speaks its own words (`GM-LOC-13`). Of 20 wishes, 4 were drawn, with a median of 56 s. The other 16 got "no fitting template", most of them in half a minute. That is right for most, because the library has no lesson on them: more templates will help here, not a larger model. One of the 4 is not what was asked: the clock lesson multiplies, and the wish was to add. One of the 16 was wrong: the lemmas of a proof have a template.
 
+**Open questions.** Of 12 open questions, 7 answers were good, 4 were not and 1 is for a person to read, with a median of about 30 s.
+
 **Search by meaning.** Qwen3-Embedding 0.6B, sorting the first 30 answers of the graph anew and joined with them by place, raised 40 questions from 31 to 34 right in the first five and from 32 to 35 in the first ten. It took about 20 seconds a question on a busy processor (`search_by_meaning.py`, `data/search-by-meaning.json`). That is a poor trade, so it is not in the app. With a graphics card it may be worth another look.
 
 ## Sources

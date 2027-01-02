@@ -12,6 +12,8 @@ guesses-qwen3-4b: 14 of 20 good, 0 to read, 14 by code alone, median 5 s. Missed
   outcomes: 8 proved, 6 false, 4 not settled, 2 limit
 hints-qwen3-4b: 0 of 20 good, 19 to read, 0 by code alone, median 9 s. Missed: is-this-right
   outcomes: 19 hint, 1 written hint instead
+questions-qwen3-4b: 7 of 12 good, 1 to read, 0 by code alone, median 30 s. Missed: subtraction-stops, two-lists, even-or-odd, show-me-divides
+  outcomes: 6 right source, 3 other source, 1 no example that compiles, 1 example compiles, 1 to read
 search-first-3-qwen3.5-4b-llama: 3 of 3 good, 0 to read, 0 by code alone, median 152 s. Missed: none
   outcomes: 3 first
 search-held-out-qwen3-1.7b: 14 of 20 good, 0 to read, 0 by code alone, median 65 s. Missed: held-out-2, held-out-4, held-out-5, held-out-6, held-out-12, held-out-15
