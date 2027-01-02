@@ -169,6 +169,9 @@ fn lessons_take_numbers_and_new_words() {
     });
     let scene = templates.build(&story("clock-arithmetic", None, vec![slips]));
     assert!(scene.unwrap().steps[1].ask.is_none());
+    let shows = ["step:1", "step:2", "step:3", "step:3", "step:9"];
+    let long = story("clock-arithmetic", None, shows.map(step).to_vec());
+    assert_eq!(templates.build(&long).unwrap().steps.len(), 3);
 }
 
 #[test]

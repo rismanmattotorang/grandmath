@@ -133,7 +133,8 @@ fn arguments(value: &str) -> Result<Vec<String>, Problems> {
 }
 
 /// Small slips that code can put right, so that nobody waits minutes for another try: a part
-/// named together with its title, and a question that no part can answer.
+/// named together with its title, a question that no part can answer, and steps that say more
+/// about a picture after its last part.
 fn mended(story: &Storyboard, parts: &[Part]) -> Storyboard {
     let mend = |name: &mut String| {
         let meant = parts.iter().find(|part| {
@@ -156,6 +157,24 @@ fn mended(story: &Storyboard, parts: &[Part]) -> Storyboard {
                 step.question = None;
             }
         }
+    }
+    let mut last = None;
+    let in_order: Vec<StoryStep> = story
+        .steps
+        .iter()
+        .filter(|step| {
+            let at = parts.iter().position(|part| part.name == step.show);
+            let later = at.is_some() && at > last;
+            if later {
+                last = at;
+            }
+            later
+        })
+        .cloned()
+        .collect();
+    // With one step left the plan was for another picture, and its author should hear that.
+    if in_order.len() > 1 {
+        story.steps = in_order;
     }
     story
 }
