@@ -45,7 +45,16 @@ const DRAW: &str = "\
 Plan a short animated explanation as a storyboard for one of the templates. You choose what to show and what to say. GrandMath computes positions, times and all numbers.
 Use 3 to 8 steps. Each step changes one thing and says in one or two sentences what to look at. At least one step asks the learner to predict something before it is shown; `answerFrom` names the value that the template computes. Never write the answer, and never state a number that the template does not compute.
 Start from a small concrete case. Keep titles under 40 characters and narrations under 200.
+In `show`, copy the name of a part of the chosen template exactly, such as `step:1`, and no other word. Use the parts in their order, each one once. `parameters` holds only numbers that the template lists.
+If no template draws what the learner asks for, answer with `unable` and say so in one sentence. Never bend a template to another subject.
 Name as anchors only declarations that a tool result showed you.";
+
+/// For a model on this computer. Its own sentences about a picture were often wrong, so it
+/// chooses and the template tells (`GM-LOC-13`).
+const CHOOSE: &str = "\
+Choose the template whose picture shows what the learner asks for, and the numbers in it. GrandMath draws the picture and explains it in its own words.
+Copy the template's `name` exactly. `parameters` holds only what that template lists, with the learner's numbers where they gave some. Leave `steps` empty. `declaration` is the one you were given, or null.
+Most wishes have no fitting template. If none draws the very subject that the learner asks for, answer with `unable` and say so in one sentence. Never take a template about another subject.";
 
 /// Draws a declaration or an idea (A3), or changes an earlier storyboard (`GM-AGT-21`).
 pub async fn draw(
@@ -61,7 +70,8 @@ pub async fn draw(
         .ok_or_else(|| Ending::failed("There are no templates to draw with yet."))?;
     let known = declaration.and_then(|name| desk.library.declaration(name));
     let mut templates = author.templates();
-    if task.is_local() {
+    let local = task.is_local();
+    if local {
         let about = format!("{wish} {}", declaration.unwrap_or_default());
         let used = earlier.map(|story| story.template.as_str());
         templates = shortlist(templates, &about, known.is_some(), used);
@@ -87,7 +97,7 @@ pub async fn draw(
     let tools = Tools::reading(desk);
     let conversation = task.converse(
         Brief {
-            instructions: DRAW.into(),
+            instructions: if local { CHOOSE } else { DRAW }.into(),
             question,
         },
         &tools,
@@ -98,6 +108,10 @@ pub async fn draw(
             let Some(mut storyboard) = answer.storyboard else {
                 return Ok(Judgement::back("empty", "`storyboard` is missing."));
             };
+            if local {
+                storyboard.title.clear();
+                storyboard.steps.clear();
+            }
             tidy(&mut storyboard);
             let problems = match author
                 .build(&storyboard)

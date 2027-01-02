@@ -786,6 +786,7 @@ question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> acce
 `GM-LOC-10` Before a model is asked for a proof or about a guess, code tries the usual tactics, in processes that end after 30 seconds. What it finds passes the same gate. A learner who asks for a certain kind of proof, or switches this off, goes to the model at once.
 `GM-LOC-11` Before a model is asked to find or prove something, code searches the library and puts the ten nearest declarations into the question. When Lean does not know a name, similar ones are added to what it said.
 `GM-LOC-12` With a graphics card, GrandMath uses `llama-server` if it is installed and the model fits on the card. If that fails for any reason, the processor takes over and the learner is told. `llama-server` must be build 11556 or newer: older ones load newer models without a warning and answer with nonsense. It is the one engine with a port. The port is free at random and open to this computer only, nobody is answered without a key that is made for each start, and the key goes to the program through its environment, where other accounts cannot read it. Cards of Macs with Intel processors are used only when the learner asks for it.
+`GM-LOC-13` For a picture, a local model chooses the template and its numbers from the four templates that fit the wish best, and the template tells it in its own checked words. Sentences of a small model about a picture were often wrong. If nothing fits, it says so and the learner gets the fallback.
 
 ### 15.3 Models
 

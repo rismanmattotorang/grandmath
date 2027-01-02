@@ -185,8 +185,8 @@ fn order(story: &Storyboard, parts: &[Part]) -> Result<Vec<usize>, Problems> {
     let place = |name: &str| parts.iter().position(|part| part.name == name);
     let mut problems = Vec::new();
     let mut places = Vec::new();
-    if story.steps.is_empty() || story.steps.len() > MOST_STEPS {
-        problems.push(format!("Use 1 to {MOST_STEPS} steps."));
+    if story.steps.len() > MOST_STEPS {
+        problems.push(format!("Use at most {MOST_STEPS} steps."));
     }
     let known = || {
         let names: Vec<String> = parts
@@ -232,7 +232,11 @@ fn ask(step: &StoryStep) -> Option<String> {
     step.question.as_ref().map(|question| question.ask.clone())
 }
 
+/// A storyboard without steps has the template's own words.
 fn told(story: &Storyboard, subject: &Subject, picture: Picture) -> Result<Scene, Problems> {
+    if story.steps.is_empty() {
+        return gm_author::scene(subject, picture).map_err(|error| vec![error.to_string()]);
+    }
     let parts: Vec<Part> = gm_author::moments(&picture)
         .iter()
         .map(|moment| Part {
@@ -266,6 +270,9 @@ fn retold(story: &Storyboard, lesson: &Exploration) -> Result<Scene, Problems> {
     let mut scene = lesson
         .scene(&chosen, &Dispatcher::processor())
         .map_err(|error| vec![error.to_string()])?;
+    if story.steps.is_empty() {
+        return Ok(scene);
+    }
     let parts = lesson_parts(&scene);
     let story = &mended(story, &parts);
     let places = order(story, &parts)?;

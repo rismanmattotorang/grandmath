@@ -372,6 +372,12 @@ impl Author for Sketcher {
         if story.template != "plain" {
             return Err(vec![format!("there is no template {}", story.template)]);
         }
+        if story.steps.is_empty() {
+            return Ok(scene(
+                "own",
+                vec![("own words".into(), String::new(), None)],
+            ));
+        }
         Ok(scene(
             &story.title,
             story
@@ -471,6 +477,22 @@ async fn a_drawing_has_the_status_the_host_gives_it() {
         .await
         .unwrap();
     assert_eq!(changed.changed_steps, [2]);
+}
+
+#[tokio::test]
+async fn a_local_model_chooses_a_picture_and_does_not_explain_it() {
+    let desk = drawing_desk();
+    let (mut task, _) = task(Script::new(
+        ProviderId::Local,
+        vec![told(story("plain", &["3 by 3 makes 10"]))],
+    ));
+    let drawing = task
+        .run(async |task| cases::draw(task, &desk, Some("double"), "show it", None).await)
+        .await
+        .unwrap();
+    assert_eq!(drawing.scene.steps[0].title, "own words");
+    let story = drawing.storyboard.unwrap();
+    assert_eq!((story.title.as_str(), story.steps.len()), ("", 0));
 }
 
 #[tokio::test]
