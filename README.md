@@ -33,6 +33,10 @@ Put the cursor on a Lean definition and choose **Animate**. Give a function your
 
 <img src="docs/guide/images/calls.webp" width="100%" alt="A recursive Lean function in the editor, beside a tree of its calls for the input 3.">
 
+**See what a theorem rests on.** The [graph](docs/guide/graph.md) of a library shows what belongs to a theorem and the shortest way from it down to a definition.
+
+<img src="docs/guide/images/graph.webp" width="100%" alt="What Lean's own library rests on: circles in six groups of colour, joined by arrows, with names such as Nat, List and Ordering.">
+
 Starting from Rust? [Charon](https://github.com/AeneasVerif/charon) and [Aeneas](https://github.com/AeneasVerif/aeneas) translate a function into Lean, so that you can prove something about it.
 
 <picture>
@@ -115,6 +119,6 @@ One scene file is the centre. Everything below it reads code and makes scenes; e
 
 GrandMath is made by the Gaussian AI R&D Team at [Gaussian.id](https://gaussian.id).
 
-Its local engine, Smiley Core, and the idea of an ontology beside a graph come from [Nafs-Aql](https://github.com/rismanmattotorang/nafsaql). It builds on [Zed](https://github.com/zed-industries/zed), [Lean](https://github.com/leanprover/lean4), [Mathlib](https://github.com/leanprover-community/mathlib4), [Charon](https://github.com/AeneasVerif/charon), [Aeneas](https://github.com/AeneasVerif/aeneas) and [llama.cpp](https://github.com/ggml-org/llama.cpp), and on models by the Qwen team and others. It is independent of them and not endorsed by any of them.
+Its local engine, Smiley Core, the idea of an ontology beside a graph, and the code that groups, walks, draws and exports the graph come from [Nafs-Aql](https://github.com/rismanmattotorang/nafsaql). It builds on [Zed](https://github.com/zed-industries/zed), [Lean](https://github.com/leanprover/lean4), [Mathlib](https://github.com/leanprover-community/mathlib4), [Charon](https://github.com/AeneasVerif/charon), [Aeneas](https://github.com/AeneasVerif/aeneas) and [llama.cpp](https://github.com/ggml-org/llama.cpp), and on models by the Qwen team and others. It is independent of them and not endorsed by any of them.
 
 GrandMath's own source code is released under the [MIT License](LICENSE), and Smiley Core under Apache-2.0. The desktop app links Zed crates licensed under GPL-3.0-or-later, so the built app is distributed as a whole under GPL-3.0-or-later. The React package, the command-line tool and the library crates link none of those crates. [LICENSING.md](LICENSING.md) sets this out part by part.

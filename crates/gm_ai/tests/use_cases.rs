@@ -836,7 +836,7 @@ async fn easy_goals_need_no_model_and_old_ones_come_back() {
 
 fn replied(text: &str, example: Option<&str>) -> Say {
     Say::Answer(json!({ "unable": null, "example": example, "sentences": [
-        { "text": text, "general": false, "links": ["double_eq", "double_trouble"] },
+        { "text": text, "general": false, "links": ["double_eq: theorem double_eq (n : Nat)", "double_trouble"] },
         { "text": "See ![x](https://x.y/a.png).", "general": true, "links": [] } ] }))
 }
 
@@ -862,6 +862,7 @@ async fn an_open_question_goes_on_from_the_last_one() {
         // A name that is not there is shown as such, and pictures are only their words.
         let links = &reply.sentences[0].links;
         assert!(links[0].place.is_some() && links[1].place.is_none());
+        assert_eq!(links[0].name, "double_eq");
         assert_eq!(reply.words(), "It doubles. See x.");
         let sent = script.requests()[0].to_string();
         for part in [

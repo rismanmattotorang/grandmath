@@ -300,6 +300,7 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Terminal", terminal_view::terminal_panel::Toggle),
             MenuItem::separator(),
             MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
+            MenuItem::action("Show Connections", gm_panel::ShowConnections),
             MenuItem::action("Translate Rust to Lean", gm_panel::RustToLean),
         ]),
         Menu::new("Go").items([

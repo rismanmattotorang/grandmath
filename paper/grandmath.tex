@@ -435,11 +435,18 @@ Our first design let the local model call tools as a cloud model does. One quest
 \end{enumerate}
 
 \subsection{A library as a graph}\label{sec:graph}
-Nodes are declarations. An edge says that a statement names another declaration or that a proof uses it. Both come from source text, so no build is needed. Beside the graph stands an ontology, in the spirit of Nafs-Aql: 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it. ``Order does not matter when I add'' thus meets \lean{add\_comm}. Rankings are fused by place~\cite{rrf}. For a goal, the search also follows links from the theorems most like it. Theorems that say the same for another number type are shown once. Communities found with Louvain's method~\cite{louvain} give the topics of a library without a model, and the graph can be exported as Turtle, JSON-LD, GraphML, JSON or CSV. This code comes from Nafs-Aql and was adapted to Lean: the library itself says what names what, so no model extracts anything.
+Nodes are declarations. An edge says that a statement names another declaration or that a proof uses it. Both come from source text, so no build is needed. Beside the graph stands an ontology, in the spirit of Nafs-Aql: 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it. ``Order does not matter when I add'' thus meets \lean{add\_comm}. Rankings are fused by place~\cite{rrf}. For a goal, the search also follows links from the theorems most like it. Theorems that say the same for another number type are shown once. Communities found with Louvain's method~\cite{louvain} give the topics of a library without a model, and the graph can be exported as Turtle, JSON-LD, GraphML, JSON or CSV. This code comes from Nafs-Aql~\cite{nafsaql} and was adapted to Lean: the library itself says what names what, so no model extracts anything.
+
+\textbf{Pictures of the graph.} A picture answers one of three questions: what a library rests on, what belongs to one declaration, and how one declaration rests on another. The first uses PageRank~\cite{pagerank} over who names whom; the second a short personalised walk in both directions in which a rare name counts more, as in HippoRAG~\cite{hipporag} and Nafs-Aql; the third a shortest chain. Fig.~\ref{fig:graph} shows the second. The layout of springs and pushes is that of Nafs-Aql~\cite{nafsaql,nafsuses}, rewritten in Rust: near circles push one by one and distant ones as one cell, which is the idea of Barnes and Hut~\cite{barneshut} with a single grid. It uses only operations that IEEE~754 rounds exactly and returns integers, so the same graph has the same picture on every computer, in the spirit of Section~\ref{sec:method}. A caption states how many links were left out.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/graph.pdf}
+\caption{\lean{Nat.gcd\_comm} and the declarations nearest to it among 76,705 of Lean~4.34.1, as the command line draws it. Arrows lead to what is named, in a statement (full) or in a proof (broken). Colours are communities.}\label{fig:graph}
+\end{figure}
 
 \section{Evaluation}\label{sec:eval}
 \subsection{Retrieval}
-The library is \lean{Init} of Lean 4.34.1 with 29,636 declarations; building the graph takes 0.95\,s. Of four sets of questions in plain words, Table~\ref{tab:retrieval} shows the one never used for tuning. For goals we hide a theorem and ask for the lemmas that its proof uses. Ideas help where the question is a sentence, and links where it is a goal; links made answers to sentences worse and are not used there.
+The library is \lean{Init} of Lean 4.34.1 with 29,636 declarations; building the graph takes 0.41\,s, and 1.5\,s for all 76,705 declarations that come with Lean. A picture of one declaration and what belongs to it takes 0.07\,s, and one of 1,000 circles 0.32\,s. Of four sets of questions in plain words, Table~\ref{tab:retrieval} shows the one never used for tuning. For goals we hide a theorem and ask for the lemmas that its proof uses. Ideas help where the question is a sentence, and links where it is a goal; links made answers to sentences worse and are not used there.
 
 \begin{table}[t]\caption{Retrieval from \lean{Init}}\label{tab:retrieval}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
@@ -541,7 +548,7 @@ Table~\ref{tab:summary} lists the results with the assumption that lies outside 
 GrandMath rests on a few decisions that can be checked. Link Zed and edit almost nothing. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Look things up in code, try tactics, and keep the model, small or large, outside the trusted path. Proof settled the logic of these decisions, and measurement set their sizes and refuted some of our guesses. The result that surprised us most is how little a learner's theorem needs a language model once the right tactics are tried, and how much a small model gains once it need not search by itself. Whether people learn better with it is the question that matters, and it is open.
 
 \section*{Acknowledgment}
-The engine Smiley Core and the idea of an ontology beside a graph come from Nafs-Aql. The text, the code, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
+The engine Smiley Core, the idea of an ontology beside a graph, and the code for communities, nearness, layout and export of the graph come from Nafs-Aql~\cite{nafsaql}. The text, the code, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

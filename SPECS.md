@@ -62,6 +62,7 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D36 | Only proofs that passed the gate are remembered, and only on this computer. | A memory of what a model said would keep its mistakes. Other work of the learner was never agreed to be sent |
 | D37 | The assistant also answers open questions, in a conversation. | Ten set jobs left no place for "why?". The words of such an answer cannot be checked by code, so its sources and its Lean examples are |
 | D38 | Topics and export of the graph are code from Nafs-Aql; its reading of text by a model is not taken. | A Lean library says itself what names what, so nothing has to be guessed from prose |
+| D39 | The graph has a tab of its own, and its layout is code from Nafs-Aql in Rust. A scene of a graph stays as it is. | The map shows folders and not theorems. The layout runs in Rust, so that the app, the command line and a page show the same picture, and it keeps to operations with equal bits. Exact pushes between near nodes and one push for each distant cell place 1,000 things in 0.3 seconds, where the original compared every pair |
 
 ## 3. Architecture
 
@@ -103,7 +104,7 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_author` | Turns declarations into scenes with templates, draws maps, checks that texts can be read | `gm_scene`, `gm_layout`, `gm_index`, RaTeX for the size of formulas | MIT |
 | `smiley_core` | The engine for local models on a processor, from Nafs-Aql | no GrandMath crate | Apache-2.0 |
 | `gm_local` | Model list, downloads, the engine's process, the choice for this computer | `smiley_core`, `gm_ai` | MIT |
-| `gm_graph` | Graph of a library, mathematical ideas, search, topics, export | `gm_index` | MIT; `louvain.rs`, `topics.rs` and `export.rs` Apache-2.0 from Nafs-Aql |
+| `gm_graph` | Graph of a library, mathematical ideas, search, topics, analysis, pictures, export | `gm_index` | MIT; `louvain.rs`, `topics.rs`, `export.rs`, `web.rs`, `place.rs` and `view.rs` Apache-2.0 from Nafs-Aql |
 | `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
 | `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
 | `gm_compute` | Sums of waves on the processor or the graphics card, and which is faster here | `rayon`; `wgpu` behind a feature | MIT |
@@ -796,11 +797,16 @@ question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> acce
 `GM-KG-2` Ideas are data in `ideas.json`: a name, a kind, the parts of Lean names that stand for it, and how people say it. Adding one needs no code.
 `GM-KG-3` A question in words is searched by words and ideas. Rankings of different kinds are joined by their places, not their scores.
 `GM-KG-4` A goal is searched by words, and by following links from the theorems most like it. Results that say the same for another type are left out.
-`GM-KG-5` Up to 2,000 modules are read in full, in about a second for 30,000 declarations on 4 cores. Beyond that only names are searched.
+`GM-KG-5` Up to 2,600 modules are read in full: 76,705 declarations in 1.5 seconds on 4 cores (`research/data/graph-pictures.json`). Beyond that the assistant searches names only, and pictures follow `GM-KG-11`.
 `GM-KG-6` The groups of declarations that belong together are the topics of a library. Each is shown with the ideas in its names and the declarations that its others use most. No model is asked. The assistant reads them for questions about a whole library.
 `GM-KG-7` The graph can be written for other programs, as JSON, Turtle, JSON-LD, GraphML or the two CSV files of Neo4j, with its schema: declarations, modules and ideas, joined by `states`, `uses`, `in_module`, `imports` and `about`. It is checked against that schema before it is written, and no file is replaced.
 
-Louvain's method, the topics and the export are code from Nafs-Aql, changed for Lean libraries.
+`GM-KG-8` A picture shows one of three things: what the library rests on (PageRank over who names whom, with no part of the library filling more than a fifth), one declaration with the fifty nearest to it (a short personalised PageRank in both directions, where a rare name counts more), or the shortest chain by which one declaration rests on another. It **must** say how many things there are in all and how many links it leaves out.
+`GM-KG-9` Places come from a layout of springs and pushes in `gm_graph`, with `+ - * /` and the square root only, and are rounded to whole thousandths. The same graph has the same picture on every computer, in the app and as SVG. Circles do not touch. Names do not cover each other or other circles, except those of what is chosen.
+`GM-KG-10` In the app a picture can be zoomed, moved, walked through, searched by name, seen one group at a time, and saved as SVG. All of it except dragging works from the keyboard, and a screen reader says what is chosen. With reduced motion nothing glides. Colour is never the only sign: groups are named, and lines from proofs are broken.
+`GM-KG-11` Of a library with more modules than `GM-KG-5` allows, the picture shows the modules and who imports whom, which needs no file. For a declaration, the 400 modules nearest to its own are read, and the picture says so.
+
+Louvain's method, the topics, the export, the walk, the layout and the choice of what to show are code from Nafs-Aql, changed for Lean libraries. Its graph page for documents was the model for the one in the app.
 
 ### 15.5 Cloud AI beside it
 

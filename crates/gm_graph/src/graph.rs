@@ -1,10 +1,12 @@
 //! The graph, and the search that walks on it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::OnceLock;
 
 use gm_index::{Declaration, IndexError, Kind, Library, ModuleId};
 use rayon::prelude::*;
 
+use crate::web::Web;
 use crate::{louvain, ontology, rank, words};
 
 /// How two nodes belong together.
@@ -64,6 +66,8 @@ pub struct Graph {
     known: Vec<f32>,
     /// The different words of each name.
     names: Vec<Vec<String>>,
+    /// Who names whom, and how much rests on each, made when a picture needs it.
+    web: OnceLock<(Web, Vec<f32>)>,
 }
 
 /// Importance of a word by where it stands.
@@ -105,7 +109,32 @@ impl Graph {
 
     /// Reads every declaration of a library.
     pub fn of(library: &Library) -> Result<Self, IndexError> {
-        let all = declarations(library);
+        Self::read(library, declarations(library))
+    }
+
+    /// Reads the modules nearest to one, by who imports whom: at most so many. For a library
+    /// that is too large to read while somebody waits.
+    pub fn near(library: &Library, module: ModuleId, most: usize) -> Result<Self, IndexError> {
+        let importers = library.importers();
+        let mut seen = HashSet::from([module]);
+        let mut open = VecDeque::from([module]);
+        let mut near = Vec::new();
+        while let Some(module) = open.pop_front() {
+            near.push(module);
+            if near.len() >= most {
+                break;
+            }
+            let users = importers.get(module.0 as usize).into_iter().flatten();
+            let beside = library.imports(module).chain(users.copied());
+            open.extend(beside.filter(|module| seen.insert(*module)));
+        }
+        near.sort_unstable_by_key(|module| module.0);
+        let all = near.into_iter();
+        let all = all.flat_map(|module| library.declarations(module));
+        Self::read(library, all.collect())
+    }
+
+    fn read(library: &Library, all: Vec<Declaration>) -> Result<Self, IndexError> {
         let used = library.uses(&all)?;
         let by_name = places(&all);
         let mut edges = Vec::new();
@@ -186,6 +215,7 @@ impl Graph {
             edges,
             known,
             names,
+            web: OnceLock::new(),
         }
     }
 
@@ -206,7 +236,26 @@ impl Graph {
         self.names.get(at as usize).map_or(&[], Vec::as_slice)
     }
 
-    /// From, to, and how they belong together.
+    /// Who names whom, for analysis.
+    pub fn web(&self) -> &Web {
+        &self.analysed().0
+    }
+
+    /// How much of the library rests on each node. See [`Web::importance`].
+    pub fn importance(&self) -> &[f32] {
+        &self.analysed().1
+    }
+
+    fn analysed(&self) -> &(Web, Vec<f32>) {
+        self.web.get_or_init(|| {
+            let edges = self.edges.iter().map(|(from, to, _)| (*from, *to));
+            let web = Web::new(self.nodes.len(), edges);
+            let importance = web.importance();
+            (web, importance)
+        })
+    }
+
+    /// From, to, and how they belong together, in the order of the first.
     pub fn edges(&self) -> &[(u32, u32, Edge)] {
         &self.edges
     }
@@ -522,6 +571,31 @@ theorem Num.double_comm (a b : Nat) : Num.double (a * b) = Num.double (b * a) :=
         let found = graph.search("regrouping a product", true, 3);
         assert_eq!(names(&graph, &found)[0], "Num.mul_assoc");
         assert!(graph.search("regrouping", false, 3).is_empty());
+    }
+
+    #[test]
+    fn the_modules_near_one_are_read_and_no_others() {
+        let folder = tempfile::tempdir().unwrap();
+        for (name, text) in [
+            ("A", "theorem a : x := y\n"),
+            ("B", "import A\ntheorem bb : x := a_z\n"),
+            ("C", "import B\ntheorem cc : x := bb\n"),
+            ("D", "import C\ntheorem dd : x := cc\n"),
+        ] {
+            fs::write(folder.path().join(format!("{name}.lean")), text).unwrap();
+        }
+        let library = Library::scan(folder.path()).unwrap();
+        let graph = Graph::near(&library, library.module("C").unwrap(), 3).unwrap();
+        let at = |name| graph.at(name);
+        assert!(at("a").is_none() && at("bb").is_some() && at("dd").is_some());
+        assert_eq!(
+            graph
+                .web()
+                .chain(at("dd").unwrap(), at("bb").unwrap())
+                .unwrap()
+                .len(),
+            3
+        );
     }
 
     #[test]

@@ -8,6 +8,7 @@ On macOS use Cmd in place of Ctrl, except for Ctrl+G and Ctrl+\`.
 | Left, Right | One step back or forward |
 | Enter | Open the code that a step talks about |
 | Ctrl+Alt+A | Animate the declaration at the cursor |
+| Ctrl+Alt+G | Show what belongs to the declaration at the cursor, as a [graph](graph.md) |
 | Ctrl+P | Go to a file |
 | Ctrl+G | Go to a line |
 | Ctrl+F | Find in this file |

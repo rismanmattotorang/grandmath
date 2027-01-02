@@ -17,6 +17,9 @@ grandmath-cli index build ~/lean/my-library my.index
 grandmath-cli index search my.index add comm
 grandmath-cli index topics my.index               # what the library is about
 grandmath-cli index graph my.index library.ttl   # its graph: .json, .ttl, .jsonld, .graphml, .nodes.csv, .links.csv
+grandmath-cli index picture my.index library.svg # a picture of what it rests on
+grandmath-cli index picture my.index one.svg Nat.gcd_comm                # what belongs to one declaration
+grandmath-cli index picture my.index way.svg Nat.gcd_comm Nat.add_comm   # how one rests on another
 grandmath-cli author scene my.index Nat.add_comm > comm.scene.json
 ```
 

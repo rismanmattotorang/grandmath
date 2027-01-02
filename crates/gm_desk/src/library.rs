@@ -10,10 +10,6 @@ use gm_graph::Graph;
 use gm_index::IndexError;
 use gm_scene::Status;
 
-/// Up to this many modules the assistant also searches what documentation and statements
-/// say, and follows what proofs use. Beyond it that would take minutes before the first
-/// answer, so that only names are searched.
-const READ_IN_FULL: usize = 2_000;
 /// How many declarations are read to find out what uses a name in a larger library.
 const MOST_READ: usize = 400;
 
@@ -41,7 +37,7 @@ impl Indexed {
     /// The graph of the library. Takes about a second for 30,000 declarations.
     pub fn graph(&self) -> &Graph {
         self.graph.get_or_init(|| {
-            let whole = self.index.modules().len() <= READ_IN_FULL;
+            let whole = self.index.modules().len() <= gm_graph::READ_IN_FULL;
             let read = whole.then(|| Graph::of(&self.index).ok()).flatten();
             // A file that went away since leaves the names, which are in memory.
             read.unwrap_or_else(|| Graph::of_names(&self.index))

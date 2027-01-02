@@ -22,12 +22,13 @@ actions!(
 );
 
 /// Inside of these Tab walks through the controls.
-const CONTEXTS: [&str; 5] = [
+const CONTEXTS: [&str; 6] = [
     "GrandMathAtlas",
     "GrandMathStage",
     "GrandMathLens",
     "GrandMathAssistant",
     "GrandMathMap",
+    "GrandMathGraph",
 ];
 /// Around controls in a place where Space and Enter have another meaning.
 pub(crate) const CONTROLS: &str = "GrandMathControls";

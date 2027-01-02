@@ -2,7 +2,9 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 2 January 2027. Pull request 9 (phases 3 to 5) and then 10 (Hybrid AI, documents) are merged when their last packages are built; no check has failed on their newest commits. The branch `claude/project-thread-exqubv` adds open questions and more graph code.*
+*Last update: 2 January 2027. Pull request 9 (phases 3 to 5) and then 10 (Hybrid AI, documents) are merged when their last packages are built; no check has failed on their newest commits. The branch `claude/project-thread-exqubv` adds open questions, and a graph that can be analysed, drawn and exported, with code from Nafs-Aql.*
+
+**Unfinished at this push.** The graph (`GM-KG-8` to `GM-KG-11`: `gm_graph`, `desktop/gm_panel/src/graph.rs`, `index picture`, `docs/guide/graph.md`) is written, and its tests and window check (`check_atlas.py`) passed on Linux. Not tried: the save dialog, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on open questions, guesses and animations is only partly measured, and no number for it is published. Next: merge 9, 10 and 11 in this order when green, look at the website, update the owner's clone and clean it.
 
 ## Start here
 

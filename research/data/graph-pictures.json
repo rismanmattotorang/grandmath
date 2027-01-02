@@ -1,0 +1,88 @@
+{
+  "about List.map_append": {
+    "found": {
+      "groups": 9,
+      "links": 165,
+      "things": 90
+    },
+    "milliseconds": "63.2"
+  },
+  "about Nat.add_comm": {
+    "found": {
+      "groups": 5,
+      "links": 164,
+      "things": 90
+    },
+    "milliseconds": "71.6"
+  },
+  "about Nat.gcd_comm": {
+    "found": {
+      "groups": 5,
+      "links": 231,
+      "things": 90
+    },
+    "milliseconds": "60.2"
+  },
+  "graph": {
+    "found": {
+      "declarations": 76705
+    },
+    "milliseconds": "1522.1"
+  },
+  "importance": {
+    "found": [
+      "Nat",
+      "List",
+      "Bool",
+      "BitVec",
+      "Ordering",
+      "Eq",
+      "rfl",
+      "Std.TransCmp"
+    ],
+    "milliseconds": "47.0"
+  },
+  "labels 1000": {
+    "found": 174,
+    "milliseconds": "0.5"
+  },
+  "modules": {
+    "found": {
+      "of": 2520,
+      "things": 84
+    },
+    "milliseconds": "12.5"
+  },
+  "whole 1000": {
+    "found": {
+      "groups": 18,
+      "links": 2011,
+      "things": 966
+    },
+    "milliseconds": "320.6"
+  },
+  "whole 300": {
+    "found": {
+      "groups": 13,
+      "links": 531,
+      "things": 289
+    },
+    "milliseconds": "99.5"
+  },
+  "whole 3000": {
+    "found": {
+      "groups": 31,
+      "links": 6487,
+      "things": 2888
+    },
+    "milliseconds": "1890.3"
+  },
+  "whole 90": {
+    "found": {
+      "groups": 7,
+      "links": 123,
+      "things": 77
+    },
+    "milliseconds": "22.3"
+  }
+}

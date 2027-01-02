@@ -18,6 +18,8 @@ Choose **Open** on a library. You can search by name, or open its modules like f
 
 ![A map of a small library](images/map.webp)
 
+**Graph** shows what the library rests on, and what belongs to one theorem. [The graph](graph.md) explains it.
+
 ## Read code with the Lens
 
 Put the cursor on a declaration. The Lens names it. Inside a proof the Lens shows the goal, which is what is left to prove at this point, and it follows the cursor.

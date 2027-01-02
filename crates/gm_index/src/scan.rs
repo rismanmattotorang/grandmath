@@ -200,10 +200,12 @@ pub fn excerpt(text: &str, line: u32) -> Option<Excerpt> {
 pub(crate) fn excerpts(text: &str, lines: &[u32]) -> Vec<Option<Excerpt>> {
     let scanned = scan(text);
     let one = |line: u32| {
-        let found = scanned
-            .declarations
-            .iter()
-            .find(|found| found.line == line)?;
+        // In the order of the file, and the first of those on one line.
+        let all = &scanned.declarations;
+        let found = all.get(all.partition_point(|found| found.line < line))?;
+        if found.line != line {
+            return None;
+        }
         let mut reader = Reader::new(text);
         reader.at = found.start;
         let command = reader.next_command()?;

@@ -8,6 +8,7 @@ mod changes;
 mod declaration;
 mod device;
 mod exercise;
+mod graph;
 pub mod lean;
 mod learner;
 mod library;
@@ -23,6 +24,7 @@ mod web_stage;
 pub use assistant::{Assistant, serve_model};
 pub use atlas::Atlas;
 pub use catalog::Catalog;
+pub use graph::GraphView;
 pub use map::MapView;
 pub use stage::{Opening, Stage};
 
@@ -41,6 +43,8 @@ actions!(
         OpenStage,
         /// Animates the declaration under the cursor.
         AnimateDeclaration,
+        /// Shows what belongs to the declaration under the cursor, as a graph.
+        ShowConnections,
         /// Adds a repository by its address.
         AddRepository,
         /// Uses a folder of yours as a library. It is only read.
@@ -101,6 +105,9 @@ pub fn init(cx: &mut App) {
         workspace.register_action(|workspace, _: &AnimateDeclaration, window, cx| {
             declaration::animate_at_cursor(workspace, window, cx);
         });
+        workspace.register_action(|workspace, _: &ShowConnections, window, cx| {
+            graph::open_at_cursor(workspace, window, cx);
+        });
         workspace.register_action(|workspace, _: &RustToLean, window, cx| {
             rust::translate_at_cursor(workspace, window, cx);
         });
@@ -123,12 +130,21 @@ pub fn init(cx: &mut App) {
     atlas::bind_keys(cx);
     stage::bind_keys(cx);
     map::bind_keys(cx);
+    graph::bind_keys(cx);
     let animate = if cfg!(target_os = "macos") {
         "cmd-alt-a"
     } else {
         "ctrl-alt-a"
     };
-    cx.bind_keys([KeyBinding::new(animate, AnimateDeclaration, Some("Editor"))]);
+    let connections = if cfg!(target_os = "macos") {
+        "cmd-alt-g"
+    } else {
+        "ctrl-alt-g"
+    };
+    cx.bind_keys([
+        KeyBinding::new(animate, AnimateDeclaration, Some("Editor")),
+        KeyBinding::new(connections, ShowConnections, Some("Editor")),
+    ]);
 }
 
 /// Opens the first lesson.

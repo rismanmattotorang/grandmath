@@ -165,6 +165,12 @@ pub(super) fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Ve
 }
 
 fn link(name: String, library: &dyn Library) -> Link {
+    // They also copy the statement that stands behind a name, as in `double: def double …`.
+    let name = name
+        .split_once(": ")
+        .map_or(name.as_str(), |(name, _)| name)
+        .trim()
+        .to_owned();
     let name = without_module(&name, library).unwrap_or(name);
     let place = match library.declaration(&name) {
         Some(Declaration { path, line, .. }) => Some(Place { path, line }),

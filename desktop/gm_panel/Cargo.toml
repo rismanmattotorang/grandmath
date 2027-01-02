@@ -19,6 +19,7 @@ gm_compute.workspace = true
 gm_desk.workspace = true
 gm_explore.workspace = true
 gm_extract.workspace = true
+gm_graph.workspace = true
 gm_index.workspace = true
 gm_layout.workspace = true
 gm_lean.workspace = true

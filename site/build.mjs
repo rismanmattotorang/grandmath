@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, "dist"));
 const SOURCE = "https://github.com/rismanmattotorang/grandmath";
 const HOME = "https://rismanmattotorang.github.io/grandmath/";
-const guide = ["README", "install", "learn", "lean", "assistant", "ai-settings", "studio", "rust", "keys", "command-line", "help"];
+const guide = ["README", "install", "learn", "lean", "graph", "assistant", "ai-settings", "studio", "rust", "keys", "command-line", "help"];
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true });
 const escape = (text) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
@@ -26,7 +26,7 @@ function page({ title, about, body, up = "", here = "", address }) {
 <header class="top"><div class="in"><a class="brand" href="${up || "./"}"><img src="${up}mark-reversed.svg" alt="">GrandMath</a>
 <nav aria-label="Main">${link("docs/", "Guide")}${link("paper/grandmath.pdf", "Paper", ' class="wide"')}<a href="${SOURCE}">GitHub</a></nav><a class="button main" href="${up}studio/">Try it</a></div></header>
 <main id="main">${body}</main>
-<footer><div class="in"><div><b>GrandMath</b>Made by the Gaussian AI R&amp;D Team at <a href="https://gaussian.id">Gaussian.id</a>. Built on Zed and Lean, with an engine from Nafs-Aql. Independent of those projects and not endorsed by them.</div>
+<footer><div class="in"><div><b>GrandMath</b>Made by the Gaussian AI R&amp;D Team at <a href="https://gaussian.id">Gaussian.id</a>. Built on Zed and Lean, with an engine and graph code from <a href="https://github.com/rismanmattotorang/nafsaql">Nafs-Aql</a>. Independent of those projects and not endorsed by them.</div>
 <ul><li><b>Use</b></li><li>${link("docs/install.html", "Install")}</li><li>${link("docs/", "Guide")}</li><li>${link("studio/", "Studio")}</li></ul>
 <ul><li><b>Look inside</b></li><li><a href="${SOURCE}">Source code</a></li><li>${link("paper/grandmath.pdf", "Technical paper")}</li><li><a href="${SOURCE}/blob/main/LICENSING.md">Licences</a></li></ul></div></footer>
 </body></html>

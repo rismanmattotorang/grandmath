@@ -67,6 +67,20 @@ On `Init` of Lean 4.34.1, 29,636 declarations, graph built in 0.9 seconds (`rese
 
 So links help where the question is a goal, and ideas help where it is a sentence. Links made answers to sentences worse, and are not used there. The theorem itself and its links are left out of the graph for the second table, but theorems that came later are not.
 
+**What was taken from Nafs-Aql for analysis and pictures** (commit 30b3d65), and what was changed:
+
+| Part | In Nafs-Aql | Here |
+|---|---|---|
+| Building | A model reads terms and relations out of prose | The source of a library says who names whom |
+| Groups | Louvain, `nafs-kb/src/graph.rs` | The same groups from flat arrays, equal on 400 random graphs |
+| Nearness | Personalised PageRank between passages and terms, `index.rs` | The same walk along names, in both directions |
+| Importance | How many passages mention a term | PageRank of who names whom |
+| View | The most mentioned, or one and its neighbours, `graph_view` | The same two, and the chain from one to another |
+| Drawing | Springs in JavaScript, every pair compared, up to 48 circles in an overview | The same forces in Rust with distant circles pushed as one |
+| Uses | Documents that may not leave a building: contracts, manuals, papers ([use cases](https://rismanmattotorang.github.io/nafsaql/use-cases.html)) | What to learn first, what a theorem rests on, what a change touches |
+
+All of Lean's own library on 4 cores (`cargo run --release -p gm_graph --example pictures`, `research/data/graph-pictures.json`): 76,705 declarations are read and linked in 1.5 seconds, before this work in 5.1. Importance takes 0.05 seconds, what belongs to one declaration about 0.07, a picture of 1,000 circles 0.3 and one of 3,000 1.9. A picture on the screen has at most 90.
+
 ## 6. What needs no model
 
 With Qwen3 4B on a shared 4-core processor, tactics first (`research/local_evals.py`, `research/data/local-evals.txt`). A theorem counts when the gate accepts the proof, a question when a right name is in the answer.

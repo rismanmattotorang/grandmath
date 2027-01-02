@@ -9,6 +9,7 @@ GrandMath is an editor for relearning mathematics. You see an idea move, change 
 | get GrandMath running | [Install](install.md) |
 | play a lesson, change a number, prove something | [Learn](learn.md) |
 | read a Lean library and animate what is in it | [Lean and libraries](lean.md) |
+| see what a theorem rests on | [The graph](graph.md) |
 | ask for an explanation, a proof or an animation | [The assistant](assistant.md) |
 | choose between Local AI and Cloud AI | [Local AI and Cloud AI](ai-settings.md) |
 | use lessons in a browser, or draw a scene by hand | [Studio](studio.md) |
