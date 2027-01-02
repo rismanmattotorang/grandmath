@@ -108,7 +108,13 @@ async fn cheating_is_rejected() {
 /// The kernel reads everything again, so skipping it while compiling does not help.
 #[tokio::test]
 async fn a_declaration_added_behind_the_kernels_back_is_rejected() {
-    let Some(lean) = lean(Limits::default()).await else {
+    // The kernel reads all of Lean's own library here, next to the other tests. That takes
+    // longer than the usual limit on a small computer, and the limit is not the question.
+    let limits = Limits {
+        time: Duration::from_secs(600),
+        ..Limits::default()
+    };
+    let Some(lean) = lean(limits).await else {
         return;
     };
     let original = "import Lean\ntheorem goal : 1 = 2 := by\n  sorry\n";

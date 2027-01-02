@@ -1,0 +1,36 @@
+[package]
+name = "gm_web_host"
+description = "Shows GrandMath's React stage inside the app or in a browser, closed to the network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gm_explore.workspace = true
+gm_scene.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+uuid.workspace = true
+
+# A webview that GPUI can show between its own elements. Linux has none (GM-WEB-2).
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+gpui.workspace = true
+wry = { version = "0.58.3", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["font-kit"] }
+
+# The one crate that may use `unsafe` (CLAUDE.md, style): GPUI takes a raw view.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+undocumented_unsafe_blocks = "deny"

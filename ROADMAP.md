@@ -55,31 +55,37 @@ Root first: the repositories and the index feed everything else here.
 
 ## Phase 3: React, AI, devices
 
-- [ ] `packages/stage`: the React renderer, equal to the reference on all golden files
-- [ ] Charts with Nivo, surfaces with react-three-fiber, formulas with KaTeX
-- [ ] `gm_web_host`: the React stage inside the app, closed to the network
-- [ ] `apps/studio`: the same lessons in a small app and in a browser
-- [ ] `gm_ai` and `gm_verify`: explain, find, draw, finish a proof, behind the proof gate
-- [ ] The assistant's panels in the app
-- [ ] `gm_compute`: processor and graphics card, calibrated, with equal results
-- [ ] Riemann hypothesis scenes C2 and C3 with a slider for the supposed zero
-- [ ] **Gate G3** and the sweep
+- [x] `packages/stage`: the React renderer, equal to the reference on all golden files
+- [x] Charts with Nivo, surfaces with react-three-fiber, formulas with KaTeX
+- [x] `gm_web_host`: the React stage inside the app, closed to the network
+- [x] `apps/studio`: the same lessons in a small app and in a browser
+- [x] `gm_ai` and `gm_verify`: explain, find, draw, finish a proof, behind the proof gate
+- [x] The assistant's panels in the app
+- [x] `gm_compute`: processor and graphics card, calibrated, with equal results
+- [x] Riemann hypothesis scenes C2 and C3 with a slider for the supposed zero
+- [x] The rest of the editor around code: files, find, go to, command palette, terminal, problems, settings file
+- [x] **Gate G3** and the sweep, with recorded answers. No live model has answered yet; that needs a key
 
 ## Phase 4: the Rust route and learning
 
-- [ ] `gm_rust2lean`: Rust through Charon and Aeneas to Lean, then to a scene
-- [ ] Learning paths A, B and C, exercises, and reviews on a schedule
-- [ ] Tutor, explain back, plan a path, write it in Lean, test a guess, read a claim, prove Rust
-- [ ] Scene editor
-- [ ] Riemann hypothesis scenes C1 to C7
-- [ ] **Gate G4** and the sweep. Its learner test needs five people
+- [x] `gm_rust2lean`: Rust through Charon and Aeneas to Lean, then to a scene
+- [x] Learning paths A, B and C, exercises, and reviews on a schedule
+- [x] Tutor, explain back, plan a path, write it in Lean, test a guess, read a claim, prove Rust
+- [x] Scene editor
+- [x] Riemann hypothesis scenes C1 to C7
+- [x] **Gate G4**, the part a program can check: a Rust function becomes a Lean proof and a scene, and the sweep
+- [ ] **Gate G4**, the part people must do: five learners finish one path, and what they say is recorded
 
 ## Phase 5: release
 
-- [ ] Windows and Linux packages, signing, and our own updater
-- [ ] Accessibility audit with a screen reader
-- [ ] Long proofs, what changed, and the PJRT experiment
-- [ ] **Gate G5** and the final sweep
+- [x] Windows and Linux packages, and our own updater
+- [ ] Signing for macOS and Windows. It needs accounts with Apple and Microsoft
+- [x] `desktop/zed_bump.py`, which moves the Zed version
+- [x] Accessibility audit with the interface that screen readers use, on Linux
+- [ ] A person who uses a screen reader tries the app
+- [x] Long proofs, what changed, and the PJRT experiment
+- [x] The final sweep
+- [ ] **Gate G5**: signed builds install on three systems. Unsigned ones do, in CI
 
 ## After the last phase
 

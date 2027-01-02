@@ -1,0 +1,27 @@
+[package]
+name = "gm_update"
+description = "Finds a newer GrandMath, checks it and puts it in place"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+semver = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tar = "0.4"
+thiserror.workspace = true
+tokio.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -13,6 +13,7 @@ use gpui::{
 use ui::prelude::*;
 
 use super::lens::Lens;
+use crate::reach::{self, Label};
 use crate::{Opening, Stage};
 
 struct Sample {
@@ -41,7 +42,7 @@ impl Lens {
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(self.sample.clone()))
                     .child(
-                        Button::new("run-sample", "Show calls")
+                        reach::button("run-sample", "Show calls")
                             .style(ButtonStyle::Outlined)
                             .disabled(running)
                             .on_click(cx.listener(|this, _, window, cx| {

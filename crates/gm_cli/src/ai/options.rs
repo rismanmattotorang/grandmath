@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use super::Problem;
 
-const SWITCHES: [&str; 2] = ["json", "yes"];
+const SWITCHES: [&str; 3] = ["json", "run", "yes"];
 
 pub struct Options<'a> {
     words: std::vec::IntoIter<&'a str>,

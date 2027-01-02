@@ -1,0 +1,6 @@
+jax 0.12.2, PJRT platform cpu, cpu
+waves,columns,rows,equal,compile_s,pjrt_s,rust_s
+50,400,1,True,0.160,0.00018,0.00002
+1000,1000,1,True,0.084,0.00095,0.00021
+64,256,256,True,0.067,0.00323,0.00143
+2000,512,512,True,0.064,0.28751,0.15611

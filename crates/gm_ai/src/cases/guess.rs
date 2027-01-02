@@ -145,12 +145,19 @@ async fn at_once(lean: &dyn Checker, holds: &str, fails: &str) -> Result<Option<
         (fails, quick::refute(), false),
         (holds, quick::PROVE.to_owned(), true),
     ] {
-        let candidate = filled(original, &proof);
-        let Ok(verdict) = lean.gate(original, &candidate).await else {
+        let Ok(verdict) = lean.gate(original, &filled(original, &proof)).await else {
             continue;
         };
         if verdict.accepted {
-            let idea = "Lean settles this by calculation.".to_owned();
+            let found = if is_true {
+                None
+            } else {
+                counterexample(lean, original).await
+            };
+            let (proof, idea, verdict) = found.unwrap_or_else(|| {
+                let idea = "Lean settles this by calculation.".to_owned();
+                (proof, idea, verdict)
+            });
             return Ok(Some(if is_true {
                 Guess::Proved {
                     proof,
@@ -167,6 +174,22 @@ async fn at_once(lean: &dyn Checker, holds: &str, fails: &str) -> Result<Option<
         }
     }
     Ok(None)
+}
+
+/// The case that refutes the statement. It is worth more to the learner than a proof that
+/// tries them all.
+async fn counterexample(lean: &dyn Checker, fails: &str) -> Option<(String, String, Verdict)> {
+    for (case, proof) in quick::at_small_numbers() {
+        let candidate = filled(fails, &proof);
+        let report = lean.compile(&candidate).await.ok()?;
+        if report.compiles() {
+            let verdict = lean.gate(fails, &candidate).await.ok()?;
+            let case = case.replace(' ', " and ");
+            let idea = format!("It fails at {case}. Lean settles this by calculation.");
+            return verdict.accepted.then_some((proof, idea, verdict));
+        }
+    }
+    None
 }
 
 pub(super) fn file(prelude: &str, theorem: &str) -> String {

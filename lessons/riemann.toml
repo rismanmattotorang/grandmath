@@ -1,0 +1,388 @@
+# Path C. See reciprocity.toml and SPECS.md, section 12.1.
+id = "riemann"
+title = "The Riemann hypothesis"
+summary = "Fifteen steps from a number that turns the plane to the statement in Lean and the plan of its proof."
+library = "riemann-hypothesis"
+
+[[topic]]
+id = "complex"
+lesson = "complex-turn"
+needs = []
+idea = "A complex number is an arrow. Multiplying by it turns and stretches the plane."
+change = "Choose length 1 and angle 90 degrees. Which number is this?"
+ask = "What is i · i · i · i?"
+answer = "1: four quarter turns are a full turn."
+formal = "abs (z * w) = abs z * abs w"
+file = """
+/-- A complex number with whole parts. -/
+structure Whole where
+  re : Int
+  im : Int
+deriving DecidableEq
+
+def times (z w : Whole) : Whole := ⟨z.re * w.re - z.im * w.im, z.re * w.im + z.im * w.re⟩
+
+def i : Whole := ⟨0, 1⟩
+
+/-- Two quarter turns are a half turn, whatever they turn. -/
+theorem half_turn (z : Whole) : times i (times i z) = ⟨-z.re, -z.im⟩ := by
+  sorry
+"""
+solution = "simp [times, i]"
+hints = [
+  "What does one quarter turn do with the two parts of z?",
+  "It exchanges them and changes one sign. Do it twice.",
+  "Open the definitions and let `simp` calculate.",
+  "Try `simp [times, i]`.",
+]
+
+[[topic]]
+id = "primes"
+lesson = "prime-staircase"
+needs = []
+idea = "The primes come irregularly, but their number up to x is close to x / ln x."
+change = "Compare 100 and 1000. Does the gap grow?"
+ask = "About one number in how many is prime near one million?"
+answer = "One in 14, because ln 1,000,000 is about 13.8."
+formal = "π(x) / (x / ln x) → 1"
+file = """
+/-- A divisor of two neighbours divides their difference. Euclid's proof rests on this. -/
+theorem neighbours (d n : Nat) (h : d ∣ n) (h' : d ∣ n + 1) : d = 1 := by
+  sorry
+"""
+solution = "exact Nat.dvd_one.mp ((Nat.dvd_add_right h).mp h')"
+hints = [
+  "If d divides n and n + 1, which small number does it divide too?",
+  "It divides the difference, which is 1. Only 1 divides 1.",
+  "`(Nat.dvd_add_right h).mp` takes n away, and `Nat.dvd_one.mp` finishes.",
+  "Try `exact Nat.dvd_one.mp ((Nat.dvd_add_right h).mp h')`.",
+]
+
+[[topic]]
+id = "zeta"
+lesson = "zeta-path"
+needs = ["complex", "primes"]
+idea = "The zeta function gathers all whole numbers in one sum. On the critical line its value walks through the plane and keeps coming back to 0."
+change = "Walk to 40. How many zeros do you pass?"
+ask = "At what height is the first zero?"
+answer = "At about 14.13."
+formal = "riemannZeta s = ∑' n : ℕ, 1 / (n + 1) ^ s, for 1 < s.re"
+file = """
+/-- The sum of 1 / 2ᵏ stays below 1, written without fractions. Sums like this are finite. -/
+def powers : Nat → Nat
+  | 0 => 1
+  | n + 1 => powers n + 2 ^ (n + 1)
+
+theorem never_full (n : Nat) : powers n + 1 = 2 ^ (n + 1) := by
+  sorry
+"""
+solution = """
+induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [powers, Nat.pow_succ 2 (n + 1)]
+    omega"""
+hints = [
+  "Compute the first sums: 1, 3, 7, 15. What is always missing?",
+  "Each time, one more power of two doubles the whole. Use induction.",
+  "In the step, open `powers`, and use `Nat.pow_succ` to write the next power as twice the last one. `omega` does the rest.",
+  "In the step, try `rw [powers, Nat.pow_succ 2 (n + 1)]` and then `omega`.",
+]
+
+[[topic]]
+id = "waves"
+lesson = "zeros-and-waves"
+needs = ["zeta"]
+idea = "Each zero adds a wave, and all waves together give exactly the staircase of the primes."
+change = "Go from 0 zeros to 100 and watch one step become sharp."
+ask = "If all zeros have real part ½, how fast do the waves grow?"
+answer = "Like √x, for each single zero."
+formal = "ψ(x) = x - ∑ ρ, x ^ ρ / ρ - ln (2π) - ½ ln (1 - x⁻²)"
+file = """
+/-- A staircase that only goes up. -/
+def stairs (jump : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => stairs jump n + jump (n + 1)
+
+/-- It is never lower further on. -/
+theorem goes_up (jump : Nat → Nat) (m k : Nat) : stairs jump m ≤ stairs jump (m + k) := by
+  sorry
+"""
+solution = """
+induction k with
+  | zero => exact Nat.le_refl _
+  | succ k ih => exact Nat.le_trans ih (Nat.le_add_right _ _)"""
+hints = [
+  "How does the height change from one place to the next?",
+  "One step never goes down, so many steps do not either. Use induction on k.",
+  "In the step, join `ih` with `Nat.le_add_right` through `Nat.le_trans`.",
+  "In the step, try `exact Nat.le_trans ih (Nat.le_add_right _ _)`.",
+]
+
+[[topic]]
+id = "dirichlet"
+lesson = "primes-in-classes"
+needs = ["waves"]
+idea = "Primes share out evenly over the hours of a clock that they can reach. Each character has its own zeta function, which measures how evenly."
+change = "Which clocks have the fewest long bars?"
+ask = "On a clock with 8 hours, which hours have many primes?"
+answer = "1, 3, 5 and 7: the odd ones."
+formal = "theorem Nat.infinite_setOf_prime_and_eq_mod (ha : IsUnit a) : {p | p.Prime ∧ (p : ZMod q) = a}.Infinite"
+file = """
+/-- A number that is even on a clock with 10 hours is even. So only one prime ends so. -/
+theorem even_hour (p r : Nat) (h : p % 10 = 2 * r) : p % 2 = 0 := by
+  sorry
+"""
+solution = "omega"
+hints = [
+  "What does 10 have to do with 2?",
+  "Full rounds of 10 are even, so p is even when its remainder is.",
+  "This is arithmetic with remainders and fixed numbers.",
+  "Try `omega`.",
+]
+
+[[topic]]
+id = "mirror"
+lesson = "mirrored-zeros"
+needs = ["dirichlet"]
+idea = "Zeros come in pairs that are mirrored at the critical line. So it is enough to show that the right half has none."
+change = "Move the zero onto the line. What happens to its partner?"
+ask = "A zero has real part 0.8. What is the real part of its mirror image?"
+answer = "0.2."
+formal = "New.zeros_on_line : DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine"
+file = """
+/-- Real parts in percent. If no zero lies right of 50, and zeros are mirrored, all are at 50. -/
+theorem on_the_line (zero : Int → Prop) (mirrored : ∀ b, zero b → zero (100 - b))
+    (free : ∀ b, 50 < b → ¬ zero b) (b : Int) (h : zero b) : b = 50 := by
+  sorry
+"""
+solution = """
+have right : ¬ 50 < b := fun larger => free b larger h
+  have left : ¬ 50 < 100 - b := fun larger => free (100 - b) larger (mirrored b h)
+  omega"""
+hints = [
+  "b is not right of 50. What does its mirror image tell you?",
+  "If b were left of 50, its mirror image would be right of 50, where there are no zeros.",
+  "Show `¬ 50 < b` and `¬ 50 < 100 - b` from `free`. Then `omega`.",
+  "Begin with `have right : ¬ 50 < b := fun larger => free b larger h`.",
+]
+
+[[topic]]
+id = "false-zero"
+lesson = "supposed-zero"
+needs = ["mirror"]
+idea = "A zero right of the line adds a wave that grows faster than √x. A good bound on the primes excludes such a wave."
+change = "Find a zero whose wave stays below the real error up to a million."
+ask = "Why does a picture up to a million prove nothing?"
+answer = "A zero just right of the line makes a wave that grows so slowly that it is seen only much later."
+formal = "New.LFunction_ne_zero_of_primeRemainder_le : (∀ᶠ x, R x ≤ A * x ^ (β - 1)) → β < ρ.re → L(ρ) ≠ 0"
+file = """
+/-- What doubles at each step passes every bound. -/
+theorem passes (bound : Nat) : ∃ n, bound < 2 ^ n := by
+  sorry
+"""
+solution = "exact ⟨bound, Nat.lt_two_pow_self⟩"
+hints = [
+  "Which n could you take? It may be much larger than needed.",
+  "2ⁿ is always larger than n.",
+  "The library says this in `Nat.lt_two_pow_self`.",
+  "Try `exact ⟨bound, Nat.lt_two_pow_self⟩`.",
+]
+
+[[topic]]
+id = "error-term"
+lesson = "prime-error"
+needs = ["false-zero"]
+idea = "The size of the prime error is a power of x. The hypothesis says that the power −½ + ε is enough, for every ε above 0."
+change = "Lower ε until dots appear above the line."
+ask = "Does “from some x on” say where that x is?"
+answer = "No. It may be too large to write down, and the theorem still holds."
+formal = "eventually_primeRemainder_le_mul_rpow (hε : 0 < ε) : ∀ᶠ y, R y ≤ C * y ^ (-1/2 + ε)"
+file = """
+/-- If two things hold from some place on, then so do both. -/
+theorem from_some_place (p q : Nat → Prop) (hp : ∃ a, ∀ n, a ≤ n → p n)
+    (hq : ∃ b, ∀ n, b ≤ n → q n) : ∃ c, ∀ n, c ≤ n → p n ∧ q n := by
+  sorry
+"""
+solution = """
+obtain ⟨a, ha⟩ := hp
+  obtain ⟨b, hb⟩ := hq
+  exact ⟨a + b, fun n h => ⟨ha n (by omega), hb n (by omega)⟩⟩"""
+hints = [
+  "From which place on are you sure of both?",
+  "Take a place that is after both, such as the sum of the two.",
+  "Take the places out with `obtain ⟨a, ha⟩ := hp`. Then give `a + b`.",
+  "End with `exact ⟨a + b, fun n h => ⟨ha n (by omega), hb n (by omega)⟩⟩`.",
+]
+
+[[topic]]
+id = "lattices"
+lesson = "lattice-area"
+needs = ["complex"]
+idea = "A lattice is a regular pattern of points. All its cells have the same area, whatever their shape."
+change = "Lean the cell as far as you can. Does any point move?"
+ask = "A cell has the corners (0,0), (2,0), (3,1) and (1,1). What is its area?"
+answer = "2: its floor is 2 and its height is 1."
+formal = "det (u, v + k • u) = det (u, v)"
+file = """
+/-- Leaning the cell keeps its area. -/
+theorem leaning (a b c d k : Int) : a * (d + k * b) - b * (c + k * a) = a * d - b * c := by
+  sorry
+"""
+solution = """
+have h : a * (k * b) = b * (k * a) := by
+    rw [Int.mul_left_comm, Int.mul_comm a b, Int.mul_left_comm]
+  rw [Int.mul_add, Int.mul_add, h]
+  omega"""
+hints = [
+  "Multiply out. Which two terms cancel?",
+  "a · k · b and b · k · a are equal, and one is added while the other is taken away.",
+  "Show first that `a * (k * b) = b * (k * a)`, with `Int.mul_left_comm` and `Int.mul_comm`. Then `Int.mul_add` multiplies out.",
+  "Begin with `have h : a * (k * b) = b * (k * a) := by rw [Int.mul_left_comm, Int.mul_comm a b, Int.mul_left_comm]`.",
+]
+
+[[topic]]
+id = "two-bounds"
+lesson = "squeeze"
+needs = ["error-term", "lattices"]
+idea = "One volume is bounded from above and below. The large common part cancels, and a small bound on the primes is left."
+change = "Use more copies. How large can one of them be?"
+ask = "Ten copies of R fit into 30. How large is R at most?"
+answer = "3."
+formal = "star_inequality : m * R ≤ f * a * (log b) ^ 5"
+file = """
+/-- The main part cancels. -/
+theorem cancels (main m r errors volume : Int) (upper : volume ≤ main + errors)
+    (lower : main + m * r ≤ volume) : m * r ≤ errors := by
+  sorry
+"""
+solution = "omega"
+hints = [
+  "How do the two bounds fit together?",
+  "main + m · r ≤ volume ≤ main + errors. Now take main away on both sides.",
+  "`Int.le_trans` joins the bounds. `omega` can do all of it, because it treats m · r as one number.",
+  "Try `omega`.",
+]
+
+[[topic]]
+id = "theta"
+lesson = "theta"
+needs = ["two-bounds"]
+idea = "A theta function adds a bell curve over a lattice. It knows its value at 1/t from its value at t, and this symmetry makes it a modular form."
+change = "Try t = 1. Why are both pictures equal?"
+ask = "For a very large t, what is the sum close to?"
+answer = "1: only the bar at 0 is left."
+formal = "theorem Real.tsum_exp_neg_mul_int_sq (ha : 0 < a) : ∑' n : ℤ, exp (-π * a * n ^ 2) = 1 / √a * ∑' n : ℤ, exp (-π / a * n ^ 2)"
+file = """
+/-- The bars left and right are equal. So the sum is 1 and twice the right half. -/
+theorem same_height (bell : Int → Nat) (h : ∀ n, bell n = bell (-n)) :
+    bell (-1) + bell 0 + bell 1 = bell 0 + 2 * bell 1 := by
+  sorry
+"""
+solution = """
+have left := h (-1)
+  rw [Int.neg_neg] at left
+  omega"""
+hints = [
+  "Which two of the three heights are equal?",
+  "The one at −1 and the one at 1. Use the assumption for n = −1.",
+  "`h (-1)` speaks about `- -1`, and `Int.neg_neg` makes this 1.",
+  "Begin with `have left := h (-1)` and `rw [Int.neg_neg] at left`.",
+]
+
+[[topic]]
+id = "short"
+lesson = "short-forms"
+needs = ["theta"]
+idea = "Conditions modulo primes thin out a lattice, but a point close to 0 always remains."
+change = "Find a prime and a number a with a very short arrow."
+ask = "One point in 17 is left. What is the area of a cell?"
+answer = "17 times the old one."
+formal = "span_short_integralRamified_eq_top"
+file = """
+/-- The points with p ∣ x − a·y are closed under addition, so they form a lattice. -/
+theorem closed (p a x y x' y' : Int) (h : p ∣ x - a * y) (h' : p ∣ x' - a * y') :
+    p ∣ (x + x') - a * (y + y') := by
+  sorry
+"""
+solution = """
+have sum := Int.dvd_add h h'
+  have same : x - a * y + (x' - a * y') = x + x' - a * (y + y') := by
+    rw [Int.mul_add]
+    omega
+  rwa [same] at sum"""
+hints = [
+  "What do you get when you add the two numbers that p divides?",
+  "p divides their sum, and the sum is the number you want, in another order.",
+  "`Int.dvd_add h h'` gives the sum. Show that it is the same number with `Int.mul_add` and `omega`.",
+  "Begin with `have sum := Int.dvd_add h h'`.",
+]
+
+[[topic]]
+id = "enough"
+lesson = "enough-forms"
+needs = ["short"]
+idea = "Move one pattern around and mix the copies. A few of them already give almost everything."
+change = "For which widths do all 12 copies fall short of 12 dimensions?"
+ask = "A pattern covers all 12 hours. How many dimensions do its copies span?"
+answer = "One: all copies are the same."
+formal = "enough_forms"
+file = """
+/-- The difference of two neighbouring copies is a pattern with one plus and one minus. -/
+theorem difference (f : Nat → Int) (covers : ∀ n, f n = if n < 5 then 1 else 0) :
+    f 0 - f 5 = 1 ∧ f 1 - f 2 = 0 := by
+  sorry
+"""
+solution = "simp [covers]"
+hints = [
+  "What are the values of f at 0, 1, 2 and 5?",
+  "They are 1, 1, 1 and 0, by the assumption.",
+  "`simp` can use the assumption as a rule.",
+  "Try `simp [covers]`.",
+]
+
+[[topic]]
+id = "long"
+lesson = "long-forms"
+needs = ["enough"]
+idea = "Independent arrows of a lattice span at least one cell, so they cannot all be short."
+change = "Find two arrows that span exactly one cell and are both long."
+ask = "Can the area between two lattice arrows be half a cell?"
+answer = "No. It is a whole number of cells."
+formal = "integral_forms_long"
+file = """
+/-- A determinant of whole numbers that is not 0 is at least 1 in size. -/
+theorem at_least_one (a b c d : Int) (h : a * d - b * c ≠ 0) : 1 ≤ (a * d - b * c).natAbs := by
+  sorry
+"""
+solution = "exact Int.natAbs_pos.mpr h"
+hints = [
+  "Which whole numbers are not 0?",
+  "All of them are at least 1 in size. It does not matter that this one is a determinant.",
+  "`Int.natAbs_pos` says that the size is positive exactly when the number is not 0. `omega` works as well.",
+  "Try `exact Int.natAbs_pos.mpr h`.",
+]
+
+[[topic]]
+id = "riemann-in-lean"
+lesson = "riemann-statement"
+needs = ["long", "error-term"]
+idea = "Short and enough forms bound the volume from above, long forms from below. What is left is the bound that excludes zeros off the line."
+change = "Open the library in the Atlas and zoom into the map of the proof."
+ask = "Which zeros does the statement leave out?"
+answer = "The trivial ones at −2, −4, −6 and so on. And s = 1 is left out, where the zeta function has no value."
+formal = "def RiemannHypothesis : Prop := ∀ s : ℂ, riemannZeta s = 0 → (¬∃ n : ℕ, s = -2 * (n + 1)) → s ≠ 1 → s.re = 1 / 2"
+file = """
+/-- The shape of the whole proof. -/
+theorem whole_proof (Short Enough Long Bound FreeHalf OnLine : Prop)
+    (squeeze : Short → Enough → Long → Bound) (criterion : Bound → FreeHalf)
+    (mirror : FreeHalf → OnLine) (a : Short) (b : Enough) (c : Long) : OnLine := by
+  sorry
+"""
+solution = "exact mirror (criterion (squeeze a b c))"
+hints = [
+  "Start at the end. What gives `OnLine`?",
+  "Work backwards: `mirror` needs `FreeHalf`, and `criterion` gives it from `Bound`.",
+  "An implication is a function. Apply the functions to each other.",
+  "Try `exact mirror (criterion (squeeze a b c))`.",
+]

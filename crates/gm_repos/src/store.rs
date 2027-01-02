@@ -29,6 +29,13 @@ pub struct Updates {
     pub changed_lean_files: usize,
 }
 
+/// A Lean file in two revisions. One that was added or removed is empty in the other.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChangedFile {
+    pub before: String,
+    pub after: String,
+}
+
 /// What a repository's files say about it (`GM-REPO-6`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Found {
@@ -149,6 +156,37 @@ impl Store {
         }))
     }
 
+    /// The Lean files that differ between two revisions that were both in use here. Their
+    /// text comes from the history, because the older working files are gone.
+    pub fn changed_files(
+        &self,
+        repository: &Repository,
+        (before, after): (&str, &str),
+        stop: &AtomicBool,
+        progress: &(dyn Fn(&str) + Sync),
+    ) -> Result<Vec<ChangedFile>, RepoError> {
+        let folder = self.prepare(repository, stop, progress)?;
+        let shown = self.git(&folder, stop, progress).run(
+            "compare the two revisions",
+            &[
+                "diff",
+                // Nothing from the repository may choose how files are shown.
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-color",
+                "--text",
+                "--no-renames",
+                // More lines than any file has, so each file is shown in full.
+                "--unified=100000000",
+                before,
+                after,
+                "--",
+                "*.lean",
+            ],
+        )?;
+        Ok(both_sides(&shown))
+    }
+
     /// Gets a revision and puts it into use: fetch, verify, swap, prune (`GM-REPO-1`).
     /// Without a `rev`, the one of the registry or else the newest of the branch.
     pub fn update(
@@ -261,6 +299,30 @@ impl Store {
         }
         Ok(folder)
     }
+}
+
+/// Takes a comparison apart that shows every file in full.
+fn both_sides(shown: &str) -> Vec<ChangedFile> {
+    let mut files: Vec<ChangedFile> = Vec::new();
+    // Before the first `@@` of a file come lines about it, which can look like content.
+    let mut inside = false;
+    for line in shown.split_inclusive('\n') {
+        if line.starts_with("diff --git ") {
+            files.push(ChangedFile::default());
+            inside = false;
+        } else if line.starts_with("@@ ") {
+            inside = true;
+        } else if inside && let Some(file) = files.last_mut() {
+            let (sign, text) = line.split_at_checked(1).unwrap_or((line, ""));
+            if matches!(sign, " " | "-") {
+                file.before.push_str(text);
+            }
+            if matches!(sign, " " | "+") {
+                file.after.push_str(text);
+            }
+        }
+    }
+    files
 }
 
 fn newest(git: &Git, repository: &Repository, branch: &str) -> Result<String, RepoError> {
@@ -540,7 +602,7 @@ mod tests {
         place.commit(&[
             ("lean/lakefile.toml", "name = \"x\"\n"),
             ("lean/lean-toolchain", "leanprover/lean4:v4.34.1\n"),
-            ("lean/A.lean", "theorem a : 1 = 1 := rfl\n"),
+            ("lean/A.lean", "theorem a : 1 = 1 := rfl\n-- kept\n"),
             ("lean/comparator.json", "{}"),
             ("data/big.bin", "large"),
         ])
@@ -568,7 +630,7 @@ mod tests {
         assert!(!store.is_due(&repository));
 
         let new = place.commit(&[
-            ("lean/A.lean", "-- new\n"),
+            ("lean/A.lean", "@@ -- new\n-- kept\n"),
             ("lean/B.lean", ""),
             ("README.md", ""),
         ]);
@@ -578,8 +640,16 @@ mod tests {
             (new.as_str(), 2)
         );
         store.update(&repository, Some(&new), &GO, QUIET).unwrap();
-        assert_eq!(store.current(&repository), Some(new));
+        assert_eq!(store.current(&repository).as_ref(), Some(&new));
         assert!(!library.exists(), "the old revision is removed");
+        let changed = store
+            .changed_files(&repository, (&old, &new), &GO, QUIET)
+            .unwrap();
+        let sides = |file: &ChangedFile| (file.before.clone(), file.after.clone());
+        let changed: Vec<_> = changed.iter().map(sides).collect();
+        let one = "theorem a : 1 = 1 := rfl\n-- kept\n";
+        assert_eq!(changed[0], (one.into(), "@@ -- new\n-- kept\n".into()));
+        assert_eq!(changed.len(), 2, "an empty file is a file too");
         store.remove(&repository).unwrap();
         assert!(store.files(&repository).is_none());
     }

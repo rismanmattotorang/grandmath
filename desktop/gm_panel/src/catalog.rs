@@ -14,11 +14,13 @@ use gm_layout::Clusters;
 use gm_repos::{Registry, RepoError, Repository, Store, Updates, inspect};
 use gpui::{App, AppContext as _, Context, Entity, Global, SharedString, Task};
 
+use crate::changes::Changes;
+
 /// A library that is open: its index and everything that panels ask about it.
 pub struct Shelf {
     pub id: String,
     pub title: String,
-    pub library: Library,
+    pub library: Arc<Library>,
     /// The folders of its modules.
     pub clusters: Clusters,
     /// The theorems that the repository itself puts forward.
@@ -41,6 +43,8 @@ struct Entry {
     work: Option<Work>,
     problem: Option<SharedString>,
     updates: Option<Updates>,
+    /// Whether it is known what the last update changed.
+    compared: bool,
     /// Large, so it lives only as long as a panel or a tab uses it.
     shelf: Weak<Shelf>,
 }
@@ -91,13 +95,19 @@ impl Catalog {
                 Some(error.to_string().into()),
             ),
         };
-        Self {
+        let mut catalog = Self {
             store: Arc::new(Store::new(folder.clone())),
             folder,
             registry,
             entries: HashMap::new(),
             problem,
+        };
+        for repository in &catalog.registry.repositories {
+            let compared = catalog.changes_file(&repository.id).is_file();
+            let entry = catalog.entries.entry(repository.id.clone()).or_default();
+            entry.compared = compared;
         }
+        catalog
     }
 
     pub fn repositories(&self) -> &[Repository] {
@@ -159,13 +169,16 @@ impl Catalog {
             .retain(|repository| repository.id != id);
         self.entries.remove(id);
         self.save(cx);
-        let (store, index) = (self.store.clone(), self.index_file(id));
+        let store = self.store.clone();
+        let made = [self.index_file(id), self.changes_file(id)];
         cx.background_spawn(async move {
-            let index_gone = std::fs::remove_file(index);
+            for file in made {
+                // It may never have been made.
+                std::fs::remove_file(file).ok();
+            }
             if let Err(error) = store.remove(&repository) {
                 log::error!("{error}");
             }
-            index_gone.ok();
         })
         .detach();
     }
@@ -178,6 +191,16 @@ impl Catalog {
 
     fn index_file(&self, id: &str) -> PathBuf {
         self.folder.join(format!("{id}.index"))
+    }
+
+    fn changes_file(&self, id: &str) -> PathBuf {
+        self.folder.join(format!("{id}.changes.json"))
+    }
+
+    /// The file that says what the last update of a repository changed (A13).
+    pub fn changes(&self, id: &str) -> Option<PathBuf> {
+        let compared = self.entries.get(id).is_some_and(|entry| entry.compared);
+        compared.then(|| self.changes_file(id))
     }
 
     /// Root, toolchain and maps are found, and not asked for (`GM-REPO-6`).
@@ -276,15 +299,28 @@ impl Catalog {
         };
         let store = self.store.clone();
         let name = id.to_owned();
+        let changes = self.changes_file(id);
         self.start(
             id,
             "Asking for the files…",
             move |stop, tell| {
-                store
+                let before = store.current(&repository);
+                let rev = store
                     .update(&repository, rev.as_deref(), stop, tell)
-                    .map_err(|error| error.to_string())
+                    .map_err(|error| error.to_string())?;
+                let compared = match before {
+                    Some(before) if before != rev => {
+                        tell("Comparing the two versions…");
+                        // The update is done. Without a comparison the library is still good.
+                        Changes::keep(&store, &repository, (&before, &rev), &changes, stop)
+                            .inspect_err(|error| log::error!("no comparison: {error}"))
+                            .is_ok()
+                    }
+                    _ => changes.is_file(),
+                };
+                Ok((rev, compared))
             },
-            move |this, rev, cx| {
+            move |this, (rev, compared), cx| {
                 this.detect(&name);
                 let known = this.registry.repositories.iter_mut().find(|r| r.id == name);
                 if let Some(known) = known {
@@ -292,6 +328,7 @@ impl Catalog {
                 }
                 if let Some(entry) = this.entries.get_mut(&name) {
                     entry.updates = None;
+                    entry.compared = compared;
                     entry.shelf = Weak::new();
                 }
                 this.save(cx);
@@ -467,7 +504,7 @@ fn shelf(
                 root => root.to_owned(),
             },
         },
-        library,
+        library: Arc::new(library),
     })
 }
 

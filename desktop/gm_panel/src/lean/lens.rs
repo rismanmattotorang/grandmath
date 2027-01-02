@@ -25,6 +25,7 @@ use workspace::dock::{DockPosition, Panel, PanelEvent};
 use workspace::{Event, Workspace};
 
 use super::server;
+use crate::reach::{self, Label};
 use crate::{AnimateDeclaration, BuildImports, Catalog, ToggleLens};
 
 /// Waits for the cursor to rest, and for the server to have the last edit.
@@ -130,6 +131,11 @@ impl Lens {
             shown: false,
             _tabs: Some(tabs),
         }
+    }
+
+    /// Folders whose code the learner allowed to run.
+    pub(crate) fn allowed(&self) -> &HashSet<PathBuf> {
+        &self.allowed
     }
 
     /// Watches the editor in front, if it shows Lean. Another tab, such as a stage, leaves
@@ -491,7 +497,7 @@ impl Lens {
                 .font(font.clone())
                 .text_ui_sm(cx)
                 .text_color(color.color(cx))
-                .child(text)
+                .child(reach::said(text.clone(), text))
         };
         let mut heading = if count > 1 {
             format!("Goal {} of {count}", at + 1)
@@ -569,20 +575,23 @@ impl Lens {
 }
 
 impl Render for Lens {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::reach::stay_in_tree(window, cx);
         let panel = v_flex()
             .id("lens")
             .key_context("GrandMathLens")
-            .on_action(
-                cx.listener(|this, _: &menu::Confirm, window, cx| this.run_sample(window, cx)),
-            )
+            .on_action(cx.listener(|this, _: &menu::Confirm, window, cx| {
+                if !crate::reach::meant_for_control(&this.focus_handle, window, cx) {
+                    this.run_sample(window, cx);
+                }
+            }))
             .track_focus(&self.focus_handle)
             .size_full()
             .overflow_y_scroll()
             .p_3()
             .gap_3()
             .bg(cx.theme().colors().panel_background)
-            .child(Headline::new("Lens").size(HeadlineSize::Small));
+            .child(reach::headline("Lens", HeadlineSize::Small));
         let Some(place) = &self.place else {
             return panel.child(
                 Label::new("Open a Lean file to see what Lean knows about it.").color(Color::Muted),
@@ -596,7 +605,7 @@ impl Render for Lens {
                 ).size(LabelSize::Small))
                 .child(
                     h_flex().child(
-                        Button::new("build", "Build imports…")
+                        reach::button("build", "Build imports…")
                             .style(ButtonStyle::Outlined)
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(BuildImports), cx);
@@ -617,7 +626,7 @@ impl Render for Lens {
                     ),
                 )
                 .child(
-                    Button::new("stop-build", "Stop")
+                    reach::button("stop-build", "Stop")
                         .on_click(move |_, _, _| stop.store(true, Ordering::Relaxed)),
                 )
         });
@@ -628,7 +637,7 @@ impl Render for Lens {
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(Label::new(name).truncate()))
                     .child(
-                        Button::new("animate", "Animate")
+                        reach::button("animate", "Animate")
                             .style(ButtonStyle::Outlined)
                             .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
                             .on_click(|_, window, cx| {

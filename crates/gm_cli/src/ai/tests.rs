@@ -252,7 +252,7 @@ fn the_task_set_is_right() {
     let claims: Vec<eval::Claim> = ok(eval::read(&evals(), "statements"));
     let questions: Vec<eval::Question> = ok(eval::read(&evals(), "search"));
     let dialogues: Vec<eval::Dialogue> = ok(eval::read(&evals(), "tutor"));
-    let storyboards: Vec<Value> = ok(eval::read(&evals(), "storyboards"));
+    let storyboards: Vec<eval::Wish> = ok(eval::read(&evals(), "storyboards"));
     for count in [
         goals.len(),
         guesses.len(),
@@ -359,4 +359,69 @@ fn a_run_writes_down_every_outcome_and_keeps_to_its_budget() {
     let text = here.say(&arguments, "").unwrap();
     assert!(text.contains("budget is used"), "{text}");
     assert_eq!(*here.model.1.lock().unwrap(), 20);
+}
+
+fn plan(steps: &[&str]) -> Value {
+    let steps: Vec<Value> = steps
+        .iter()
+        .map(|show| json!({ "show": show, "title": "Look", "narration": "See.", "anchor": null, "question": null }))
+        .collect();
+    json!({ "unable": null, "storyboard": {
+        "template": "T-statement", "title": "Twice", "declaration": "double", "parameters": [], "steps": steps,
+    } })
+}
+
+#[test]
+fn a_wish_becomes_a_scene_file() {
+    let here = here(plan(&["statement", "conclusion"]));
+    here.set_up();
+    here.file("shop/Shop.lean", "def double (n : Nat) : Nat := n + n\n");
+    let folder = here.folder.path().join("shop");
+    let (scene, story) = (folder.join("new.json"), folder.join("story.json"));
+    let arguments = [
+        "ai",
+        "draw",
+        "show it",
+        "double",
+        "--in",
+        folder.to_str().unwrap(),
+        "--write",
+        scene.to_str().unwrap(),
+        "--story",
+        story.to_str().unwrap(),
+    ];
+    let text = here.say(&arguments, "").unwrap();
+    assert!(
+        text.starts_with("Twice") && text.contains("2. Look"),
+        "{text}"
+    );
+    let scene = gm_scene::Scene::from_json(&std::fs::read(scene).unwrap()).unwrap();
+    assert_eq!(scene.source.origin, gm_scene::Origin::Ai);
+    assert!(story.exists());
+}
+
+/// Gate G3: whatever the model makes of it, each wish of the task set ends in a valid scene.
+#[test]
+fn every_wish_of_the_task_set_ends_in_a_valid_scene() {
+    let here = here(plan(&["call:99"]));
+    here.set_up();
+    here.file(
+        "shop/Shop.lean",
+        "theorem Nat.gcd (n : Nat) : n = n := rfl\n",
+    );
+    let folder = here.folder.path().join("shop");
+    let wishes: Vec<eval::Wish> = ok(eval::read(&evals(), "storyboards"));
+    for wish in wishes {
+        let (desk, _) = ok(desk(&folder, None));
+        let drawing = ok(ask::ask(
+            &here.world,
+            &ok(here.world.load()),
+            "draw",
+            async |task| {
+                gm_ai::cases::draw(task, &desk, wish.declaration.as_deref(), &wish.wish, None).await
+            },
+        ));
+        assert!(drawing.storyboard.is_none(), "{}", wish.id);
+        drawing.scene.check().unwrap();
+    }
 }

@@ -1,0 +1,49 @@
+# The React stage and Studio for the browser.
+name: stage
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/pages
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - name: Compare the evaluator with the reference on random scenes
+        run: python3 spec/differential.py packages/stage/bin-eval.mjs 60
+      - run: npm run build
+      - name: Make a scene in the editor, in a real browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node apps/studio/test/editor.e2e.mjs apps/studio/dist editor
+          node apps/studio/test/hosted.e2e.mjs apps/studio/dist
+          node apps/studio/test/a11y.e2e.mjs apps/studio/dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editor
+          path: editor
+          if-no-files-found: ignore
+      - name: Build Studio as an app, and look at it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev librsvg2-dev xvfb imagemagick
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --features custom-protocol
+          python3 ../check_app.py target/debug/grandmath-studio --pictures studio
+        working-directory: apps/studio/src-tauri
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio
+          path: apps/studio/src-tauri/studio
+          if-no-files-found: ignore

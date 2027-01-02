@@ -3,30 +3,47 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use editor::Editor;
 use gm_native::{Drawing, Fonts, Palette, paint};
 use gm_scene::{Scene, Step};
 use gpui::{
-    AnyElement, App, Bounds, Context, DispatchPhase, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    SharedString, WeakEntity, Window, canvas, fill, point, px, relative, size,
+    AccessibleAction, AnyElement, App, Bounds, Context, DispatchPhase, Entity, EventEmitter,
+    FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent,
+    Pixels, Render, Role, SharedString, Subscription, WeakEntity, Window, canvas, fill, point, px,
+    relative, size,
 };
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
-use ui::{IconButtonShape, Tooltip, prelude::*};
-use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
+use ui::{IconButtonShape, prelude::*};
+use workspace::{Item, Workspace, item::ItemEvent};
 
 use crate::playhead::{Playhead, end_of_step, step_back, step_forward};
-use crate::{Catalog, OpenSource, StepBack, StepForward, TogglePlay, anchor};
+use crate::reach::{self, CONTROLS, Label};
+use crate::study::{self, Changed, Study};
+use crate::web_stage::{self, Wanted};
+use crate::{OpenSource, OpenWebStage, StepBack, StepForward, TogglePlay, anchor};
 
 const CONTEXT: &str = "GrandMathStage";
+const WEB_STAGE: &str = if cfg!(any(target_os = "macos", target_os = "windows")) {
+    "Open in the web stage"
+} else {
+    "Open in the browser"
+};
+
+/// Below this width the picture stands above the study column instead of beside it.
+const BESIDE: Pixels = px(640.);
+const TIMELINE: &str = "GrandMathTimeline";
 
 pub(crate) fn bind_keys(cx: &mut App) {
+    // On a button these two keys press it.
+    let picture = format!("{CONTEXT} && !{CONTROLS}");
     cx.bind_keys([
-        KeyBinding::new("space", TogglePlay, Some(CONTEXT)),
+        KeyBinding::new("space", TogglePlay, Some(&picture)),
         KeyBinding::new("right", StepForward, Some(CONTEXT)),
         KeyBinding::new("left", StepBack, Some(CONTEXT)),
-        KeyBinding::new("enter", OpenSource, Some(CONTEXT)),
+        KeyBinding::new("enter", OpenSource, Some(&picture)),
+        // The timeline is not a button, and a mouse that has moved it leaves the focus there.
+        KeyBinding::new("space", TogglePlay, Some(TIMELINE)),
+        KeyBinding::new("enter", OpenSource, Some(TIMELINE)),
     ]);
 }
 
@@ -44,7 +61,13 @@ pub struct Stage {
     playhead: Playhead,
     /// The learner is dragging the timeline.
     scrubbing: bool,
+    /// The width of the tab when it was last drawn.
+    width: Pixels,
     notice: Option<SharedString>,
+    /// All steps are shown as text (GM-A11Y-1).
+    transcript: bool,
+    /// The sliders, and the topic if the lesson belongs to a path.
+    study: Option<(Entity<Study>, Subscription)>,
     workspace: WeakEntity<Workspace>,
     focus_handle: FocusHandle,
 }
@@ -59,7 +82,10 @@ impl Stage {
             playhead: Playhead::new(&scene),
             drawing: Arc::new(Drawing::new(scene)),
             scrubbing: false,
+            width: px(f32::MAX),
             notice: None,
+            transcript: false,
+            study: None,
             workspace,
             focus_handle: cx.focus_handle(),
         }
@@ -99,6 +125,53 @@ impl Stage {
                 }
             });
         }
+    }
+
+    /// Opens a lesson that the learner can change, alone or as a topic of a path.
+    pub(crate) fn open_lesson(
+        workspace: &mut Workspace,
+        subject: study::Subject,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) {
+        let open = workspace.items_of_type::<Self>(cx).find(|stage| {
+            let study = stage.read(cx).study.as_ref();
+            study.is_some_and(|(study, _)| study.read(cx).subject() == subject)
+        });
+        if let Some(stage) = open {
+            workspace.activate_item(&stage, true, true, window, cx);
+            return;
+        }
+        let scene = match subject.scene() {
+            Ok(scene) => Arc::new(scene),
+            Err(error) => return workspace.show_error(error.to_string(), cx),
+        };
+        log::debug!("the lesson {} opens", scene.id);
+        let handle = cx.entity().downgrade();
+        let stage = cx.new(|cx| {
+            let study = cx.new(|cx| Study::new(subject, handle.clone(), cx));
+            let changes = cx.subscribe(&study, |this: &mut Self, _, Changed(scene), cx| {
+                this.follow(scene.clone(), cx);
+            });
+            let mut stage = Self::new(scene, handle, cx);
+            stage.study = Some((study, changes));
+            stage
+        });
+        let pane = workspace.active_pane().clone();
+        let item = Box::new(stage.clone());
+        workspace.add_item(pane, item, None, true, true, window, cx);
+        stage.update(cx, |stage, cx| stage.toggle_play(&TogglePlay, window, cx));
+    }
+
+    /// The same lesson with another number. Steps keep their times, so the learner stays
+    /// where they are and sees what the number does.
+    fn follow(&mut self, scene: Arc<Scene>, cx: &mut Context<Self>) {
+        // At the start there is no picture yet to compare.
+        if self.playhead.tick() == 0 {
+            self.seek(scene.duration, cx);
+        }
+        self.drawing = Arc::new(Drawing::new(scene));
+        cx.notify();
     }
 
     /// The source may have changed since this scene was made.
@@ -162,61 +235,11 @@ impl Stage {
         let Some(anchor) = self.step().and_then(|step| step.anchor.clone()) else {
             return;
         };
-        let scene = self.scene().clone();
-        // The copy that the scene was made from comes first: its lines are the right ones.
-        let catalog = Catalog::global(cx);
-        let copy = scene.source.repo.as_deref();
-        let copy = copy.and_then(|source| catalog.read(cx).files_of(source));
-        let found = self.workspace.update(cx, |workspace, cx| {
-            let open = workspace
-                .visible_worktrees(cx)
-                .map(|tree| tree.read(cx).abs_path().to_path_buf());
-            let projects: Vec<_> = copy.into_iter().chain(open).collect();
-            let file = anchor::find(&anchor, &scene, &projects, paths::home_dir())?;
-            // The file is usually outside the project, which should not change.
-            let options = OpenOptions {
-                visible: Some(OpenVisible::None),
-                ..OpenOptions::default()
-            };
-            Some(workspace.open_abs_path(file, options, window, cx))
-        });
-        let Ok(Some(opening)) = found else {
-            self.notice = Some(
-                match (&scene.source.repo, &scene.source.toolchain) {
-                    (Some(repo), _) => {
-                        format!("Get {repo} in the Atlas to see {}.", anchor.path)
-                    }
-                    (None, Some(toolchain)) => format!(
-                        "{} is not on this computer. It comes with Lean: elan toolchain install {toolchain}",
-                        anchor.path
-                    ),
-                    (None, None) => format!("{} is not in the open project.", anchor.path),
-                }
-                .into(),
-            );
-            cx.notify();
-            return;
-        };
-        cx.spawn_in(window, async move |this, cx| {
-            let result = match opening.await {
-                Ok(item) => cx.update(|window, cx| {
-                    if let Some(editor) = item.downcast::<Editor>() {
-                        editor.update(cx, |editor, cx| {
-                            let row = anchor::row(&anchor, &editor.text(cx));
-                            log::debug!("{} opened at line {}", anchor.path, row + 1);
-                            editor.go_to_singleton_buffer_point(
-                                language::Point::new(row, 0),
-                                window,
-                                cx,
-                            );
-                        });
-                    }
-                }),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = result {
+        let opening = anchor::open(anchor, self.scene(), &self.workspace, window, cx);
+        cx.spawn(async move |this, cx| {
+            if let Err(why) = opening.await {
                 this.update(cx, |this, cx| {
-                    this.notice = Some(format!("The source could not open: {error}").into());
+                    this.notice = Some(why.into());
                     cx.notify();
                 })
                 .ok();
@@ -225,10 +248,30 @@ impl Stage {
         .detach();
     }
 
+    /// Shows this scene in the React stage, which also draws surfaces.
+    fn open_web_stage(&mut self, _: &OpenWebStage, window: &mut Window, cx: &mut Context<Self>) {
+        self.playhead.pause();
+        let study = self.study.as_ref();
+        let wanted = Wanted {
+            scene: self.scene().clone(),
+            subject: study.map(|(study, _)| study.read(cx).subject()),
+        };
+        // A workspace that is drawing this tab cannot get another one.
+        let (this, workspace) = (cx.entity().downgrade(), self.workspace.clone());
+        window.defer(cx, move |window, cx| {
+            let notice = web_stage::open(&workspace, wanted, window, cx).err();
+            this.update(cx, |this, cx| {
+                this.notice = notice.map(SharedString::from);
+                cx.notify();
+            })
+            .ok();
+        });
+    }
+
     fn picture(&self, palette: Palette, fonts: Fonts) -> impl IntoElement {
         let drawing = self.drawing.clone();
         let tick = self.playhead.tick();
-        canvas(
+        let drawn = canvas(
             |_, _, _| {},
             move |bounds, _, window, cx| {
                 let frame = drawing.frame(tick);
@@ -236,7 +279,13 @@ impl Stage {
                 paint(&frame, scene.canvas, &palette, &fonts, bounds, window, cx);
             },
         )
-        .size_full()
+        .size_full();
+        div()
+            .id("picture")
+            .role(Role::Image)
+            .aria_label(described(self.scene()))
+            .size_full()
+            .child(drawn)
     }
 
     fn timeline(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -324,7 +373,36 @@ impl Stage {
             },
         )
         .size_full();
-        div().h(HEIGHT).flex_1().cursor_pointer().child(bar)
+        let (forward, back) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let title = self.step().map_or("", |step| step.title.as_str());
+        let ring = cx.theme().colors().border_focused;
+        div()
+            .id("timeline")
+            .key_context(TIMELINE)
+            .role(Role::Slider)
+            .aria_label("Timeline")
+            .aria_min_numeric_value(0.)
+            .aria_max_numeric_value(f64::from(duration))
+            .aria_numeric_value(f64::from(self.playhead.tick()))
+            .aria_value(format!("{}, {title}", clock(self.playhead.tick())))
+            .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                forward
+                    .update(cx, |this, cx| this.step_forward(&StepForward, window, cx))
+                    .ok();
+            })
+            .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                back.update(cx, |this, cx| this.step_back(&StepBack, window, cx))
+                    .ok();
+            })
+            .tab_index(0)
+            .rounded_sm()
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(ring))
+            .h(HEIGHT)
+            .flex_1()
+            .cursor_pointer()
+            .child(bar)
     }
 
     fn controls(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -334,34 +412,33 @@ impl Stage {
         } else {
             (IconName::PlayFilled, "Play")
         };
-        let button = |id: &'static str, icon| {
-            IconButton::new(id, icon)
+        let button = |id: &'static str, icon, name| {
+            reach::icon_button(id, icon, name)
                 .shape(IconButtonShape::Square)
                 .icon_size(IconSize::Small)
         };
         h_flex()
+            .key_context(CONTROLS)
             .w_full()
             .gap_2()
             .child(
-                button("step-back", IconName::ArrowLeft)
-                    .tooltip(Tooltip::text("Step back"))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button("step-back", IconName::ArrowLeft, "Step back").on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.step_back(&StepBack, window, cx);
-                    })),
+                    },
+                )),
             )
             .child(
-                button("play", icon)
-                    .tooltip(Tooltip::text(hint))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_play(&TogglePlay, window, cx);
-                    })),
+                button("play", icon, hint).on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_play(&TogglePlay, window, cx);
+                })),
             )
             .child(
-                button("step-forward", IconName::ArrowRight)
-                    .tooltip(Tooltip::text("Step forward"))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button("step-forward", IconName::ArrowRight, "Step forward").on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.step_forward(&StepForward, window, cx);
-                    })),
+                    },
+                )),
             )
             .child(self.timeline(palette, cx))
             .child(
@@ -373,6 +450,13 @@ impl Stage {
                 .size(LabelSize::Small)
                 .color(Color::Muted),
             )
+            .child(
+                button("web-stage", IconName::ArrowUpRight, WEB_STAGE).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.open_web_stage(&OpenWebStage, window, cx);
+                    },
+                )),
+            )
     }
 
     fn explanation(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -381,36 +465,90 @@ impl Stage {
         let count = self.scene().steps.len();
         let anchor = step.anchor.as_ref().map(|anchor| {
             let name = anchor.declaration.as_ref().unwrap_or(&anchor.path);
-            Button::new("open-anchor", format!("Open {name}"))
+            reach::button("open-anchor", format!("Open {name}"))
                 .style(ButtonStyle::Outlined)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_source(&OpenSource, window, cx);
                 }))
         });
-        Some(
-            v_flex()
-                .gap_1()
-                // Keeps the picture still when the text changes length.
-                .min_h(px(112.))
-                .child(
-                    Label::new(format!("Step {number} of {count}"))
-                        .size(LabelSize::Small)
-                        .color(Color::Muted),
-                )
-                .child(Headline::new(step.title.clone()).size(HeadlineSize::Small))
-                .children(step.say.clone().map(Label::new))
-                .children(step.ask.as_ref().map(|ask| self.question(ask.clone(), cx)))
-                .children(anchor.map(|button| h_flex().child(button)))
-                .into_any_element(),
-        )
+        let words = [Some(&step.title), step.say.as_ref(), step.ask.as_ref()];
+        let words: Vec<&str> = words.into_iter().flatten().map(String::as_str).collect();
+        let words = format!("Step {number} of {count}. {}", words.join(". "));
+        // While it plays, a screen reader would fall behind.
+        let steady = !self.playhead.is_playing() && self.playhead.tick() > 0;
+        let drawn = v_flex()
+            .key_context(CONTROLS)
+            .gap_1()
+            // Keeps the picture still when the text changes length.
+            .min_h(px(112.))
+            .child(
+                Label::new(format!("Step {number} of {count}"))
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            )
+            .child(reach::headline(step.title.clone(), HeadlineSize::Small))
+            .children(step.say.clone().map(Label::new))
+            .children(step.ask.as_ref().map(|ask| self.question(ask.clone(), cx)))
+            .children(anchor.map(|button| h_flex().child(button)));
+        Some(if steady {
+            reach::announced("explanation", words, drawn)
+        } else {
+            div().id("explanation").child(drawn).into_any_element()
+        })
     }
 }
 
+/// The picture in words: its title, and what the author says about its parts.
+fn described(scene: &Scene) -> String {
+    let parts = scene.nodes.iter().filter_map(|node| node.alt.as_deref());
+    let words: Vec<&str> = std::iter::once(scene.title.as_str()).chain(parts).collect();
+    words.join(". ")
+}
+
 impl Stage {
+    /// Every step as text. Each leads to its place in the picture (`GM-A11Y-1`).
+    fn all_steps(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let now = self.scene().step_at(self.playhead.tick());
+        let steps = self.scene().steps.iter().enumerate().map(|(at, step)| {
+            let time = step.t;
+            let words = [step.say.as_ref(), step.ask.as_ref()];
+            let words: Vec<&str> = words.into_iter().flatten().map(String::as_str).collect();
+            let name = format!("Step {}. {}. {}", at + 1, step.title, words.join(" "));
+            let color = if at == now {
+                Color::Accent
+            } else {
+                Color::Default
+            };
+            reach::pressed(("transcript", at), name, cx)
+                .p_1()
+                .rounded_sm()
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .child(Label::new(format!("{}. {}", at + 1, step.title)).color(color))
+                .child(
+                    Label::new(words.join(" "))
+                        .size(LabelSize::Small)
+                        .color(Color::Muted),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.playhead.pause();
+                    this.seek(time, cx);
+                }))
+        });
+        v_flex()
+            .id("all-steps")
+            .key_context(CONTROLS)
+            .max_h(px(220.))
+            .overflow_y_scroll()
+            .gap_1()
+            .children(steps)
+    }
+
     /// A question stands out, and while playback waits for it the way on is next to it.
     fn question(&self, ask: String, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.theme().colors();
         h_flex()
+            .flex_wrap()
             .gap_3()
             .py_1()
             .pl_3()
@@ -419,7 +557,7 @@ impl Stage {
             .child(Label::new(ask).color(Color::Accent))
             .when(self.playhead.is_waiting(), |row| {
                 row.child(
-                    Button::new("show-answer", "Show me")
+                    reach::button("show-answer", "Show me")
                         .style(ButtonStyle::Outlined)
                         .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -436,14 +574,18 @@ impl Stage {
         }
         let colors = cx.theme().colors();
         Some(
-            v_flex()
-                .id("start")
+            reach::pressed("start", format!("Play {}", self.scene().title), cx)
+                .key_context(CONTROLS)
+                .flex()
+                .flex_col()
                 .absolute()
                 .inset_0()
                 .items_center()
                 .justify_center()
                 .gap_3()
-                .cursor_pointer()
+                .rounded_md()
+                .border_1()
+                .border_color(gpui::transparent_black())
                 .child(
                     h_flex()
                         .size(px(72.))
@@ -456,7 +598,10 @@ impl Stage {
                                 .color(Color::Custom(Palette::light().ink)),
                         ),
                 )
-                .child(Headline::new(self.scene().title.clone()))
+                .child(reach::headline(
+                    self.scene().title.clone(),
+                    HeadlineSize::default(),
+                ))
                 .children(self.scene().summary.clone().map(|summary| {
                     div()
                         .max_w(px(520.))
@@ -540,14 +685,18 @@ impl Render for Stage {
             };
             format!("Part of this picture is missing: {}.{more}", missing.reason)
         });
-        v_flex()
+        let player = v_flex()
             .key_context(CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::toggle_play))
             .on_action(cx.listener(Self::step_forward))
             .on_action(cx.listener(Self::step_back))
             .on_action(cx.listener(Self::open_source))
-            .size_full()
+            .on_action(cx.listener(Self::open_web_stage))
+            .when(self.width >= BESIDE, Styled::h_full)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
             .p_4()
             .gap_3()
             .bg(palette.paper)
@@ -561,18 +710,220 @@ impl Render for Stage {
                     .child(self.picture(palette, fonts))
                     .children(self.cover(palette, cx)),
             )
-            .children(missing.map(|text| Label::new(text).color(Color::Warning)))
-            .children(
-                self.notice
-                    .clone()
-                    .map(|text| Label::new(text).color(Color::Warning)),
-            )
+            .children(missing.map(|text| {
+                h_flex()
+                    .key_context(CONTROLS)
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Label::new(text).color(Color::Warning)),
+                    )
+                    .child(
+                        reach::button("whole", "Show all of it")
+                            .style(ButtonStyle::Outlined)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_web_stage(&OpenWebStage, window, cx);
+                            })),
+                    )
+            }))
+            .children(self.notice.clone().map(|text| {
+                let drawn = Label::new(text.clone()).color(Color::Warning);
+                reach::announced("notice", text, drawn)
+            }))
             .child(self.controls(palette, cx))
             .children(self.explanation(cx))
             .child(
-                Label::new(self.scene().source.status.label())
-                    .size(LabelSize::Small)
-                    .color(Color::Muted),
+                h_flex()
+                    .key_context(CONTROLS)
+                    .justify_between()
+                    .child(
+                        Label::new(self.scene().source.status.label())
+                            .size(LabelSize::Small)
+                            .color(Color::Muted),
+                    )
+                    .child(
+                        reach::button(
+                            "transcript",
+                            if self.transcript {
+                                "Hide transcript"
+                            } else {
+                                "Transcript"
+                            },
+                        )
+                        .label_size(LabelSize::Small)
+                        .aria_expanded(self.transcript)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.transcript = !this.transcript;
+                            cx.notify();
+                        })),
+                    ),
             )
+            .children(self.transcript.then(|| self.all_steps(cx)));
+        let study = self.study.as_ref().map(|(study, _)| study.clone());
+        let narrow = self.width < BESIDE;
+        let (this, known) = (cx.entity().downgrade(), self.width);
+        let measure = canvas(
+            move |bounds, _, cx| {
+                if bounds.size.width != known {
+                    let width = bounds.size.width;
+                    cx.defer(move |cx| {
+                        this.update(cx, |this, cx| {
+                            this.width = width;
+                            cx.notify();
+                        })
+                        .ok();
+                    });
+                }
+            },
+            |_, _, _, _| {},
+        );
+        div()
+            .size_full()
+            .relative()
+            .flex()
+            .map(|stage| {
+                if narrow {
+                    stage.flex_col()
+                } else {
+                    stage.flex_row().items_start()
+                }
+            })
+            .child(measure.absolute().size_full())
+            .child(player)
+            .children(study.map(|study| {
+                let column = div().flex_none().child(study);
+                if narrow {
+                    column.w_full().h(relative(0.42))
+                } else {
+                    column.h_full().w(px(320.))
+                }
+            }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use serde_json::Value;
+
+    /// A lesson with sliders, a question and an exercise.
+    fn open(cx: &mut TestAppContext) -> (Entity<Stage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            settings::init(cx);
+            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            bind_keys(cx);
+        });
+        let topic = gm_learn::topic("clock").unwrap();
+        let subject = study::Subject::of(topic).unwrap();
+        let (stage, cx) = cx.add_window_view(|window, cx| {
+            let scene = Arc::new(subject.scene().unwrap());
+            let mut stage = Stage::new(scene, WeakEntity::new_invalid(), cx);
+            let study = cx.new(|cx| Study::new(subject, WeakEntity::new_invalid(), cx));
+            let changes = cx.subscribe(&study, |this: &mut Stage, _, Changed(scene), cx| {
+                this.follow(scene.clone(), cx);
+            });
+            stage.study = Some((study, changes));
+            stage.focus_handle.focus(window, cx);
+            stage
+        });
+        cx.simulate_accessibility_activation();
+        cx.run_until_parked();
+        (stage, cx)
+    }
+
+    /// Role, name and value of each thing that a screen reader finds.
+    fn found(cx: &mut VisualTestContext) -> Vec<(String, String, String)> {
+        fn walk(value: &Value, found: &mut Vec<(String, String, String)>) {
+            if let Some(aria) = value.get("aria") {
+                let word = |name: &str| aria[name].as_str().unwrap_or_default().to_owned();
+                found.push((word("role"), word("label"), word("value")));
+            }
+            match value {
+                Value::Object(inner) => inner.values().for_each(|value| walk(value, found)),
+                Value::Array(inner) => inner.iter().for_each(|value| walk(value, found)),
+                _ => {}
+            }
+        }
+        let text = cx.update(|window, _| window.debug_a11y_tree_json());
+        let mut all = Vec::new();
+        walk(&serde_json::from_str(&text.unwrap()).unwrap(), &mut all);
+        all
+    }
+
+    #[gpui::test]
+    fn a_screen_reader_finds_every_control_and_the_words(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        let all = found(cx);
+        for (role, name, _) in &all {
+            let must = ["Button", "Slider", "Image", "Heading"].contains(&role.as_str());
+            assert!(!must || !name.is_empty(), "a {role} without a name");
+        }
+        let named = |role: &str, part: &str| {
+            let fits = |one: &&(String, _, _)| one.0 == role;
+            all.iter().filter(fits).any(|one| one.1.contains(part))
+        };
+        let title = stage.read_with(cx, |stage, _| stage.scene().title.clone());
+        assert!(named("Image", &title));
+        for name in [
+            "Play",
+            "Step back",
+            "Step forward",
+            "Transcript",
+            "Less",
+            "More",
+        ] {
+            assert!(named("Button", name), "{name} is missing in {all:#?}");
+        }
+        assert!(named("Slider", "Timeline"));
+        // A lesson has sliders besides the timeline, and each says its value.
+        let sliders = all.iter().filter(|one| one.0 == "Slider");
+        assert!(sliders.clone().count() > 1);
+        assert!(sliders.into_iter().all(|one| !one.2.is_empty()));
+    }
+
+    #[gpui::test]
+    fn the_transcript_has_every_step_and_leads_there(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        stage.update(cx, |stage, cx| {
+            stage.transcript = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let all = found(cx);
+        let steps = stage.read_with(cx, |stage, _| stage.scene().steps.clone());
+        for (at, step) in steps.iter().enumerate() {
+            let name = format!("Step {}. {}", at + 1, step.title);
+            let fits = |one: &(String, String, String)| {
+                one.1.starts_with(&name) && step.say.as_ref().is_none_or(|say| one.1.contains(say))
+            };
+            assert!(all.iter().any(fits), "{name}");
+        }
+    }
+
+    #[gpui::test]
+    fn space_plays_the_picture_but_presses_a_button_that_has_the_keyboard(cx: &mut TestAppContext) {
+        let (stage, cx) = open(cx);
+        cx.simulate_keystrokes("space");
+        assert!(stage.read_with(cx, |stage, _| stage.playhead.is_playing()));
+        cx.simulate_keystrokes("space");
+        assert!(!stage.read_with(cx, |stage, _| stage.playhead.is_playing()));
+        // Back, play, forward: the third control moves one step.
+        stage.update(cx, |stage, cx| stage.seek(1, cx));
+        cx.run_until_parked();
+        for _ in 0..3 {
+            cx.update(|window, cx| window.focus_next(cx));
+        }
+        cx.run_until_parked();
+        // A button counts as pressed when the key comes up again.
+        let keystroke = gpui::Keystroke::parse("space").unwrap();
+        cx.simulate_keystrokes("space");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        stage.read_with(cx, |stage, _| {
+            assert!(!stage.playhead.is_playing());
+            assert_eq!(stage.playhead.tick(), stage.scene().steps[1].t);
+        });
     }
 }

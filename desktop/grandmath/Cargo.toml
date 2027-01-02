@@ -11,11 +11,15 @@ publish.workspace = true
 anyhow.workspace = true
 assets.workspace = true
 client.workspace = true
+command_palette.workspace = true
 db.workspace = true
+diagnostics.workspace = true
 editor.workspace = true
+file_finder.workspace = true
 fs.workspace = true
 futures.workspace = true
 gm_panel.workspace = true
+go_to_line.workspace = true
 gpui.workspace = true
 gpui_platform = { workspace = true, features = ["font-kit", "wayland", "x11"] }
 http_client.workspace = true
@@ -24,12 +28,16 @@ language.workspace = true
 languages.workspace = true
 log.workspace = true
 open_path_prompt.workspace = true
+outline.workspace = true
 paths.workspace = true
 project.workspace = true
+project_panel.workspace = true
 release_channel.workspace = true
 reqwest_client.workspace = true
+search.workspace = true
 session.workspace = true
 settings.workspace = true
+terminal_view.workspace = true
 theme.workspace = true
 theme_settings.workspace = true
 ui_prompt.workspace = true
@@ -38,6 +46,9 @@ uuid.workspace = true
 workspace.workspace = true
 zed_actions.workspace = true
 zlog.workspace = true
+
+[build-dependencies]
+embed-resource = "3"
 
 [lints]
 workspace = true

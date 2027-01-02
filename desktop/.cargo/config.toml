@@ -4,3 +4,7 @@ rustflags = ["--cfg", "tokio_unstable"]
 
 [env]
 MACOSX_DEPLOYMENT_TARGET = "12.0"
+
+# The app then runs on a Windows that has no Visual C++ runtime.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

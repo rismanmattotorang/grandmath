@@ -13,16 +13,22 @@ mod reading;
 mod recursion;
 mod statement;
 mod storyboard;
+mod translation;
 
-pub use library::{Provenance, calls_itself, calls_scene, declaration_scene, subject, text_scene};
+pub use library::{
+    Provenance, Template, calls_itself, calls_scene, declaration_picture, declaration_scene,
+    subject, text_scene,
+};
 pub use look::{Problem, Trouble, check_layout};
 pub use map::{Map, Place, clusters, library_map, start};
+pub use measure::{formula_size, text_width};
 pub use picture::{Moment, Picture};
 pub use proof::{Dependencies, Dependency, proof};
 pub use reading::{Given, Reading, read};
 pub use recursion::{Call, Trace, recursion};
 pub use statement::statement;
 pub use storyboard::{StoryStep, moments, scene, told};
+pub use translation::{Note, Translated, translation};
 
 use gm_scene::{SceneError, Status};
 

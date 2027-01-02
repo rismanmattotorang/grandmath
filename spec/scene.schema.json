@@ -65,8 +65,22 @@
         { "if": { "properties": { "kind": { "const": "code" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/code" } } } },
         { "if": { "properties": { "kind": { "const": "graph" } } }, "then": { "required": ["data"], "properties": { "data": { "$ref": "#/$defs/graph" } } } },
         { "if": { "properties": { "kind": { "const": "matrix" } } }, "then": { "required": ["data"], "properties": { "data": { "$ref": "#/$defs/matrix" } } } },
-        { "if": { "properties": { "kind": { "const": "chart" } } }, "then": { "required": ["data"], "properties": { "data": { "$ref": "#/$defs/chart" } } } }
+        { "if": { "properties": { "kind": { "const": "chart" } } }, "then": { "required": ["data"], "properties": { "data": { "$ref": "#/$defs/chart" } } } },
+        { "if": { "properties": { "kind": { "const": "surface3d" } } }, "then": { "required": ["data"], "properties": { "data": { "$ref": "#/$defs/surface" } } } }
       ]
+    },
+    "surface": {
+      "type": "object", "additionalProperties": false, "minProperties": 1, "maxProperties": 1,
+      "properties": {
+        "mesh": {
+          "type": "object", "required": ["vertices", "triangles"], "additionalProperties": false,
+          "properties": {
+            "vertices": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/int" }, "minItems": 3, "maxItems": 3 } },
+            "triangles": { "type": "array", "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 4294967295 }, "minItems": 3, "maxItems": 3 } }
+          }
+        },
+        "grid": { "type": "array", "description": "Rows of heights.", "minItems": 2, "items": { "type": "array", "items": { "$ref": "#/$defs/int" }, "minItems": 2 } }
+      }
     },
     "line": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
     "code": {

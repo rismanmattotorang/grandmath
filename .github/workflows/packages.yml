@@ -1,0 +1,143 @@
+name: packages
+on:
+  pull_request:
+    paths: ["desktop/package.py", "desktop/packages/**", "desktop/grandmath/**", "desktop/gm_native/**", "desktop/gm_web_host/**", "desktop/.cargo/**", "desktop/Cargo.*", "crates/gm_update/**", ".github/workflows/packages.yml"]
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["desktop/**", "crates/**", "brand/**", "apps/studio/**", "packages/**", ".github/actions/**", "spec/examples/**", ".github/workflows/packages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: packages-${{ github.ref }}
+  # The builds take long. A newer push waits for the one that runs, so that one always ends.
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+jobs:
+  # The pages that the app carries. They are the same for every system.
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/pages
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
+          if-no-files-found: error
+  package:
+    needs: pages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: GrandMath-macos-apple-silicon, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: GrandMath-macos-intel, os: macos-latest, target: x86_64-apple-darwin }
+          # The oldest system that GitHub has, so that the program runs on newer ones too.
+          - { name: GrandMath-linux-x86_64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { name: GrandMath-windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - name: Allow long paths, which the grammars have
+        if: runner.os == 'Windows'
+        working-directory: .
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages
+          path: apps/studio/dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add ${{ matrix.target }}
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake lld libasound2-dev libfontconfig-dev libglib2.0-dev libsqlite3-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev mesa-vulkan-drivers libvulkan1 xvfb xdotool imagemagick desktop-file-utils
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          key: ${{ matrix.target }}
+      - run: cargo build --release --locked -p grandmath --target ${{ matrix.target }}
+      - name: The updater works on this system (GM-UPD-2)
+        working-directory: .
+        run: cargo test --locked -p gm_update --target-dir desktop/target/updater
+      - run: python package.py target/${{ matrix.target }}/release/grandmath${{ runner.os == 'Windows' && '.exe' || '' }} packed ${{ matrix.name }}
+      - name: Open the packed app on macOS
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: python check_window.py packed/GrandMath.app/Contents/MacOS/grandmath --picture window.png
+      - name: Open the packed app on Windows
+        if: runner.os == 'Windows'
+        run: python check_window.py packed/GrandMath/grandmath.exe --picture window.png
+      - name: Play a lesson in a webview on Windows (GM-WEB-2)
+        if: runner.os == 'Windows'
+        run: cargo run --release --locked -p gm_web_host --example play --target ${{ matrix.target }}
+      - name: Install with the installer, open, and remove
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $place = "$env:RUNNER_TEMP\installed"
+          Start-Process -Wait "packed\${{ matrix.name }}-setup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$place"
+          python check_window.py "$place\grandmath.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process -Wait "$place\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
+          if (Test-Path "$place\grandmath.exe") { throw "the program is still there" }
+      - name: Install the Debian package and open it
+        if: runner.os == 'Linux'
+        run: |
+          desktop-file-validate packages/id.gaussian.grandmath.desktop
+          sudo apt-get install -y -q ./packed/${{ matrix.name }}.deb
+          python check_window.py /usr/bin/grandmath --picture window.png
+      - name: The unpacked app updates itself (GM-UPD-1)
+        if: runner.os == 'Linux'
+        run: python check_update.py packed/${{ matrix.name }}.tar.gz --pictures pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: |
+            desktop/window.png
+            desktop/pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: desktop/packed/${{ matrix.name }}*.*
+          if-no-files-found: error
+      - name: Measure the time of a frame (GM-PERF-1)
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: cargo bench --locked -p gm_native --bench frame
+  # A tag makes a draft. A person looks at it and publishes it, and the updater sees only what
+  # is published.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version of the app
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" desktop/Cargo.toml
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: GrandMath-*
+          path: packed
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "GrandMath ${GITHUB_REF_NAME#v}" --generate-notes packed/*
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -12,11 +12,14 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gm_ai::library::Folder;
+use gm_ai::library::{Folder, Library};
 use gm_ai::{
     Assistant, Desk, Ending, Event, KeyStore, Settings, StartError, SystemKeys, Transport, Web,
     block_on, mcp,
 };
+use gm_author::Provenance;
+use gm_desk::{Indexed, Templates, Tracer};
+use gm_index::IndexError;
 use gm_verify::{Lean, Limits, Project, Sandbox};
 
 use options::Options;
@@ -34,6 +37,9 @@ Ask:
   ai explain <declaration>           --level new|familiar|expert  --question <words>
   ai explain --error <message> --file <file.lean>
   ai find <words>                    --file <file.lean> [--sorry <number>]
+  ai draw <words> [<declaration>]    a scene from a storyboard  [--write <new scene.json>]
+                                     [--story <new file>] [--change <storyboard.json>]
+                                     [--run] lets Lean run the library's functions
   ai finish <file.lean>              [--sorry <number>] [--wish <words>] [--write <new file>]
   ai long <file.lean> --plan <file>  the same for a long proof; run it again to go on
                                      [--sorry <number>] [--tokens <number>] [--write <new file>]
@@ -176,7 +182,7 @@ fn run_with(
             let mut options = Options::parse(rest)?;
             let folder = options.folder();
             options.done()?;
-            let (desk, missing) = desk(&folder)?;
+            let (desk, missing) = desk(&folder, None)?;
             if let Some(missing) = missing {
                 eprintln!("{missing}");
             }
@@ -193,11 +199,30 @@ fn run_with(
     }
 }
 
-/// The library and Lean for a folder. Lean is missing when there is no toolchain or no
-/// sandbox; the second value then says why.
-fn desk(folder: &Path) -> Result<(Desk, Option<String>), Problem> {
-    let library = Folder::read(folder)
-        .map_err(|error| Problem::other(format!("cannot read {}: {error}", folder.display())))?;
+/// The library, the templates and Lean for a folder. Lean is missing when there is no
+/// toolchain or no sandbox; the second value then says why.
+fn desk(folder: &Path, tracer: Option<Tracer>) -> Result<(Desk, Option<String>), Problem> {
+    let unreadable =
+        |error: &dyn Display| Problem::other(format!("cannot read {}: {error}", folder.display()));
+    let root = folder.canonicalize().map_err(|error| unreadable(&error))?;
+    let from = Provenance {
+        repo: root
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned()),
+        ..Provenance::default()
+    };
+    let (library, templates): (Arc<dyn Library>, Templates) = match Indexed::read(&root, from) {
+        Ok(indexed) => {
+            let indexed = Arc::new(indexed);
+            (indexed.clone(), Templates::new(Some(indexed), tracer))
+        }
+        // Lessons can be drawn, and words explained, without a library.
+        Err(IndexError::Empty(_)) => {
+            let empty = Folder::read(&root).map_err(|error| unreadable(&error))?;
+            (Arc::new(empty), Templates::default())
+        }
+        Err(error) => return Err(Problem::other(error)),
+    };
     let lean = match Project::open(folder) {
         Ok(project) => lean(project),
         Err(error) => Err(error.to_string()),
@@ -207,9 +232,9 @@ fn desk(folder: &Path) -> Result<(Desk, Option<String>), Problem> {
         Err(why) => (None, Some(format!("Lean is not available: {why}"))),
     };
     let desk = Desk {
-        library: Arc::new(library),
+        library,
         lean,
-        author: None,
+        author: Some(Arc::new(templates)),
     };
     Ok((desk, missing))
 }

@@ -3,10 +3,10 @@
 name: gate
 on:
   pull_request:
-    paths: ["crates/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
+    paths: ["crates/**", "lessons/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
   push:
     branches: [main]
-    paths: ["crates/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
+    paths: ["crates/**", "lessons/**", "lean/**", "evals/**", "proofs/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/gate.yml"]
 permissions:
   contents: read
 concurrency:

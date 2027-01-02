@@ -33,7 +33,7 @@ pub(crate) fn count(length: usize) -> i32 {
 }
 
 /// The width of one line in the interface font.
-pub(crate) fn text_width(text: &str, size: i32) -> i32 {
+pub fn text_width(text: &str, size: i32) -> i32 {
     let units: i64 = text
         .chars()
         .map(|character| {
@@ -98,7 +98,7 @@ pub(crate) fn shorten(text: &str, size: i32, width: i32) -> String {
     clippy::cast_possible_truncation,
     reason = "RaTeX measures with floats; the result is rounded up to an integer"
 )]
-pub(crate) fn formula_size(tex: &str, size: i32) -> Option<[i32; 2]> {
+pub fn formula_size(tex: &str, size: i32) -> Option<[i32; 2]> {
     let parsed = ratex_parser::parser::parse(tex).ok()?;
     let boxed = ratex_layout::layout(&parsed, &ratex_layout::LayoutOptions::default());
     let list = ratex_layout::to_display_list(&boxed);

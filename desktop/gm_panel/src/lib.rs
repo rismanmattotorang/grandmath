@@ -1,15 +1,26 @@
 //! GrandMath's panels and tabs for the Zed workspace.
 
 mod anchor;
+mod assistant;
 mod atlas;
 mod catalog;
+mod changes;
 mod declaration;
+mod device;
+mod exercise;
 pub mod lean;
+mod learner;
 mod library;
 mod map;
 mod playhead;
+mod reach;
+mod rust;
 mod stage;
+mod study;
+mod update;
+mod web_stage;
 
+pub use assistant::Assistant;
 pub use atlas::Atlas;
 pub use catalog::Catalog;
 pub use map::MapView;
@@ -36,8 +47,12 @@ actions!(
         AttachFolder,
         /// Shows or hides the Lens.
         ToggleLens,
+        /// Shows or hides the assistant.
+        ToggleAssistant,
         /// Builds the files that this Lean file imports, after a question.
         BuildImports,
+        /// Translates the Rust function under the cursor to Lean, and animates both.
+        RustToLean,
         /// Plays or pauses the scene.
         TogglePlay,
         /// Goes to the next step of the scene.
@@ -46,6 +61,10 @@ actions!(
         StepBack,
         /// Opens the source code that this step is about.
         OpenSource,
+        /// Looks for a newer GrandMath, and installs it after a question.
+        CheckForUpdates,
+        /// Shows the scene in the web stage, which also draws surfaces.
+        OpenWebStage,
     ]
 );
 
@@ -57,7 +76,8 @@ pub(crate) const LESSONS: [&[u8]; 2] = [
 
 /// Registers GrandMath's actions with every workspace that opens.
 pub fn init(cx: &mut App) {
-    cx.observe_new(|workspace: &mut Workspace, _, _| {
+    cx.observe_new(|workspace: &mut Workspace, _, cx| {
+        reach::register(workspace, cx);
         workspace.register_action(|workspace, _: &ToggleAtlas, window, cx| {
             workspace.toggle_panel_focus::<Atlas>(window, cx);
         });
@@ -66,6 +86,9 @@ pub fn init(cx: &mut App) {
         });
         workspace.register_action(|workspace, _: &ToggleLens, window, cx| {
             workspace.toggle_panel_focus::<lean::Lens>(window, cx);
+        });
+        workspace.register_action(|workspace, _: &ToggleAssistant, window, cx| {
+            workspace.toggle_panel_focus::<Assistant>(window, cx);
         });
         workspace.register_action(|workspace, _: &BuildImports, window, cx| {
             if let Some(lens) = workspace.panel::<lean::Lens>(cx) {
@@ -78,6 +101,12 @@ pub fn init(cx: &mut App) {
         workspace.register_action(|workspace, _: &AnimateDeclaration, window, cx| {
             declaration::animate_at_cursor(workspace, window, cx);
         });
+        workspace.register_action(|workspace, _: &RustToLean, window, cx| {
+            rust::translate_at_cursor(workspace, window, cx);
+        });
+        workspace.register_action(|workspace, _: &CheckForUpdates, window, cx| {
+            update::check(workspace, window, cx);
+        });
         workspace.register_action(|workspace, _: &AddRepository, window, cx| {
             if let Some(atlas) = workspace.focus_panel::<Atlas>(window, cx) {
                 atlas.update(cx, |atlas, cx| atlas.ask_for_address(window, cx));
@@ -88,6 +117,9 @@ pub fn init(cx: &mut App) {
         });
     })
     .detach();
+    update::tidy(cx);
+    device::prepare(cx);
+    reach::bind_keys(cx);
     atlas::bind_keys(cx);
     stage::bind_keys(cx);
     map::bind_keys(cx);

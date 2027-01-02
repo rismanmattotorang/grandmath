@@ -2,8 +2,10 @@
 
 mod ai;
 mod author;
+mod explore;
 mod index;
 mod repo;
+mod rust;
 mod scene;
 
 use std::fmt;
@@ -19,11 +21,13 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 6] = [
+const GROUPS: [Group; 8] = [
     scene::GROUP,
     repo::GROUP,
     index::GROUP,
     author::GROUP,
+    explore::GROUP,
+    rust::GROUP,
     Group {
         name: "ai",
         usage: "  grandmath-cli ai                            the assistant: its commands and settings",

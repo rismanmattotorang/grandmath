@@ -24,10 +24,45 @@ jobs:
       - run: cargo test --workspace --locked
         env:
           GRANDMATH_NEEDS_LEAN: 1
+      # lavapipe is a graphics card in software, so the kernel for cards runs here too.
+      - name: The graphics card gives the same bits as the processor (GM-CMP-3)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          cargo test -p gm_compute --features gpu --locked
+        env:
+          GRANDMATH_REQUIRE_GPU: 1
       - name: Compare the evaluator with the reference on random scenes
         run: python3 spec/differential.py target/debug/grandmath-cli 100
+  rust-to-lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked -p gm_cli
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Translate with the real Charon and Aeneas, and let Lean check the result
+        run: python3 spec/rust_to_lean.py target/debug/grandmath-cli "$RUNNER_TEMP/aeneas" --lean
+      - run: cargo test --locked -p gm_rust2lean
+        env:
+          GRANDMATH_AENEAS: ${{ runner.temp }}/aeneas
   licences:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
+      - name: The same for Studio
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: apps/studio/src-tauri/Cargo.toml
+      - name: Known security faults in what the desktop app links (GM-SEC-2)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: desktop/Cargo.toml
+          arguments: --all-features --config desktop/deny.toml
+          command: check advisories

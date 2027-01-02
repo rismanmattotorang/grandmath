@@ -6,6 +6,7 @@
 mod arguments;
 mod brand;
 mod network;
+mod parts;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,10 +17,10 @@ use arguments::{Arguments, USAGE};
 use assets::Assets;
 use client::{Client, UserStore};
 use fs::{Fs, RealFs};
-use gm_panel::{Atlas, lean::Lens};
+use gm_panel::{Assistant, Atlas, lean::Lens};
 use gpui::{
     App, AppContext as _, AsyncApp, BorrowAppContext as _, Bounds, KeyBinding, Menu, MenuItem,
-    TitlebarOptions, WindowBounds, WindowOptions, px, size,
+    OsAction, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 use language::LanguageRegistry;
 use network::WithoutZed;
@@ -53,6 +54,14 @@ fn main() -> ExitCode {
             }
         };
     }
+    // And from the learner's login shell, to learn the settings there.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|first| first == "--printenv")
+    {
+        util::shell_env::print_env();
+        return ExitCode::SUCCESS;
+    }
     let arguments = match Arguments::parse(std::env::args_os().skip(1)) {
         Ok(arguments) => arguments,
         Err(problem) => {
@@ -76,6 +85,14 @@ fn start(arguments: Arguments) -> Result<()> {
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx| {
+            // An app that the Finder starts does not know where Lean, Rust and Git are.
+            #[cfg(target_os = "macos")]
+            if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                cx.background_spawn(async {
+                    util::load_login_shell_environment().await.log_err();
+                })
+                .detach();
+            }
             if let Err(error) = open(arguments.paths, cx) {
                 log::error!("GrandMath could not start: {error:#}");
                 eprintln!("GrandMath could not start: {error:#}");
@@ -115,8 +132,8 @@ fn start_log() {
 }
 
 /// Starts the kept parts of Zed in the order its own start-up uses, then opens a window.
-/// Left out on purpose: sign-in, telemetry, crash upload, updates and collaboration
-/// (GM-SHELL-7).
+/// Left out on purpose: sign-in, telemetry, crash upload, Zed's updater and
+/// collaboration (GM-SHELL-7).
 fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     cx.set_global(db::AppDatabase::new());
     let trusted = workspace::WorkspaceDb::global(cx)
@@ -138,8 +155,12 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
             let telemetry = defaults.telemetry.get_or_insert_default();
             telemetry.diagnostics = Some(false);
             telemetry.metrics = Some(false);
+            // Zed's assistant is not part of GrandMath, and this removes its button for threads
+            // from the status bar.
+            defaults.project.disable_ai = Some(true.into());
             brand::choose(&mut defaults.theme);
             gm_panel::lean::choose_defaults(defaults);
+            parts::choose_defaults(defaults);
         });
         store.watch_settings_files(fs.clone(), cx, |_, result, _| {
             if let Some(error) = result.parse_error() {
@@ -182,6 +203,8 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     brand::load(cx)?;
     editor::init(cx);
     workspace::init(app_state.clone(), cx);
+    // Before our own panels, because of two bindings for one key the later one wins.
+    bind_keys(cx)?;
     languages::init(
         app_state.languages.clone(),
         fs,
@@ -191,9 +214,9 @@ fn open(paths: Vec<PathBuf>, cx: &mut App) -> Result<()> {
     colour_languages(&app_state.languages, cx);
     gm_panel::lean::init(&app_state.languages, cx).map_err(anyhow::Error::msg)?;
     ui_prompt::init(cx);
+    parts::init(cx);
     gm_panel::init(cx);
 
-    bind_keys(cx)?;
     set_menus(cx);
     follow_reduced_motion(cx);
     prepare_windows(cx);
@@ -228,7 +251,13 @@ fn bind_keys(cx: &mut App) -> Result<()> {
 
 fn set_menus(cx: &mut App) {
     cx.set_menus(vec![
-        Menu::new(NAME).items([MenuItem::action("Quit GrandMath", Quit)]),
+        Menu::new(NAME).items([
+            MenuItem::action("Check for Updates…", gm_panel::CheckForUpdates),
+            MenuItem::separator(),
+            MenuItem::action("Settings File…", zed_actions::OpenSettingsFile),
+            MenuItem::separator(),
+            MenuItem::action("Quit GrandMath", Quit),
+        ]),
         Menu::new("File").items([
             MenuItem::action("New", NewFile),
             MenuItem::action("Open…", workspace::Open::default()),
@@ -239,12 +268,36 @@ fn set_menus(cx: &mut App) {
             MenuItem::action("Save", workspace::Save { save_intent: None }),
             MenuItem::action("Close Window", CloseWindow),
         ]),
+        Menu::new("Edit").items([
+            MenuItem::os_action("Undo", editor::actions::Undo, OsAction::Undo),
+            MenuItem::os_action("Redo", editor::actions::Redo, OsAction::Redo),
+            MenuItem::separator(),
+            MenuItem::os_action("Cut", editor::actions::Cut, OsAction::Cut),
+            MenuItem::os_action("Copy", editor::actions::Copy, OsAction::Copy),
+            MenuItem::os_action("Paste", editor::actions::Paste, OsAction::Paste),
+            MenuItem::separator(),
+            MenuItem::action("Find", search::buffer_search::Deploy::find()),
+            MenuItem::action("Find in Files", workspace::DeploySearch::default()),
+        ]),
         Menu::new("View").items([
             MenuItem::action("Atlas", gm_panel::ToggleAtlas),
             MenuItem::action("Lens", gm_panel::ToggleLens),
+            MenuItem::action("Assistant", gm_panel::ToggleAssistant),
             MenuItem::action("Stage", gm_panel::OpenStage),
             MenuItem::separator(),
+            MenuItem::action("Files", zed_actions::project_panel::ToggleFocus),
+            MenuItem::action("Problems", diagnostics::Deploy),
+            MenuItem::action("Terminal", terminal_view::terminal_panel::Toggle),
+            MenuItem::separator(),
             MenuItem::action("Animate Declaration", gm_panel::AnimateDeclaration),
+            MenuItem::action("Translate Rust to Lean", gm_panel::RustToLean),
+        ]),
+        Menu::new("Go").items([
+            MenuItem::action("File…", workspace::ToggleFileFinder::default()),
+            MenuItem::action("Line…", editor::actions::ToggleGoToLine),
+            MenuItem::action("Name in This File…", zed_actions::outline::ToggleOutline),
+            MenuItem::separator(),
+            MenuItem::action("Command…", zed_actions::command_palette::Toggle),
         ]),
     ]);
 }
@@ -304,6 +357,7 @@ fn prepare_windows(cx: &mut App) {
         workspace.active_pane().clone().update(cx, |pane, _| {
             pane.set_should_display_welcome_page(false);
         });
+        parts::prepare(workspace, window, cx);
         let workspace = cx.entity();
         // The workspace is still being built here.
         window.defer(cx, move |window, cx| {
@@ -314,6 +368,11 @@ fn prepare_windows(cx: &mut App) {
             });
             let lens = cx.new(|cx| Lens::new(&workspace, window, cx));
             workspace.update(cx, |workspace, cx| workspace.add_panel(lens, window, cx));
+            let assistant = cx.new(|cx| Assistant::new(&workspace, window, cx));
+            workspace.update(cx, |workspace, cx| {
+                workspace.add_panel(assistant, window, cx);
+            });
+            parts::load_panels(&workspace.downgrade(), window, cx);
         });
     })
     .detach();

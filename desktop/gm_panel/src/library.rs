@@ -14,6 +14,7 @@ use ui::{ListItem, ListItemSpacing, Tooltip, prelude::*};
 use ui_input::{ErasedEditorEvent, InputField};
 
 use crate::catalog::Shelf;
+use crate::reach::{self, Label};
 
 const MOST_FOUND: usize = 200;
 const FIRST_GOALS: usize = 8;
@@ -373,17 +374,15 @@ impl Render for LibraryView {
                     .pt_3()
                     .gap_1()
                     .child(
-                        IconButton::new("back", IconName::ArrowLeft)
-                            .tooltip(Tooltip::text("Back to the Atlas"))
+                        reach::icon_button("back", IconName::ArrowLeft, "Back to the Atlas")
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Back))),
                     )
+                    .child(div().flex_1().min_w_0().child(reach::headline(
+                        self.shelf.title.clone(),
+                        HeadlineSize::Small,
+                    )))
                     .child(
-                        div().flex_1().min_w_0().child(
-                            Headline::new(self.shelf.title.clone()).size(HeadlineSize::Small),
-                        ),
-                    )
-                    .child(
-                        Button::new("map", "Map")
+                        reach::button("map", "Map")
                             .style(ButtonStyle::Outlined)
                             .start_icon(Icon::new(IconName::ListTree).size(IconSize::XSmall))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Map))),

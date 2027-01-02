@@ -2,7 +2,7 @@
 # Zed's patch table, neither of which may reach the MIT crates next door (GM-ARCH-1).
 [workspace]
 resolver = "2"
-members = ["gm_native", "gm_panel", "grandmath"]
+members = ["gm_native", "gm_panel", "gm_web_host", "grandmath"]
 exclude = ["patches"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 gm_native = { path = "gm_native" }
 gm_panel = { path = "gm_panel" }
+gm_web_host = { path = "gm_web_host" }
 gm_scene = { path = "../crates/gm_scene" }
 gm_author = { path = "../crates/gm_author" }
 gm_index = { path = "../crates/gm_index" }
@@ -22,8 +23,17 @@ gm_layout = { path = "../crates/gm_layout" }
 gm_lean = { path = "../crates/gm_lean" }
 gm_extract = { path = "../crates/gm_extract" }
 gm_repos = { path = "../crates/gm_repos" }
+gm_rust2lean = { path = "../crates/gm_rust2lean" }
+gm_ai = { path = "../crates/gm_ai" }
+gm_desk = { path = "../crates/gm_desk" }
+gm_compute = { path = "../crates/gm_compute", features = ["gpu"] }
+gm_explore = { path = "../crates/gm_explore" }
+gm_learn = { path = "../crates/gm_learn" }
+gm_update = { path = "../crates/gm_update" }
+gm_verify = { path = "../crates/gm_verify" }
 anyhow = "1"
 async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
@@ -34,6 +44,7 @@ ratex-layout = { version = "=0.1.16", default-features = false }
 ratex-parser = { version = "=0.1.16", default-features = false }
 ratex-types = "=0.1.16"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # Checks nothing by itself: gives colours to Lean before its server answers. MIT.
 tree-sitter-lean = { git = "https://github.com/Julian/tree-sitter-lean", rev = "c7642ea8d749a4b03c836afeb339601426c9ab0b" }
 ttf-parser = "0.25"
@@ -42,6 +53,14 @@ uuid = { version = "1", features = ["v4"] }
 # Zed 1.36.0. Every entry must name the same commit (GM-SHELL-1).
 assets = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 client = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+command_palette = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+diagnostics = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+file_finder = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+go_to_line = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+outline = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+project_panel = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+search = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
+terminal_view = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 db = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 editor = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }
 fs = { git = "https://github.com/zed-industries/zed", rev = "a83ce67129ca2ba66addf5f5707cd2aa775f9f5b" }

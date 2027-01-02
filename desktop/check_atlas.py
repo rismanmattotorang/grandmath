@@ -5,8 +5,8 @@ usage: check_atlas.py <grandmath> [--pictures <folder>]
 The Lean part runs when `lake` is on the search path, and must run when GRANDMATH_NEEDS_LEAN is set.
 The rest of the gate, on the three real repositories, is in research/index_pilots.py.
 """
-import argparse, os, pathlib, shutil, sys, tempfile, time
-from check_lessons import App
+import argparse, json, os, pathlib, shutil, sys, tempfile, time
+from check_lessons import App, open_topic
 
 DOUBLE = """namespace Shelf
 
@@ -54,9 +54,28 @@ def home_with(folder, home):
     (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "Small shelf"\nurl = ""\ntrack = "pinned"\nindex = []\nfolder = "{folder}"\n')
     return home
 
+OLD, NEW = "1" * 40, "2" * 40
+def updated_home(root):
+    """A home with a library that was just updated, as the app leaves it after the download."""
+    home = root / "updated"; home.mkdir(); settings = home / ".config/grandmath"; settings.mkdir(parents=True)
+    (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "Small shelf"\nurl = "https://example.org/shelf.git"\nrev = "{NEW}"\ntrack = "main"\nlean_root = "."\nindex = []\n')
+    store = home / ".local/share/grandmath/repositories"; copy = store / "shelf" / NEW; copy.mkdir(parents=True)
+    (copy / "lakefile.toml").write_text('name = "shelf"\n'); (copy / "Shelf.lean").write_text("theorem area (n : Nat) : n ≤ n * n + 1 := by omega\n")
+    (store / "shelf/current").write_text(NEW); (store / "shelf/checked").write_text("")
+    changes = [{"name": "area", "kind": "changed", "before": "area (n : Nat) : n ≤ n * n", "after": "area (n : Nat) : n ≤ n * n + 1"},
+        {"name": "border", "kind": "removed", "before": "border : 1 = 1", "after": None}, {"name": "corner", "kind": "added", "before": None, "after": "corner : 2 = 2"}]
+    (store / "shelf.changes.json").write_text(json.dumps({"from": OLD, "to": NEW, "changes": changes}))
+    return home
+
+def check_changes(app):
+    app.opened("the window opens with an updated library")
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("updated")
+    app.do("mousemove", 70, 655, "click", 1); app.expect("the assistant answered with", "what an update changed is shown without a key (A13)"); time.sleep(0.5); app.picture("changes")
+
 def check_library(app):
     app.opened("the window opens")
-    app.do("mousemove", 258, 531, "click", 1)
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5); app.picture("libraries")
+    app.do("mousemove", 254, 632, "click", 1)
     app.expect("the library shelf is open", "the Atlas opens a library"); time.sleep(0.5)
     app.do("type", "border"); app.expect("the search found 2 names", "the search finds names"); app.picture("search")
     app.do("key", "Return"); app.expect("shelf.border is a scene with 3 steps", "enter animates the first name")
@@ -89,6 +108,17 @@ def check_lean(app, folder):
     print(f"saved after {time.monotonic() - started:.1f} s")
     print("ok: \\alpha and \\to become symbols")
 
+def check_exercise(app):
+    app.opened("the window opens for an exercise"); open_topic(app)
+    app.do("mousemove", 1120, 600); app.do("click", "--repeat", 30, 5); time.sleep(0.5)
+    app.do("mousemove", 999, 713, "click", 1); app.expect("the exercise clock opens", "an exercise opens next to its lesson"); time.sleep(2)
+    app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: NotYet", "sorry is not a proof", 30); time.sleep(0.5); app.picture("not-yet")
+    app.do("mousemove", 780, 300, "click", 1); app.do("key", "ctrl+End", "Up", "End", "ctrl+shift+Left"); app.do("type", "omega"); time.sleep(0.5)
+    app.do("mousemove", 392, 541, "click", 1); app.expect("the exercise clock: Solved", "Lean accepts the learner's own proof", 30); time.sleep(0.5); app.picture("solved")
+    record = next(app.home.rglob("learning.json"), None)
+    if not record or "clock" not in json.dumps(json.loads(record.read_text())): sys.exit("the answer was not kept (GM-LRN-3)")
+    print("ok: the answer is kept")
+
 def run(part, binary, home, pictures, *arguments):
     app = App(binary, home, pictures, arguments)
     try: part(app)
@@ -101,6 +131,7 @@ def main():
     if options.pictures: options.pictures.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as root:
         root = pathlib.Path(root); folder = root / "shelf"; files = shelf(folder)
+        run(check_changes, binary, updated_home(root), options.pictures)
         run(check_library, binary, home_with(folder, root / "first"), options.pictures)
         found = {str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file()}
         if found != set(files): sys.exit(f"the learner's own folder was changed: {found ^ set(files)} (GM-REPO-4)")
@@ -108,6 +139,9 @@ def main():
         if shutil.which("lake"):
             area = folder / "Shelf/Shapes/Area.lean"
             run(lambda app: check_lean(app, folder), binary, home_with(folder, root / "second"), options.pictures, str(folder), str(area))
+            home = root / "third"; home.mkdir(); chains = home / ".elan/toolchains"; chains.mkdir(parents=True)
+            (chains / "leanprover--lean4---v4.34.1").symlink_to(pathlib.Path(shutil.which("lake")).resolve().parent.parent)
+            run(check_exercise, binary, home, options.pictures)
         elif "GRANDMATH_NEEDS_LEAN" in os.environ: sys.exit("lake is not on the search path")
         else: print("left out: Lean is not installed here")
     print("ok: every check of the Atlas and the Lens passed")

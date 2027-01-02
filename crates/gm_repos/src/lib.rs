@@ -10,7 +10,7 @@ mod store;
 
 pub use address::Address;
 pub use registry::{Registry, Repository, Track, Trust};
-pub use store::{Found, Store, Updates, inspect};
+pub use store::{ChangedFile, Found, Store, Updates, inspect};
 
 use std::io;
 use std::path::PathBuf;

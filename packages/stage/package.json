@@ -1,0 +1,35 @@
+{
+  "name": "@grandmath/stage",
+  "version": "0.1.0",
+  "description": "Plays GrandMath scenes with React.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./style.css": "./src/style.css" },
+  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "dependencies": {
+    "@nivo/bar": "0.99.0",
+    "@nivo/core": "0.99.0",
+    "@nivo/heatmap": "0.99.0",
+    "@nivo/line": "0.99.0",
+    "@nivo/scatterplot": "0.99.0",
+    "@nivo/tooltip": "0.99.0",
+    "@react-three/fiber": "9.8.2",
+    "katex": "0.19.8",
+    "motion": "15.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

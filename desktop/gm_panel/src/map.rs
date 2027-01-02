@@ -7,8 +7,8 @@ use gm_author::{Map, library_map, start};
 use gm_layout::ClusterId;
 use gm_native::{Drawing, Fonts, Palette, on_screen, paint};
 use gpui::{
-    App, Bounds, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding,
-    MouseButton, Pixels, Point, Render, SharedString, Task, WeakEntity, Window, canvas, fill, px,
+    App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, MouseButton,
+    Pixels, Point, Render, SharedString, Task, WeakEntity, Window, canvas, fill, px,
 };
 use settings::Settings as _;
 use theme_settings::ThemeSettings;
@@ -16,6 +16,7 @@ use ui::prelude::*;
 use workspace::{Item, OpenOptions, OpenVisible, Workspace, item::ItemEvent};
 
 use crate::catalog::Shelf;
+use crate::reach::{self, CONTROLS, Label};
 use crate::{Opening, Stage, StepBack};
 
 const CONTEXT: &str = "GrandMathMap";
@@ -23,9 +24,15 @@ const CONTEXT: &str = "GrandMathMap";
 const OPENS_IN: Duration = Duration::from_millis(700);
 
 pub(crate) fn bind_keys(cx: &mut App) {
+    // On a button Enter presses it.
+    let picture = format!("{CONTEXT} && !{CONTROLS}");
     cx.bind_keys([
         KeyBinding::new("left", StepBack, Some(CONTEXT)),
         KeyBinding::new("backspace", StepBack, Some(CONTEXT)),
+        KeyBinding::new("down", menu::SelectNext, Some(CONTEXT)),
+        KeyBinding::new("up", menu::SelectPrevious, Some(CONTEXT)),
+        KeyBinding::new("enter", menu::Confirm, Some(&picture)),
+        KeyBinding::new("right", menu::Confirm, Some(CONTEXT)),
     ]);
 }
 
@@ -34,8 +41,8 @@ pub struct MapView {
     root: ClusterId,
     shown: Option<(Map, Arc<Drawing>)>,
     opened: Instant,
-    /// The box under the mouse, and where it is on the screen.
-    hovered: Option<(usize, Bounds<Pixels>)>,
+    /// The box under the mouse, or chosen with the arrow keys.
+    hovered: Option<usize>,
     problem: Option<SharedString>,
     drawing: Task<()>,
     workspace: WeakEntity<Workspace>,
@@ -117,6 +124,21 @@ impl MapView {
         }
     }
 
+    /// Chooses the next box, or the one before, from the keyboard.
+    fn choose(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let count = self.shown.as_ref().map_or(0, |(map, _)| map.places.len());
+        if count == 0 {
+            return;
+        }
+        self.hovered = Some(match self.hovered {
+            None if forward => 0,
+            None => count - 1,
+            Some(at) if forward => (at + 1) % count,
+            Some(at) => (at + count - 1) % count,
+        });
+        cx.notify();
+    }
+
     fn click(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(place) = self.shown.as_ref().and_then(|shown| shown.0.places.get(at)) else {
             return;
@@ -182,7 +204,7 @@ impl MapView {
         };
         let (drawing, size) = (drawing.clone(), map.scene.canvas);
         let areas: Vec<[i32; 4]> = map.places.iter().map(|place| place.area).collect();
-        let hovered = self.hovered.map(|(at, _)| at);
+        let hovered = self.hovered;
         let this = cx.entity().downgrade();
         Some(
             canvas(
@@ -209,6 +231,7 @@ impl MapView {
                             .map(|area| on_screen(*area, size, bounds))
                             .enumerate()
                             .find(|(_, area)| area.contains(&position))
+                            .map(|(at, _)| at)
                     };
                     let find = found.clone();
                     let mover = this.clone();
@@ -219,7 +242,7 @@ impl MapView {
                         let now = find(event.position);
                         mover
                             .update(cx, |this, cx| {
-                                if this.hovered.map(|(at, _)| at) != now.map(|(at, _)| at) {
+                                if this.hovered != now {
                                     this.hovered = now;
                                     cx.notify();
                                 }
@@ -233,7 +256,7 @@ impl MapView {
                             {
                                 return;
                             }
-                            if let Some((at, _)) = found(event.position) {
+                            if let Some(at) = found(event.position) {
                                 this.update(cx, |this, cx| this.click(at, window, cx)).ok();
                             }
                         },
@@ -262,7 +285,7 @@ impl MapView {
                     row.child(Label::new("›").color(Color::Muted))
                 })
                 .child(
-                    Button::new(("part", part.0), label)
+                    reach::button(("part", part.0), label)
                         .toggle_state(part == self.root)
                         .on_click(cx.listener(move |this, _, _, cx| this.go(part, cx))),
                 )
@@ -273,9 +296,9 @@ impl MapView {
     fn about_hovered(&self) -> SharedString {
         let found = self
             .hovered
-            .and_then(|(at, _)| self.shown.as_ref()?.0.places.get(at));
+            .and_then(|at| self.shown.as_ref()?.0.places.get(at));
         let Some(place) = found else {
-            return "Click a folder to open it, or a module to read its source. The number is how many modules a folder holds.".into();
+            return "Click a folder to open it, or a module to read its source. The number is how many modules a folder holds. The up and down keys choose, and Enter opens.".into();
         };
         let about = self.shelf.clusters.get(place.cluster);
         let Some(leaf) = about.leaf else {
@@ -323,17 +346,30 @@ impl Render for MapView {
             .key_context(CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(|this, _: &menu::SelectNext, _, cx| this.choose(true, cx)))
+            .on_action(cx.listener(|this, _: &menu::SelectPrevious, _, cx| {
+                this.choose(false, cx);
+            }))
+            .on_action(cx.listener(|this, _: &menu::Confirm, window, cx| {
+                if let Some(at) = this.hovered {
+                    this.click(at, window, cx);
+                }
+            }))
             .size_full()
             .p_4()
             .gap_3()
             .bg(cx.theme().colors().editor_background)
             .child(
-                h_flex().justify_between().child(self.trail(cx)).child(
-                    Button::new("play-map", "Play from the start")
-                        .style(ButtonStyle::Outlined)
-                        .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
-                        .on_click(cx.listener(|this, _, window, cx| this.play(window, cx))),
-                ),
+                h_flex()
+                    .key_context(CONTROLS)
+                    .justify_between()
+                    .child(self.trail(cx))
+                    .child(
+                        reach::button("play-map", "Play from the start")
+                            .style(ButtonStyle::Outlined)
+                            .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
+                            .on_click(cx.listener(|this, _, window, cx| this.play(window, cx))),
+                    ),
             )
             .child(
                 div()
@@ -348,11 +384,13 @@ impl Render for MapView {
                     .clone()
                     .map(|problem| Label::new(problem).color(Color::Error)),
             )
-            .child(
+            .child(reach::announced(
+                "about",
+                self.about_hovered(),
                 Label::new(self.about_hovered())
                     .size(LabelSize::Small)
                     .color(Color::Muted),
-            )
+            ))
             .child(
                 Label::new("From the import lines of the source text")
                     .size(LabelSize::XSmall)
