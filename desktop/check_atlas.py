@@ -5,7 +5,7 @@ usage: check_atlas.py <grandmath> [--pictures <folder>]
 The Lean part runs when `lake` is on the search path, and must run when GRANDMATH_NEEDS_LEAN is set.
 The rest of the gate, on the three real repositories, is in research/index_pilots.py.
 """
-import argparse, json, os, pathlib, shutil, sys, tempfile, time
+import argparse, json, os, pathlib, shutil, subprocess, sys, tempfile, time
 from check_lessons import App, open_topic
 
 DOUBLE = """namespace Shelf
@@ -49,9 +49,9 @@ def shelf(folder):
         (folder / name).parent.mkdir(parents=True, exist_ok=True); (folder / name).write_text(text)
     return files
 
-def home_with(folder, home):
+def home_with(folder, home, title="Small shelf"):
     home.mkdir(); settings = home / ".config/grandmath"; settings.mkdir(parents=True)
-    (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "Small shelf"\nurl = ""\ntrack = "pinned"\nindex = []\nfolder = "{folder}"\n')
+    (settings / "repos.toml").write_text(f'[[repo]]\nid = "shelf"\ntitle = "{title}"\nurl = ""\ntrack = "pinned"\nindex = []\nfolder = "{folder}"\n')
     return home
 
 OLD, NEW = "1" * 40, "2" * 40
@@ -80,9 +80,41 @@ def check_library(app):
     app.do("type", "border"); app.expect("the search found 2 names", "the search finds names"); app.picture("search")
     app.do("key", "Return"); app.expect("shelf.border is a scene with 3 steps", "enter animates the first name")
     app.expect("shelf.border stopped at", "it plays to the end"); app.picture("animate")
-    app.do("mousemove", 264, 30, "click", 1); shown = app.expect(r"shows (\d+) boxes", "the map opens")
+    app.do("mousemove", 188, 26, "click", 1); shown = app.expect(r"shows (\d+) boxes", "the map opens")
     if shown.group(1) == "0": sys.exit("the map is empty")
     time.sleep(0.5); app.picture("map")
+
+GRAPH = (254, 26)  # the button of the library panel
+def check_graph(app):
+    """GM-KG-8 to GM-KG-10: what the library rests on, one declaration, and how it rests on another."""
+    app.opened("the window opens for the graph")
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5)
+    app.do("mousemove", 254, 632, "click", 1); app.expect("the library shelf is open", "the library is there")
+    time.sleep(0.5); app.do("mousemove", *GRAPH, "click", 1)
+    app.expect(r"the graph shows \d+ things and \d+ links of \d+, about What the library rests on", "the graph opens")
+    time.sleep(1); app.picture("graph")
+    app.do("key", "Down"); app.do("key", "Return")
+    app.expect(r"the graph shows \d+ things and \d+ links of \d+, about \S+ and what belongs to it", "the keys choose one and go there")
+    time.sleep(1); app.picture("graph-one")
+    app.do("key", "BackSpace"); app.expect(r"about What the library rests on", "and go back")
+    app.do("mousemove", 500, 99, "click", 1); app.do("type", "border_eq"); app.expect("the graph found 1 names", "the graph finds a declaration")
+    app.do("key", "Return"); app.expect("about Shelf.border_eq and what belongs to it", "enter shows it")
+    time.sleep(1); app.do("key", "Down"); app.do("key", "Down"); time.sleep(0.5); app.do("mousemove", 500, 715, "click", 1)
+    app.expect("about How Shelf.border_eq rests on Shelf", "the way from a theorem to what it rests on"); time.sleep(1); app.picture("graph-chain")
+
+def check_large_graph(app):
+    """The same with all of Lean's own sources, which is a real library."""
+    app.opened("the window opens with Lean's own library")
+    app.do("mousemove", 150, 500); app.do("click", "--repeat", 30, 5); time.sleep(0.5)
+    app.do("mousemove", 254, 632, "click", 1); app.expect("the library shelf is open", "Lean's own library is there", 120)
+    time.sleep(0.5); app.do("mousemove", *GRAPH, "click", 1)
+    shown = app.expect(r"the graph shows (\d+) things and \d+ links of (\d+), about What", "its graph opens", 60)
+    if int(shown.group(2)) < 50000 or int(shown.group(1)) < 50: sys.exit("the graph is too small")
+    time.sleep(1); app.picture("graph-large")
+    app.do("mousemove", 500, 99, "click", 1); app.do("type", "Nat.gcd_comm"); app.expect(r"the graph found [1-9]", "a name is found in it")
+    app.do("key", "Return"); app.expect("about Nat.gcd_comm and what belongs to it", "and shown with what belongs to it", 5)
+    time.sleep(1); app.picture("graph-gcd")
+    app.do("key", "Down"); app.do("key", "Down"); time.sleep(0.5); app.picture("graph-chosen")
 
 def check_lean(app, folder):
     app.opened("the window opens with a Lean file")
@@ -133,12 +165,15 @@ def main():
         root = pathlib.Path(root); folder = root / "shelf"; files = shelf(folder)
         run(check_changes, binary, updated_home(root), options.pictures)
         run(check_library, binary, home_with(folder, root / "first"), options.pictures)
+        run(check_graph, binary, home_with(folder, root / "graph"), options.pictures)
         found = {str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file()}
         if found != set(files): sys.exit(f"the learner's own folder was changed: {found ^ set(files)} (GM-REPO-4)")
         print("ok: the learner's own folder is as it was")
         if shutil.which("lake"):
             area = folder / "Shelf/Shapes/Area.lean"
             run(lambda app: check_lean(app, folder), binary, home_with(folder, root / "second"), options.pictures, str(folder), str(area))
+            toolchain = pathlib.Path(subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True, check=True, cwd=folder).stdout.strip())
+            run(check_large_graph, binary, home_with(toolchain / "src/lean", root / "large", "Lean itself"), options.pictures)
             home = root / "third"; home.mkdir(); chains = home / ".elan/toolchains"; chains.mkdir(parents=True)
             (chains / "leanprover--lean4---v4.34.1").symlink_to(pathlib.Path(shutil.which("lake")).resolve().parent.parent)
             run(check_exercise, binary, home, options.pictures)

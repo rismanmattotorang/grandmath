@@ -33,6 +33,7 @@ cd desktop && python3 check_editor.py target/debug/grandmath       # the same
 cd desktop && python3 check_atlas.py target/debug/grandmath        # the same, and Lean 4.34.1 on the search path for the Lens
 cd desktop && python3 check_assistant.py target/debug/grandmath    # the same, answers from a file
 cd desktop && dbus-run-session -- /usr/bin/python3 check_screen_reader.py target/debug/grandmath  # needs at-spi2-core, python3-gi, gir1.2-atspi-2.0
+cd desktop && GRANDMATH_MODELS=<folder> python3 check_local.py target/debug/grandmath  # a real local model in the window
 cd desktop && python3 check_rust.py target/debug/grandmath         # Rust to Lean, in the window
 cd desktop && python3 package.py target/release/grandmath packed GrandMath-linux-x86_64 && python3 check_update.py packed/GrandMath-linux-x86_64.tar.gz
 cd desktop && cargo deny --all-features --config deny.toml check advisories
@@ -41,6 +42,9 @@ python3 spec/rust_to_lean.py target/debug/grandmath-cli <tools folder> [--lean] 
 cd apps/studio && npx tauri build                                  # Studio as an app; check_app.py looks at it
 python3 research/index_pilots.py target/release/grandmath-cli <name>=<lean folder>...
 cd desktop && cargo bench -p gm_native --bench frame                # opens a window
+
+# Website, from docs/guide and site/src, after `npm run build`
+node site/build.mjs && node site/check.mjs site/dist         # needs Playwright
 
 # React
 npm ci && npm run typecheck && npm test && npm run build
@@ -63,10 +67,16 @@ Lean toolchain: `proofs/lean-toolchain`. Rust toolchain: the one Zed pins, 1.100
 | `crates/gm_wasm` | Sliders, paths and reviews for the browser |
 | `crates/gm_desk` | The assistant's index and templates, without a window |
 | `desktop/patches/zed` | Changed copies of Zed crates, GPL. Keep this list short |
+| `crates/smiley_core` | The engine for local models, from Nafs-Aql, Apache-2.0. Keep its notice |
+| `crates/gm_local` | Local AI: model list, downloads, the engine's process. `HANDOFF-HYBRID.md` says what is done |
+| `crates/gm_graph` | Graph of a library and mathematical ideas |
 | `crates/gm_*` | MIT core, no Zed code, no display needed for tests |
 | `packages/stage`, `apps/studio` | React stage and its Tauri shell |
 | `lean/gate` | The part of the proof gate that runs in Lean |
 | `lean/extractor` | Lean declarations to JSON lines |
+| `docs/guide/` | The user guide. The website shows the same text |
+| `site/` | The website; `site/DESIGN.md` has the reasons. Published by `.github/workflows/site.yml` |
+| `film/`, `assets/film/` | The film and the script that renders it from real lessons and pictures |
 | `evals/` | Task set for live runs of the assistant |
 | `spec/` | Scene schema, reference evaluator, golden files |
 | `proofs/` | Lean proofs of the design theorems |

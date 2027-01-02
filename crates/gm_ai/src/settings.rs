@@ -13,20 +13,36 @@ use serde::{Deserialize, Serialize};
 )]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderId {
+    /// A model on this computer. Nothing is sent anywhere.
     #[default]
+    Local,
     Claude,
     OpenAi,
+    DeepSeek,
     OpenRouter,
 }
 
 impl ProviderId {
-    pub const ALL: [Self; 3] = [Self::Claude, Self::OpenAi, Self::OpenRouter];
+    pub const ALL: [Self; 5] = [
+        Self::Local,
+        Self::Claude,
+        Self::OpenAi,
+        Self::DeepSeek,
+        Self::OpenRouter,
+    ];
+
+    /// Whether it needs no key, no notice and no network (`GM-LOC-1`).
+    pub fn is_local(self) -> bool {
+        self == Self::Local
+    }
 
     /// The name in settings, commands and the keychain.
     pub fn name(self) -> &'static str {
         match self {
+            Self::Local => "local",
             Self::Claude => "claude",
             Self::OpenAi => "openai",
+            Self::DeepSeek => "deepseek",
             Self::OpenRouter => "openrouter",
         }
     }
@@ -34,8 +50,10 @@ impl ProviderId {
     /// The name the learner sees.
     pub fn label(self) -> &'static str {
         match self {
+            Self::Local => "Local AI",
             Self::Claude => "Claude",
             Self::OpenAi => "OpenAI",
+            Self::DeepSeek => "DeepSeek",
             Self::OpenRouter => "OpenRouter",
         }
     }
@@ -106,15 +124,64 @@ pub struct Price {
     pub cache_write: u64,
 }
 
+/// Where a model on this computer runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunOn {
+    /// The graphics card when there is one that helps, and the processor otherwise.
+    #[default]
+    Auto,
+    Processor,
+    Card,
+}
+
+/// How Local AI works (`GM-LOC-8`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LocalSettings {
+    pub run_on: RunOn,
+    /// The program `llama-server`, when it is not on the search path.
+    pub llama_server: Option<std::path::PathBuf>,
+    /// The folder of the models. The usual one otherwise.
+    pub models: Option<std::path::PathBuf>,
+    /// Minutes without a question after which the model gives its memory back.
+    pub unload_after: u64,
+    /// Writing costs no money here but takes longer, so the limits are others.
+    pub limits: Limits,
+}
+
+impl Default for LocalSettings {
+    fn default() -> Self {
+        Self {
+            run_on: RunOn::Auto,
+            llama_server: None,
+            models: None,
+            unload_after: 15,
+            limits: Limits {
+                attempts: 12,
+                output_tokens: 40_000,
+                minutes: 30,
+                requests: 60,
+            },
+        }
+    }
+}
+
+/// The name that leaves the choice of a local model to GrandMath.
+pub const BEST_LOCAL: &str = "best";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub provider: ProviderId,
-    /// The model for each provider. Only Claude has a default.
+    /// The model for each provider, where it is not the first of its list.
     pub models: BTreeMap<ProviderId, String>,
     pub effort: Effort,
     pub limits: Limits,
-    /// Prices by model name, for the cost shown to the learner. They go out of date.
+    pub local: LocalSettings,
+    /// Whether code tries Lean's usual tactics before a model is asked (`GM-LOC-10`).
+    pub tactics_first: bool,
+    /// Prices by model name that replace those GrandMath knows, which go out of date.
     pub prices: BTreeMap<String, Price>,
     /// Whether OpenRouter may pick hosts that keep or train on what is sent.
     pub openrouter_allow_data_collection: bool,
@@ -124,27 +191,14 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let price = |input, output, cache_read, cache_write| Price {
-            input,
-            output,
-            cache_read,
-            cache_write,
-        };
         Self {
-            provider: ProviderId::Claude,
-            models: BTreeMap::from([(ProviderId::Claude, "claude-opus-5-6".to_owned())]),
+            provider: ProviderId::default(),
+            models: BTreeMap::new(),
             effort: Effort::Medium,
             limits: Limits::default(),
-            prices: BTreeMap::from([
-                (
-                    "claude-opus-5-6".to_owned(),
-                    price(4_000_000, 20_000_000, 200_000, 5_000_000),
-                ),
-                (
-                    "claude-sonnet-5-6".to_owned(),
-                    price(2_000_000, 10_000_000, 100_000, 2_500_000),
-                ),
-            ]),
+            local: LocalSettings::default(),
+            tactics_first: true,
+            prices: BTreeMap::new(),
             openrouter_allow_data_collection: false,
             accepted: BTreeSet::new(),
         }
@@ -188,8 +242,36 @@ impl Settings {
         write_whole(path, &text).map_err(SettingsError::Io)
     }
 
-    pub fn model(&self) -> Option<&str> {
-        self.models.get(&self.provider).map(String::as_str)
+    pub fn model(&self) -> &str {
+        self.model_of(self.provider)
+    }
+
+    /// The chosen model of a provider, or the one GrandMath recommends.
+    pub fn model_of(&self, provider: ProviderId) -> &str {
+        match self.models.get(&provider) {
+            Some(model) => model,
+            None if provider.is_local() => BEST_LOCAL,
+            None => crate::cloud::models(provider)
+                .map(|model| model.id)
+                .next()
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The limits of a task with the chosen provider.
+    pub fn task_limits(&self) -> Limits {
+        if self.provider.is_local() {
+            self.local.limits
+        } else {
+            self.limits
+        }
+    }
+
+    pub fn price(&self, model: &str) -> Option<Price> {
+        self.prices
+            .get(model)
+            .copied()
+            .or_else(|| crate::cloud::price(model))
     }
 }
 

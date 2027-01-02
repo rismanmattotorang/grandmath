@@ -14,12 +14,13 @@ use std::sync::Arc;
 
 use gm_ai::library::{Folder, Library};
 use gm_ai::{
-    Assistant, Desk, Ending, Event, KeyStore, Settings, StartError, SystemKeys, Transport, Web,
+    Assistant, Desk, Ending, Event, KeyStore, Memory, Settings, StartError, SystemKeys, Transport,
     block_on, mcp,
 };
 use gm_author::Provenance;
 use gm_desk::{Indexed, Templates, Tracer};
 use gm_index::IndexError;
+use gm_local::{Hybrid, Launch, LocalAi};
 use gm_verify::{Lean, Limits, Project, Sandbox};
 
 use options::Options;
@@ -27,13 +28,18 @@ use options::Options;
 const USAGE: &str = "\
 Set up:
   ai status                          provider, model, key and limits
-  ai use <provider> [<model>]        claude, openai or openrouter
+  ai use <provider> [<model>]        local, claude, openai, deepseek or openrouter
+  ai models [<provider>]             those that are good at mathematics
   ai accept <provider>               show what will be sent, and agree with --yes
   ai key set <provider>              read a key from standard input into the system keychain
   ai key remove <provider>
   ai effort low|medium|high
+  ai tactics on|off                  whether Lean's own tactics are tried before a model is asked
+  ai memory [forget]                 the accepted proofs that are remembered on this computer
 
 Ask:
+  ai ask <question>                  anything about mathematics, Lean or the library  [--about <declaration>]
+                                     [--talk <file>] keeps the conversation, for the next question
   ai explain <declaration>           --level new|familiar|expert  --question <words>
   ai explain --error <message> --file <file.lean>
   ai find <words>                    --file <file.lean> [--sorry <number>]
@@ -52,16 +58,21 @@ Ask:
   ai explain-back <topic>            --points <file, one on each line> --file <explanation>
   ai path <goal>                     [--known <words>]
   ai eval <folder>                   run the task set; costs money   [--only <kind>] [--write <file>]
+                                     [--first <number of each kind>] [--model-only]
 
 Every question takes --in <folder> for the library (the current folder otherwise) and --json.
-No command changes a file of yours. --write only ever creates a new file.";
+No command changes a file of yours, except the one of --talk. --write only ever creates a new file.";
+
+/// Makes the way to the models of the settings.
+pub type Connect = dyn Fn(&Settings) -> Result<Arc<dyn Transport>, String>;
 
 /// Everything outside of this program that the commands touch, so that tests can replace it.
 pub struct World {
     pub settings: Option<PathBuf>,
     pub records: Option<PathBuf>,
+    pub memory: Option<PathBuf>,
     pub keys: Box<dyn KeyStore>,
-    pub transport: Box<dyn Fn() -> Result<Arc<dyn Transport>, String>>,
+    pub transport: Box<Connect>,
 }
 
 impl World {
@@ -79,11 +90,13 @@ impl World {
         };
         Self {
             settings: folder.as_ref().map(|folder| folder.join("ai.json")),
-            records: folder.map(|folder| folder.join("ai-records")),
+            records: folder.as_ref().map(|folder| folder.join("ai-records")),
+            memory: folder.map(|folder| folder.join("accepted-proofs.jsonl")),
             keys: Box::new(SystemKeys),
-            transport: Box::new(|| match Web::new() {
-                Ok(web) => Ok(Arc::new(web)),
-                Err(error) => Err(error.to_string()),
+            transport: Box::new(|settings| {
+                let launch = Launch::this_program().map_err(|error| error.to_string())?;
+                let local = Arc::new(LocalAi::new(settings.local.clone(), launch));
+                Ok(Arc::new(Hybrid::new(local)))
             }),
         }
     }
@@ -94,12 +107,21 @@ impl World {
             .ok_or_else(|| Problem::other("there is no home folder to keep settings in"))
     }
 
-    fn load(&self) -> Result<Settings, Problem> {
+    pub fn load(&self) -> Result<Settings, Problem> {
         Settings::load(self.settings_file()?).map_err(Problem::other)
     }
 
+    /// The assistant as a learner has it, with what it remembers.
     fn assistant(&self, settings: &Settings) -> Result<Assistant, Problem> {
-        let transport = (self.transport)().map_err(Problem::other)?;
+        let assistant = self.fresh_assistant(settings)?;
+        Ok(match &self.memory {
+            Some(memory) => assistant.with_memory(Memory::at(memory)),
+            None => assistant,
+        })
+    }
+
+    fn fresh_assistant(&self, settings: &Settings) -> Result<Assistant, Problem> {
+        let transport = (self.transport)(settings).map_err(Problem::other)?;
         Assistant::ready(
             settings,
             self.keys.as_ref(),
@@ -190,9 +212,12 @@ fn run_with(
         }
         ["ai", "status"] => setup::status(world, output),
         ["ai", "use", rest @ ..] => setup::choose(world, rest, output),
+        ["ai", "models", rest @ ..] => setup::models(rest, output),
         ["ai", "accept", rest @ ..] => setup::accept(world, rest, output),
         ["ai", "key", rest @ ..] => setup::key(world, rest, input, output),
         ["ai", "effort", level] => setup::effort(world, level, output),
+        ["ai", "tactics", answer] => setup::tactics(world, answer, output),
+        ["ai", "memory", rest @ ..] => setup::memory(world, rest, output),
         ["ai", "eval", rest @ ..] => eval::run(world, Options::parse(rest)?, output),
         ["ai", case, rest @ ..] => ask::run(world, case, Options::parse(rest)?, output),
         _ => Err(Problem::usage("This command is not known.")),
@@ -279,6 +304,7 @@ fn spent(used: gm_ai::Usage) -> String {
     let input = used.input + used.cache_read + used.cache_write;
     let tokens = format!("{input} tokens in, {} out", used.output);
     match used.cost_micros {
+        Some(0) => tokens,
         Some(micros) => format!("{tokens}, about {}", dollars(micros)),
         None => format!("{tokens}, price not known"),
     }

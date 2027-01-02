@@ -1,7 +1,10 @@
-//! The three providers. Each is two pure functions, from a request to JSON and from JSON to
+//! The providers. Each is two pure functions, from a request to JSON and from JSON to
 //! a reply, so that all of it can be tested without a key.
 
+mod chat;
 mod claude;
+mod deepseek;
+mod local;
 mod openai;
 mod openrouter;
 
@@ -21,13 +24,27 @@ pub struct Notice {
 impl ProviderId {
     pub fn notice(self, settings: &Settings) -> Notice {
         let (address, own) = match self {
+            Self::Local => {
+                return Notice {
+                    provider: self,
+                    address: "this computer",
+                    facts: vec![
+                        "Everything stays on this computer. No question, file or note is sent anywhere.".into(),
+                        "Only the model itself is downloaded, once, from Hugging Face.".into(),
+                    ],
+                };
+            }
             Self::Claude => (
                 claude::URL,
-                "Anthropic keeps requests to claude-opus-5-6 for 30 days. It does not offer this model without that.",
+                "Anthropic keeps requests to its newest models for 30 days. It does not offer them without that.",
             ),
             Self::OpenAi => (
                 openai::URL,
                 "GrandMath asks OpenAI not to store the exchange. OpenAI may still keep it for up to 30 days to look for abuse.",
+            ),
+            Self::DeepSeek => (
+                deepseek::URL,
+                "DeepSeek stores what it gets in China. Its privacy policy allows training on it, and lets you object by mail.",
             ),
             Self::OpenRouter if settings.openrouter_allow_data_collection => (
                 openrouter::URL,
@@ -52,8 +69,10 @@ impl ProviderId {
 
     pub(crate) fn call(self, request: &Request<'_>, key: &Secret, settings: &Settings) -> HttpCall {
         match self {
+            Self::Local => local::call(request),
             Self::Claude => claude::call(request, key),
             Self::OpenAi => openai::call(request, key),
+            Self::DeepSeek => deepseek::call(request, key),
             Self::OpenRouter => {
                 openrouter::call(request, key, settings.openrouter_allow_data_collection)
             }
@@ -64,8 +83,10 @@ impl ProviderId {
         let body: Value = serde_json::from_str(body)
             .map_err(|error| format!("the reply is not JSON: {error}"))?;
         match self {
+            Self::Local => local::read(&body),
             Self::Claude => claude::read(&body),
             Self::OpenAi => openai::read(&body),
+            Self::DeepSeek => deepseek::read(&body),
             Self::OpenRouter => openrouter::read(&body),
         }
         .ok_or_else(|| "the reply does not have the expected form".to_owned())

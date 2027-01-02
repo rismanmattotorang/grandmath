@@ -69,6 +69,8 @@ pub enum Stop {
     Refused(String),
     /// The provider could not make the answer fit the schema.
     SchemaFailed,
+    /// The model said the same thing again and again, and was stopped.
+    Looped,
     Unknown(String),
 }
 

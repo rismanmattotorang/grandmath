@@ -7,10 +7,12 @@
 //! Nothing here writes into a learner's files: every result is a proposal (`GM-AGT-8`).
 
 pub mod cases;
+pub mod cloud;
 mod desk;
 mod keys;
 pub mod library;
 pub mod mcp;
+mod memory;
 mod message;
 mod provider;
 mod quick;
@@ -25,9 +27,12 @@ mod transport;
 
 pub use desk::{Checker, Desk, LocalFuture};
 pub use keys::{KeyError, KeyStore, Secret, SystemKeys};
+pub use memory::{Memory, Remembered};
 pub use message::{Item, Reply, Request, Stop, ToolCall, ToolResult, ToolSpec, Usage};
 pub use provider::Notice;
-pub use settings::{Effort, Limits, Price, ProviderId, Settings, SettingsError};
+pub use settings::{
+    BEST_LOCAL, Effort, Limits, LocalSettings, Price, ProviderId, RunOn, Settings, SettingsError,
+};
 pub use shown::plain;
 pub use task::{Assistant, Brief, Ending, Event, Judgement, StartError, State, Task, block_on};
 pub use tools::{Output, Tools};

@@ -4,6 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rayon::prelude::*;
+
 use crate::library::{Declaration, Library, ModuleId};
 use crate::scan::{self, Excerpt};
 use crate::{IndexError, files};
@@ -29,15 +31,44 @@ impl Library {
     /// names. Only modules that it can see through its imports count. Nothing for one whose
     /// file has changed since the index was made.
     pub fn uses(&self, declarations: &[Declaration]) -> Result<Vec<Option<Uses>>, IndexError> {
-        let mut texts = Vec::with_capacity(declarations.len());
-        for declaration in declarations {
-            let text = files::read(self.folder(), self.module_path(declaration.module))?;
-            let excerpt = scan::excerpt(&text, declaration.line);
-            texts.push(excerpt.map(|excerpt| {
-                let opened = opened_before(&text, declaration.line);
-                let written = written(&declaration.name, &excerpt, &opened);
-                (excerpt, written)
-            }));
+        // Together by module, so that each file is read and scanned once.
+        let mut modules: HashMap<ModuleId, Vec<usize>> = HashMap::new();
+        for (at, declaration) in declarations.iter().enumerate() {
+            modules.entry(declaration.module).or_default().push(at);
+        }
+        let modules: Vec<(ModuleId, Vec<usize>)> = modules.into_iter().collect();
+        // All names of the library together pay off when much of it is read.
+        let much = declarations.len() * 16 > self.names.len();
+        let known: Option<HashSet<&str>> =
+            much.then(|| (0..self.names.len()).map(|at| self.names.get(at)).collect());
+        let read = modules
+            .par_iter()
+            .map(|(module, places)| {
+                let text = files::read(self.folder(), self.module_path(*module))?;
+                let lines: Vec<u32> = places.iter().map(|at| declarations[*at].line).collect();
+                let excerpts = scan::excerpts(&text, &lines);
+                let opened = opened(&text);
+                let texts = places.iter().zip(excerpts).map(|(at, excerpt)| {
+                    let declaration = &declarations[*at];
+                    let text = excerpt.map(|excerpt| {
+                        let above = opened.partition_point(|(line, _)| *line <= declaration.line);
+                        let written = written(
+                            &declaration.name,
+                            &excerpt,
+                            &opened[..above],
+                            known.as_ref(),
+                        );
+                        (excerpt, written)
+                    });
+                    (*at, text)
+                });
+                Ok(texts.collect())
+            })
+            .collect::<Result<Vec<Vec<_>>, IndexError>>()?;
+        let mut texts: Vec<Option<(Excerpt, Vec<Written>)>> = Vec::new();
+        texts.resize_with(declarations.len(), || None);
+        for (at, text) in read.into_iter().flatten() {
+            texts[at] = text;
         }
         let wanted: HashSet<&str> = texts
             .iter()
@@ -49,50 +80,51 @@ impl Library {
         let found = self.names.find_all(&wanted);
         // One search through the whole library answers for all; what differs is what each
         // module can see.
-        let mut visible: HashMap<ModuleId, HashSet<ModuleId>> = HashMap::new();
-        let mut result = Vec::with_capacity(texts.len());
-        for (declaration, text) in declarations.iter().zip(&texts) {
-            let Some((excerpt, written)) = text else {
-                result.push(None);
-                continue;
-            };
-            let visible = visible
-                .entry(declaration.module)
-                .or_insert_with(|| self.closure(declaration.module));
-            let mut uses = Uses {
-                excerpt: excerpt.clone(),
-                in_statement: Vec::new(),
-                in_value: Vec::new(),
-            };
-            let mut seen = HashSet::new();
-            for written in written {
-                let hit = written
-                    .candidates
-                    .iter()
-                    .filter_map(|candidate| found.get(candidate.as_str()))
-                    .find_map(|places| {
-                        places
-                            .iter()
-                            .map(|at| self.declaration_at(*at))
-                            .find(|target| {
-                                visible.contains(&target.module)
-                                    && (target.module != declaration.module
-                                        || target.line < declaration.line)
-                            })
-                    });
-                if let Some(target) = hit
-                    && seen.insert((target.module, target.line))
-                {
-                    if written.in_statement {
-                        uses.in_statement.push(target);
-                    } else {
-                        uses.in_value.push(target);
+        let visible: HashMap<ModuleId, HashSet<ModuleId>> = modules
+            .par_iter()
+            .map(|(module, _)| (*module, self.closure(*module)))
+            .collect();
+        let uses = declarations
+            .par_iter()
+            .zip(&texts)
+            .map(|(declaration, text)| {
+                let (excerpt, written) = text.as_ref()?;
+                let visible = visible.get(&declaration.module)?;
+                let mut uses = Uses {
+                    excerpt: excerpt.clone(),
+                    in_statement: Vec::new(),
+                    in_value: Vec::new(),
+                };
+                let mut seen = HashSet::new();
+                for written in written {
+                    let hit = written
+                        .candidates
+                        .iter()
+                        .filter_map(|candidate| found.get(candidate.as_str()))
+                        .find_map(|places| {
+                            places
+                                .iter()
+                                .map(|at| self.declaration_at(*at))
+                                .find(|target| {
+                                    visible.contains(&target.module)
+                                        && (target.module != declaration.module
+                                            || target.line < declaration.line)
+                                })
+                        });
+                    if let Some(target) = hit
+                        && seen.insert((target.module, target.line))
+                    {
+                        if written.in_statement {
+                            uses.in_statement.push(target);
+                        } else {
+                            uses.in_value.push(target);
+                        }
                     }
                 }
-            }
-            result.push(Some(uses));
-        }
-        Ok(result)
+                Some(uses)
+            })
+            .collect();
+        Ok(uses)
     }
 
     /// The module itself and everything it imports, directly or not.
@@ -106,11 +138,18 @@ impl Library {
     }
 }
 
-fn written(own: &str, excerpt: &Excerpt, opened: &[String]) -> Vec<Written> {
+/// With `known`, only candidates that exist are kept: nine of ten do not.
+fn written(
+    own: &str,
+    excerpt: &Excerpt,
+    opened: &[(u32, &str)],
+    known: Option<&HashSet<&str>>,
+) -> Vec<Written> {
     let statement = names(&excerpt.statement);
     let all = names(&excerpt.source);
     let mut seen: HashSet<&str> = HashSet::new();
     let mut written = Vec::new();
+    let mut candidate = String::new();
     for (in_statement, names) in [(true, statement), (false, all)] {
         for name in names {
             // One letter is a variable, and the longest name that ends the own name is the
@@ -120,14 +159,30 @@ fn written(own: &str, excerpt: &Excerpt, opened: &[String]) -> Vec<Written> {
             }
             let name = name.strip_prefix("_root_.").unwrap_or(name);
             let mut candidates = Vec::new();
+            let mut add = |parts: &[&str]| {
+                candidate.clear();
+                for part in parts {
+                    candidate.push_str(part);
+                }
+                if known.is_none_or(|known| known.contains(candidate.as_str())) {
+                    candidates.push(candidate.clone());
+                }
+            };
             let mut space = own;
             while let Some(dot) = space.rfind('.') {
                 space = &space[..dot];
-                candidates.push(format!("{space}.{name}"));
-                candidates.extend(opened.iter().map(|open| format!("{space}.{open}.{name}")));
+                add(&[space, ".", name]);
+                for (_, open) in opened {
+                    add(&[space, ".", open, ".", name]);
+                }
             }
-            candidates.extend(opened.iter().map(|open| format!("{open}.{name}")));
-            candidates.push(name.to_owned());
+            for (_, open) in opened {
+                add(&[open, ".", name]);
+            }
+            add(&[name]);
+            if candidates.is_empty() {
+                continue;
+            }
             written.push(Written {
                 candidates,
                 in_statement,
@@ -157,11 +212,11 @@ fn names(code: &str) -> Vec<&str> {
     names
 }
 
-/// The namespaces named by `open` above a line. Where a section closes them again is not
-/// followed, because a name too many is only tried in vain.
-fn opened_before(text: &str, line: u32) -> Vec<String> {
-    let mut opened: Vec<String> = Vec::new();
-    for line in text.lines().take(line as usize) {
+/// The namespaces that a file opens, each with the line that does so, in order. Where a section
+/// closes them again is not followed, because a name too many is only tried in vain.
+fn opened(text: &str) -> Vec<(u32, &str)> {
+    let mut opened: Vec<(u32, &str)> = Vec::new();
+    for (number, line) in (1_u32..).zip(text.lines()) {
         let Some(rest) = line.trim_start().strip_prefix("open ") else {
             continue;
         };
@@ -169,8 +224,8 @@ fn opened_before(text: &str, line: u32) -> Vec<String> {
             if word == "in" || word.starts_with(['(', '-']) {
                 break;
             }
-            if word != "scoped" && !opened.iter().any(|known| known == word) {
-                opened.push(word.to_owned());
+            if word != "scoped" && !opened.iter().any(|(_, known)| *known == word) {
+                opened.push((number, word));
             }
         }
     }
@@ -190,6 +245,7 @@ mod tests {
     #[test]
     fn open_names_namespaces() {
         let text = "open Nat Foo.Bar\nopen scoped Real\nopen Set (union) in\ntheorem a : b := c";
-        assert_eq!(opened_before(text, 4), ["Nat", "Foo.Bar", "Real", "Set"]);
+        let expected = [(1, "Nat"), (1, "Foo.Bar"), (2, "Real"), (3, "Set")];
+        assert_eq!(opened(text), expected);
     }
 }

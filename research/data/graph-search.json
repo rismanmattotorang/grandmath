@@ -1,0 +1,108 @@
+{
+ "library": "Init of Lean 4.34.1",
+ "made by": "crates/gm_graph/examples/measure.rs and premises.rs",
+ "builtInMilliseconds": 947,
+ "declarations": 29636,
+ "fromNamesInMilliseconds": 67,
+ "ideas": 103,
+ "namedInProofs": 18718,
+ "namedInStatements": 8242,
+ "results": [
+  {
+   "first": 3,
+   "in10": 7,
+   "in5": 6,
+   "in50": 9,
+   "microseconds": 780,
+   "questions": 20,
+   "set": "held out",
+   "ways": "words"
+  },
+  {
+   "first": 9,
+   "in10": 15,
+   "in5": 14,
+   "in50": 18,
+   "microseconds": 2485,
+   "questions": 20,
+   "set": "held out",
+   "ways": "words and ideas"
+  },
+  {
+   "first": 1,
+   "in10": 1,
+   "in5": 1,
+   "in50": 3,
+   "microseconds": 676,
+   "questions": 20,
+   "set": "held out once",
+   "ways": "words"
+  },
+  {
+   "first": 13,
+   "in10": 17,
+   "in5": 17,
+   "in50": 19,
+   "microseconds": 3417,
+   "questions": 20,
+   "set": "held out once",
+   "ways": "words and ideas"
+  },
+  {
+   "first": 1,
+   "in10": 1,
+   "in5": 1,
+   "in50": 4,
+   "microseconds": 414,
+   "questions": 20,
+   "set": "task set",
+   "ways": "words"
+  },
+  {
+   "first": 9,
+   "in10": 18,
+   "in5": 18,
+   "in50": 19,
+   "microseconds": 4255,
+   "questions": 20,
+   "set": "task set",
+   "ways": "words and ideas"
+  },
+  {
+   "first": 4,
+   "in10": 6,
+   "in5": 5,
+   "in50": 16,
+   "microseconds": 782,
+   "questions": 40,
+   "set": "tuned",
+   "ways": "words"
+  },
+  {
+   "first": 17,
+   "in10": 29,
+   "in5": 26,
+   "in50": 35,
+   "microseconds": 3599,
+   "questions": 40,
+   "set": "tuned",
+   "ways": "words and ideas"
+  }
+ ],
+ "premises": [
+  {
+   "links": false,
+   "recallAt10": 0.486,
+   "recallAt5": 0.38,
+   "recallAt50": 0.716,
+   "theorems": 3487
+  },
+  {
+   "links": true,
+   "recallAt10": 0.537,
+   "recallAt5": 0.394,
+   "recallAt50": 0.8,
+   "theorems": 3487
+  }
+ ]
+}

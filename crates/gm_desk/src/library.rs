@@ -1,25 +1,23 @@
 //! The index as the assistant's library.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-use gm_ai::library::{Declaration, Dependencies, Folder, Library, Origin};
+use gm_ai::library::{Declaration, Dependencies, Library, Origin, Topic};
 use gm_author::Provenance;
+use gm_graph::Graph;
 use gm_index::IndexError;
 use gm_scene::Status;
 
-/// Up to this many modules the assistant also searches what documentation and statements
-/// say. Beyond it that would mean reading gigabytes for each question.
-const READ_IN_FULL: usize = 2_000;
 /// How many declarations are read to find out what uses a name in a larger library.
 const MOST_READ: usize = 400;
 
 pub struct Indexed {
     pub index: Arc<gm_index::Library>,
     pub from: Provenance,
-    /// The whole text of a small library.
-    text: Option<Folder>,
+    /// What belongs together, made when it is first needed.
+    graph: OnceLock<Graph>,
 }
 
 impl Indexed {
@@ -29,19 +27,26 @@ impl Indexed {
     }
 
     pub fn new(index: Arc<gm_index::Library>, from: Provenance) -> Self {
-        let small = index.modules().len() <= READ_IN_FULL;
-        let text = small.then(|| {
-            let files: BTreeMap<String, String> = index
-                .modules()
-                .filter_map(|(module, _)| {
-                    let path = index.module_path(module);
-                    let text = std::fs::read(index.folder().join(path)).ok()?;
-                    Some((path.to_owned(), String::from_utf8_lossy(&text).into_owned()))
-                })
-                .collect();
-            Folder::from_files(Origin::default(), files)
-        });
-        Self { index, from, text }
+        Self {
+            index,
+            from,
+            graph: OnceLock::new(),
+        }
+    }
+
+    /// The graph of the library. Takes about a second for 30,000 declarations.
+    pub fn graph(&self) -> &Graph {
+        self.graph.get_or_init(|| {
+            let whole = self.index.modules().len() <= gm_graph::READ_IN_FULL;
+            let read = whole.then(|| Graph::of(&self.index).ok()).flatten();
+            // A file that went away since leaves the names, which are in memory.
+            read.unwrap_or_else(|| Graph::of_names(&self.index))
+        })
+    }
+
+    fn shown(&self, found: &[gm_graph::Found]) -> Vec<gm_index::Declaration> {
+        let nodes = found.iter().filter_map(|it| self.graph().node(it.node));
+        nodes.map(|node| node.declaration.clone()).collect()
     }
 
     /// A declaration of the index by its full name.
@@ -98,28 +103,38 @@ impl Library for Indexed {
 
     fn search(&self, text: &str, limit: usize) -> Vec<Declaration> {
         let mut seen = HashSet::new();
-        let mut found = Vec::new();
+        let mut found_so_far = Vec::new();
         let mut keep = |more: Vec<gm_index::Declaration>| {
             for declaration in more {
-                if found.len() < limit && seen.insert(declaration.name.clone()) {
-                    found.extend(self.described(&declaration));
+                if found_so_far.len() < limit && seen.insert(declaration.name.clone()) {
+                    found_so_far.extend(self.described(&declaration));
                 }
             }
         };
-        // A name that holds every word is the best answer.
+        // Somebody who writes a whole name means it.
+        keep(self.index.declarations_named(text.trim()));
+        let found = self.graph().search(text, true, limit * 3);
+        let found = self.graph().without_copies(text, found);
+        // A name that holds every word is a good answer, but there may be hundreds.
+        if !text.trim().contains(' ') {
+            keep(self.index.search(text, limit.div_ceil(2)));
+        }
+        keep(self.shown(&found));
         keep(self.index.search(text, limit));
-        if let Some(folder) = &self.text {
-            let more = folder.search(text, limit);
-            keep(more.iter().filter_map(|it| self.find(&it.name)).collect());
-        }
-        // Otherwise names with the longest words, which say the most.
-        let mut words: Vec<&str> = text.split_whitespace().collect();
-        words.retain(|word| word.chars().count() > 3);
-        words.sort_by_key(|word| std::cmp::Reverse(word.chars().count()));
-        for word in words.into_iter().take(3) {
-            keep(self.index.search(word, limit.div_ceil(2)));
-        }
-        found
+        found_so_far
+    }
+
+    fn for_goal(&self, goal: &str, limit: usize) -> Vec<Declaration> {
+        // Names that stand in the goal are where its theorems are found.
+        let names: Vec<&str> = goal
+            .split(|sign: char| !(sign.is_alphanumeric() || "._'".contains(sign)))
+            .filter(|name| self.graph().at(name).is_some())
+            .collect();
+        let found = self.graph().for_goal(goal, &names, None, true, limit * 3);
+        let mut found = self.graph().without_copies(goal, found);
+        found.truncate(limit);
+        let found = self.shown(&found);
+        found.iter().filter_map(|it| self.described(it)).collect()
     }
 
     fn declaration(&self, name: &str) -> Option<Declaration> {
@@ -161,6 +176,21 @@ impl Library for Indexed {
             used_by,
             exact: false,
         })
+    }
+
+    fn topics(&self, limit: usize) -> Vec<Topic> {
+        let graph = self.graph();
+        let topics = graph.topics(limit, 5).into_iter();
+        topics
+            .map(|topic| {
+                let central = topic.central.iter().filter_map(|at| graph.node(*at));
+                Topic {
+                    declarations: topic.size,
+                    ideas: topic.ideas.into_iter().map(str::to_owned).collect(),
+                    central: central.map(|node| node.declaration.name.clone()).collect(),
+                }
+            })
+            .collect()
     }
 
     fn source(&self, path: &str, first: usize, last: usize) -> Option<String> {

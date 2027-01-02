@@ -1,6 +1,6 @@
 //! The loop that every use case shares (`GM-AGT-1`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::future::Future;
 use std::path::PathBuf;
@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio_util::sync::CancellationToken;
 
+use crate::memory::Memory;
 use crate::record::Record;
 use crate::tools::{Output, Tools};
 use crate::{
@@ -23,6 +24,13 @@ use crate::{
 const REPLY_TOKENS: u64 = 16_000;
 /// A reply needs some room, or it is cut off after being paid for.
 const LEAST_REPLY: u64 = 1_000;
+/// What a model on this computer may say at once. It reads and writes slowly, and its memory
+/// of the exchange is short.
+const LOCAL_REPLY_TOKENS: u64 = 5_000;
+const LOCAL_RESULT: usize = 6_000;
+/// Results that go into the next try of a local model, and how much of each.
+const KEPT_RESULTS: usize = 3;
+const KEPT_LENGTH: usize = 1_200;
 /// How often the same error may come back before the task gives up (`GM-AGT-4`).
 const SAME_ERROR: u32 = 3;
 
@@ -36,6 +44,7 @@ pub struct Assistant {
     transport: Arc<dyn Transport>,
     /// Where the record of each task goes.
     records: Option<PathBuf>,
+    memory: Option<Memory>,
 }
 
 /// Why no task can start.
@@ -61,6 +70,9 @@ impl fmt::Display for StartError {
             Self::NoKey(provider) => {
                 write!(formatter, "there is no key for {} yet", provider.label())
             }
+            Self::NoModel(ProviderId::Local) => {
+                formatter.write_str("download a model for this computer")
+            }
             Self::NoModel(provider) => {
                 write!(formatter, "choose a model for {} first", provider.label())
             }
@@ -80,25 +92,39 @@ impl Assistant {
         records: Option<PathBuf>,
     ) -> Result<Self, StartError> {
         let provider = settings.provider;
-        if !settings.accepted.contains(&provider) {
+        if !provider.is_local() && !settings.accepted.contains(&provider) {
             return Err(StartError::NoticeNotAccepted(provider.notice(settings)));
         }
-        let model = settings
-            .model()
-            .ok_or(StartError::NoModel(provider))?
-            .to_owned();
-        let key = keys
-            .get(provider)
-            .map_err(StartError::Key)?
-            .ok_or(StartError::NoKey(provider))?;
+        let model = settings.model().to_owned();
+        if model.is_empty() {
+            return Err(StartError::NoModel(provider));
+        }
+        let key = if provider.is_local() {
+            Secret::none()
+        } else {
+            keys.get(provider)
+                .map_err(StartError::Key)?
+                .ok_or(StartError::NoKey(provider))?
+        };
         Ok(Self {
             provider,
             model,
             key,
-            settings: settings.clone(),
+            settings: Settings {
+                limits: settings.task_limits(),
+                ..settings.clone()
+            },
             transport,
             records,
+            memory: None,
         })
+    }
+
+    /// Lets tasks remember the proofs that were accepted, and begin with them.
+    #[must_use]
+    pub fn with_memory(mut self, memory: Memory) -> Self {
+        self.memory = Some(memory);
+        self
     }
 
     /// Starts a task. `events` is called from the thread the task runs on.
@@ -124,6 +150,10 @@ impl Assistant {
 
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    pub fn provider(&self) -> ProviderId {
+        self.provider
     }
 }
 
@@ -273,6 +303,19 @@ impl Task {
             || limits.output_tokens.saturating_sub(self.usage.output) < LEAST_REPLY
     }
 
+    pub(crate) fn memory(&self) -> Option<&Memory> {
+        self.assistant.memory.as_ref()
+    }
+
+    /// Whether the model runs on this computer, so that it may see what nobody else should.
+    pub(crate) fn is_local(&self) -> bool {
+        self.assistant.provider.is_local()
+    }
+
+    pub(crate) fn settings(&self) -> &Settings {
+        &self.assistant.settings
+    }
+
     pub fn note(&mut self, text: impl Into<String>) {
         self.tell(Event::Note { text: text.into() });
     }
@@ -310,7 +353,13 @@ impl Task {
             .collect();
         let seen = self.errors.entry(class).or_default();
         *seen += 1;
-        let first_line = note.lines().next().unwrap_or_default();
+        // "It does not compile:" says nothing without the line after it.
+        let first_line: Vec<&str> = note.lines().take(2).collect();
+        let first_line = match first_line.as_slice() {
+            [first, second] if first.ends_with(':') => format!("{first} {second}"),
+            [first, ..] => (*first).to_owned(),
+            [] => String::new(),
+        };
         self.tried.push(first_line.chars().take(200).collect());
         if *seen >= SAME_ERROR {
             return Err(Ending::partial(format!(
@@ -340,8 +389,11 @@ impl Task {
         let instructions = format!("{HOUSE_RULES}\n{}", brief.instructions);
         let schema = schema::of::<A>();
         let specs = tools.specs();
-        let mut items = vec![Item::User(brief.question)];
+        let local = self.assistant.provider.is_local();
+        let mut items = vec![Item::User(brief.question.clone())];
         let mut schema_failures = 0;
+        // Inputs of tools since the last answer, to notice when a model goes round in circles.
+        let mut asked = BTreeSet::new();
         loop {
             let reply = self.ask(&instructions, &specs, &items, &schema).await?;
             match &reply.stop {
@@ -356,7 +408,18 @@ impl Task {
                         format!("The model refused this request. {why}"),
                     ));
                 }
-                Stop::CutOff => {
+                Stop::CutOff | Stop::Looped if local => {
+                    let why = if reply.stop == Stop::Looped {
+                        "Your reply repeated itself and was stopped."
+                    } else {
+                        "Your reply was too long and was cut off. Think and write less."
+                    };
+                    self.tell(Event::SentBack { why: why.into() });
+                    self.mistake(why, why)?;
+                    items = self.again(&brief.question, why, "", &items);
+                    asked.clear();
+                }
+                Stop::CutOff | Stop::Looped => {
                     return Err(Ending::new(
                         State::Limit,
                         "The reply was too long and was cut off.",
@@ -378,7 +441,8 @@ impl Task {
                 }
                 Stop::WantsTools => {
                     items.push(Item::Reply(reply.raw));
-                    items.push(Item::Results(self.run_tools(tools, &reply.calls).await?));
+                    let results = self.run_tools(tools, &reply.calls, &mut asked).await?;
+                    items.push(Item::Results(results));
                 }
                 Stop::Answered => {
                     items.push(Item::Reply(reply.raw));
@@ -401,12 +465,38 @@ impl Task {
                             if self.attempts >= self.assistant.settings.limits.attempts {
                                 return Err(Ending::new(State::Limit, "It used up its attempts."));
                             }
-                            items.push(Item::User(self.feedback(&feedback)));
+                            asked.clear();
+                            if local {
+                                items = self.again(&brief.question, &feedback, &reply.text, &items);
+                            } else {
+                                items.push(Item::User(self.feedback(&feedback)));
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// A new exchange with what matters from the old one. A small model does better with a
+    /// short history than with its own mistakes before its eyes, and the part that stays the
+    /// same does not have to be read again (`GM-LOC-7`).
+    fn again(&self, question: &str, latest: &str, answer: &str, items: &[Item]) -> Vec<Item> {
+        let mut text = question.to_owned();
+        let results = items.iter().filter_map(|item| match item {
+            Item::Results(results) => Some(results),
+            _ => None,
+        });
+        let good: Vec<&ToolResult> = results.flatten().filter(|it| !it.is_error).collect();
+        for result in good.iter().rev().take(KEPT_RESULTS).rev() {
+            let start: String = result.text.chars().take(KEPT_LENGTH).collect();
+            text += &crate::shown::data("something you looked up", &start);
+        }
+        if !answer.is_empty() {
+            let start: String = answer.chars().take(KEPT_LENGTH).collect();
+            text += &crate::shown::data("your last answer, which was wrong", &start);
+        }
+        vec![Item::User(format!("{text}\n{}", self.feedback(latest)))]
     }
 
     fn feedback(&self, latest: &str) -> String {
@@ -424,6 +514,7 @@ impl Task {
         &mut self,
         tools: &Tools<'_>,
         calls: &[ToolCall],
+        asked: &mut BTreeSet<String>,
     ) -> Result<Vec<ToolResult>, Ending> {
         if calls.is_empty() {
             return Err(Ending::failed(
@@ -438,9 +529,16 @@ impl Task {
             };
             self.tell(Event::Tool {
                 name: call.name.clone(),
-                input,
+                input: input.clone(),
             });
             let output = match &call.input {
+                // The result is above already, so Lean or the library would only repeat it.
+                Ok(_) if !asked.insert(format!("{} {input}", call.name)) => Output {
+                    mistake: Some(format!("{} again", call.name)),
+                    ..Output::error(
+                        "You have asked exactly this before, and the result is above. Use it: ask something else, or give your answer.",
+                    )
+                },
                 Ok(input) => tools.call(&call.name, input.clone()).await,
                 Err(_) => Output::error("The input was not valid JSON."),
             };
@@ -452,9 +550,14 @@ impl Task {
             if let Some(class) = &output.mistake {
                 self.mistake(class, &output.text)?;
             }
+            let text = if self.assistant.provider.is_local() {
+                crate::tools::cut(output.text, LOCAL_RESULT)
+            } else {
+                output.text
+            };
             results.push(ToolResult {
                 id: call.id.clone(),
-                text: output.text,
+                text,
                 is_error: output.is_error,
             });
         }
@@ -494,7 +597,11 @@ impl Task {
             tools,
             items,
             answer,
-            max_output: left.min(REPLY_TOKENS),
+            max_output: left.min(if assistant.provider.is_local() {
+                LOCAL_REPLY_TOKENS
+            } else {
+                REPLY_TOKENS
+            }),
         };
         let call = assistant
             .provider
@@ -532,6 +639,10 @@ impl Task {
                 }) => return Ok(body),
                 Ok(reply) => {
                     let said = ProviderId::error(&reply.body);
+                    if assistant.provider.is_local() {
+                        // It is not busy, and the same request would fail again.
+                        return Err(Ending::failed(format!("Local AI could not answer: {said}")));
+                    }
                     problem = match reply.status {
                         401 | 403 => {
                             return Err(Ending::failed(format!(
@@ -566,7 +677,7 @@ impl Task {
 
 impl Assistant {
     fn cost(&self, usage: Usage) -> Option<u64> {
-        let price = self.settings.prices.get(&self.model)?;
+        let price = self.settings.price(&self.model)?;
         let millions = usage.input * price.input
             + usage.cache_read * price.cache_read
             + usage.cache_write * price.cache_write

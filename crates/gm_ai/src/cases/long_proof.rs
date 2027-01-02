@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::finish::{errors, finish, goals, judge, nth_hole};
+use super::finish::{errors, finish_with, goals, judge, nth_hole};
 use super::{lean, unable};
 use crate::desk::{Checker, Desk};
 use crate::library::scan;
@@ -413,7 +413,7 @@ async fn prove(
         .map(|(lemma, proof)| (lemma, Some(proof)));
     let source = blueprint.with_lemmas(proved.chain(std::iter::once((&lemma, None))))?;
     let number = blueprint.holes_before()?;
-    let state = match finish(task, desk, &source, number, Some(&lemma.idea)).await {
+    let state = match finish_with(task, desk, &source, number, Some(&lemma.idea), true).await {
         Ok(finished) => LemmaState::Proved {
             proof: finished.proof,
         },

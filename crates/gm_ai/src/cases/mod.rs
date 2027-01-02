@@ -1,4 +1,4 @@
-//! The use cases A1 to A13 (`SPECS.md`, section 8.6). Each gives the shared loop its
+//! The use cases A1 to A14 (`SPECS.md`, section 8.6). Each gives the shared loop its
 //! instructions, tools and answer, and judges the answer with ordinary code.
 //!
 //! Call them inside [`Task::run`](crate::Task::run), which applies the time limit and lets
@@ -8,6 +8,8 @@
 //! task.run(async |task| cases::find(task, &desk, "commuting a sum").await).await
 //! ```
 
+mod ask;
+mod by_code;
 mod changes;
 mod draw;
 mod explain;
@@ -17,6 +19,7 @@ mod long_proof;
 mod statement;
 mod teach;
 
+pub use ask::{Checked, Example, Question, Reply, Turn, ask};
 pub use changes::{Change, ChangeKind, ChangeNote, describe_changes, differences};
 pub use draw::{Drawing, draw};
 pub use explain::{

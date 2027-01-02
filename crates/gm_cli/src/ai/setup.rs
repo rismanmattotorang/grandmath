@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, Write};
 
-use gm_ai::{Effort, ProviderId, Secret};
+use gm_ai::{Effort, Memory, ProviderId, Secret};
 
 use super::options::Options;
 use super::{Problem, World, clean};
@@ -13,7 +13,7 @@ const LONGEST_KEY: usize = 4_096;
 fn provider(name: &str) -> Result<ProviderId, Problem> {
     ProviderId::from_name(name).ok_or_else(|| {
         Problem::usage(format!(
-            "{name:?} is not a provider. Use claude, openai or openrouter."
+            "{name:?} is not a provider. Use local, claude, openai, deepseek or openrouter."
         ))
     })
 }
@@ -26,24 +26,28 @@ pub fn status(world: &World, output: &mut impl Write) -> Result<(), Problem> {
         } else {
             ' '
         };
-        let model = settings
-            .models
-            .get(&provider)
-            .map_or("no model", |model| model);
-        let agreed = if settings.accepted.contains(&provider) {
-            "notice accepted"
+        let model = settings.model_of(provider);
+        let line = if provider.is_local() {
+            format!(
+                "{mark} {:<11} {model}, needs no key and sends nothing",
+                provider.label()
+            )
         } else {
-            "notice not accepted"
+            let agreed = if settings.accepted.contains(&provider) {
+                "notice accepted"
+            } else {
+                "notice not accepted"
+            };
+            let key = match world.keys.get(provider) {
+                Ok(Some(_)) => "key stored".to_owned(),
+                Ok(None) => "no key".to_owned(),
+                Err(error) => error.to_string(),
+            };
+            format!("{mark} {:<11} {model}, {agreed}, {key}", provider.label())
         };
-        let key = match world.keys.get(provider) {
-            Ok(Some(_)) => "key stored".to_owned(),
-            Ok(None) => "no key".to_owned(),
-            Err(error) => error.to_string(),
-        };
-        let line = format!("{mark} {:<11} {model}, {agreed}, {key}", provider.label());
         writeln!(output, "{}", clean(&line))?;
     }
-    let limits = settings.limits;
+    let limits = settings.task_limits();
     writeln!(
         output,
         "\nEffort {}. Each task may use {} attempts, {} output tokens, {} requests and {} minutes.",
@@ -52,6 +56,19 @@ pub fn status(world: &World, output: &mut impl Write) -> Result<(), Problem> {
         limits.output_tokens,
         limits.requests,
         limits.minutes
+    )?;
+    let tactics = if settings.tactics_first {
+        "Lean's own tactics are tried before a model is asked."
+    } else {
+        "A model is asked at once, without trying Lean's own tactics first."
+    };
+    let remembered = world
+        .memory
+        .as_ref()
+        .map_or(0, |path| Memory::at(path).all().len());
+    writeln!(
+        output,
+        "{tactics} {remembered} accepted proofs are remembered here."
     )?;
     Ok(writeln!(
         output,
@@ -73,16 +90,46 @@ pub fn choose(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(
     settings
         .save(world.settings_file()?)
         .map_err(Problem::other)?;
-    match settings.model() {
-        Some(model) => writeln!(output, "{} with {}", provider.label(), clean(model))?,
-        None => writeln!(
-            output,
-            "{}. Choose a model too: grandmath-cli ai use {} <model>",
-            provider.label(),
-            provider.name()
-        )?,
+    Ok(writeln!(
+        output,
+        "{} with {}",
+        provider.label(),
+        clean(settings.model())
+    )?)
+}
+
+pub fn models(rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
+    let providers = match rest {
+        [] => ProviderId::ALL.to_vec(),
+        [name] => vec![provider(name)?],
+        _ => return Err(Problem::usage("Name one provider, or none.")),
+    };
+    for provider in providers {
+        if provider.is_local() {
+            writeln!(output, "Local AI: see grandmath-cli local\n")?;
+            continue;
+        }
+        writeln!(output, "{}", provider.label())?;
+        for model in gm_ai::cloud::models(provider) {
+            let price =
+                |micros: u64| format!("${}.{:02}", micros / 1_000_000, micros % 1_000_000 / 10_000);
+            writeln!(
+                output,
+                "  {:<28} {}\n  {:<28} {}; {} in and {} out for a million tokens",
+                model.id,
+                model.about,
+                "",
+                model.maths,
+                price(model.price.input),
+                price(model.price.output)
+            )?;
+        }
+        writeln!(output)?;
     }
-    Ok(())
+    Ok(writeln!(
+        output,
+        "Results are as reported on 1 January 2027, not measured by GrandMath."
+    )?)
 }
 
 pub fn accept(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
@@ -165,4 +212,40 @@ pub fn effort(world: &World, level: &str, output: &mut impl Write) -> Result<(),
         .save(world.settings_file()?)
         .map_err(Problem::other)?;
     Ok(writeln!(output, "Effort {level}")?)
+}
+
+/// Whether code tries the usual tactics before a model is asked.
+pub fn tactics(world: &World, answer: &str, output: &mut impl Write) -> Result<(), Problem> {
+    let mut settings = world.load()?;
+    settings.tactics_first = match answer {
+        "on" => true,
+        "off" => false,
+        _ => return Err(Problem::usage("Use `ai tactics on` or `ai tactics off`.")),
+    };
+    settings
+        .save(world.settings_file()?)
+        .map_err(Problem::other)?;
+    Ok(writeln!(output, "Trying tactics first is {answer}")?)
+}
+
+/// What the assistant remembers, which is for the learner to read and to delete.
+pub fn memory(world: &World, rest: &[&str], output: &mut impl Write) -> Result<(), Problem> {
+    let path = world
+        .memory
+        .as_ref()
+        .ok_or_else(|| Problem::other("there is no home folder to keep a memory in"))?;
+    let memory = Memory::at(path);
+    match rest {
+        [] => {
+            for known in memory.all() {
+                writeln!(output, "{}\n{}\n", clean(&known.goal), clean(&known.proof))?;
+            }
+            Ok(writeln!(output, "Kept in {}", path.display())?)
+        }
+        ["forget"] => {
+            memory.forget()?;
+            Ok(writeln!(output, "Forgotten.")?)
+        }
+        _ => Err(Problem::usage("Use `ai memory` or `ai memory forget`.")),
+    }
 }

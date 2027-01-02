@@ -1,0 +1,142 @@
+[
+  {
+    "id": "sum-of-consecutive-odd",
+    "prelude": "",
+    "statement": "(n : Nat) : (n + (n + 1)) % 2 = 1",
+    "holds": true,
+    "proof": "omega"
+  },
+  {
+    "id": "square-plus-itself",
+    "prelude": "",
+    "statement": "(n : Nat) : (n * n + n) % 2 = 0",
+    "holds": true,
+    "proof": "have h : n * n + n = n * (n + 1) := by rw [Nat.mul_add, Nat.mul_one]\nrw [h, Nat.mul_mod, Nat.add_mod]\nhave h := Nat.mod_lt n (show 2 > 0 by decide)\ngeneralize n % 2 = r at h\nmatch r, h with\n| 0, _ => rfl\n| 1, _ => rfl"
+  },
+  {
+    "id": "divisor-of-product",
+    "prelude": "",
+    "statement": "(a b c : Nat) (h : a ∣ b) : a ∣ b * c",
+    "holds": true,
+    "proof": "exact Nat.dvd_mul_right_of_dvd h c"
+  },
+  {
+    "id": "gcd-at-most",
+    "prelude": "",
+    "statement": "(a b : Nat) (h : 0 < a) : Nat.gcd a b ≤ a",
+    "holds": true,
+    "proof": "exact Nat.gcd_le_left b h"
+  },
+  {
+    "id": "map-keeps-length",
+    "prelude": "",
+    "statement": "(xs : List Nat) (f : Nat → Nat) : (xs.map f).length = xs.length",
+    "holds": true,
+    "proof": "simp"
+  },
+  {
+    "id": "reverse-twice-append",
+    "prelude": "",
+    "statement": "(xs ys : List Nat) : (xs ++ ys).reverse.length = ys.length + xs.length",
+    "holds": true,
+    "proof": "simp [Nat.add_comm]"
+  },
+  {
+    "id": "contrapositive",
+    "prelude": "",
+    "statement": "(p q : Prop) (h : p → q) : ¬ q → ¬ p",
+    "holds": true,
+    "proof": "exact fun hq hp => hq (h hp)"
+  },
+  {
+    "id": "max-at-least",
+    "prelude": "",
+    "statement": "(a b c : Nat) (h : a ≤ c) (k : b ≤ c) : max a b ≤ c",
+    "holds": true,
+    "proof": "omega"
+  },
+  {
+    "id": "triangle-recursion",
+    "prelude": "def tri : Nat → Nat\n  | 0 => 0\n  | n + 1 => tri n + (n + 1)",
+    "statement": "(n : Nat) : 2 * tri n = n * (n + 1)",
+    "holds": true,
+    "proof": "induction n with\n| zero => rfl\n| succ n ih => simp only [tri, Nat.mul_add, ih]; grind"
+  },
+  {
+    "id": "square-monotone",
+    "prelude": "",
+    "statement": "(a b : Nat) (h : a ≤ b) : a * a ≤ b * b",
+    "holds": true,
+    "proof": "exact Nat.mul_le_mul h h"
+  },
+  {
+    "id": "add-sub-assoc",
+    "prelude": "",
+    "statement": "(a b c : Nat) : a + (b - c) = a + b - c",
+    "holds": false,
+    "proof": "intro every\nhave one := every 1 0 1\nrevert one\ndecide"
+  },
+  {
+    "id": "square-of-sum",
+    "prelude": "",
+    "statement": "(a b : Nat) : (a + b) * (a + b) = a * a + b * b",
+    "holds": false,
+    "proof": "intro every\nhave one := every 1 1\nrevert one\ndecide"
+  },
+  {
+    "id": "cancel-product",
+    "prelude": "",
+    "statement": "(a b c : Nat) (h : a * b = a * c) : b = c",
+    "holds": false,
+    "proof": "intro every\nhave one := every 0 0 1\nrevert one\ndecide"
+  },
+  {
+    "id": "divides-sum-then-part",
+    "prelude": "",
+    "statement": "(a b c : Nat) (h : a ∣ b + c) : a ∣ b",
+    "holds": false,
+    "proof": "intro every\nhave one := every 2 1 1\nrevert one\ndecide"
+  },
+  {
+    "id": "power-above-square",
+    "prelude": "",
+    "statement": "(n : Nat) : n * n ≤ 2 ^ n",
+    "holds": false,
+    "proof": "intro every\nhave one := every 3\nrevert one\ndecide"
+  },
+  {
+    "id": "odd-has-no-multiple-of-five",
+    "prelude": "",
+    "statement": "(n : Nat) : (n * n + 1) % 5 ≠ 0",
+    "holds": false,
+    "proof": "intro every\nhave one := every 2\nrevert one\ndecide"
+  },
+  {
+    "id": "prime-formula-small",
+    "prelude": "",
+    "statement": "(n : Nat) : (n * n + n + 11) % 11 = 0 → n = 0",
+    "holds": false,
+    "proof": "intro every\nhave one := every 10\nrevert one\ndecide"
+  },
+  {
+    "id": "append-commutes",
+    "prelude": "",
+    "statement": "(xs ys : List Nat) : xs ++ ys = ys ++ xs",
+    "holds": false,
+    "proof": "intro every\nhave one := every [0] [1]\nrevert one\ndecide"
+  },
+  {
+    "id": "or-gives-and",
+    "prelude": "",
+    "statement": "(p q : Prop) (h : p ∨ q) : p ∧ q",
+    "holds": false,
+    "proof": "intro every\nexact (every True False (Or.inl trivial)).2"
+  },
+  {
+    "id": "sub-of-sub",
+    "prelude": "",
+    "statement": "(a b c : Nat) : a - (b - c) = a - b + c",
+    "holds": false,
+    "proof": "intro every\nhave one := every 0 0 1\nrevert one\ndecide"
+  }
+]

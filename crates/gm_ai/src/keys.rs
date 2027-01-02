@@ -18,6 +18,11 @@ impl Secret {
         Ok(Self(key.to_owned()))
     }
 
+    /// For a model that needs no key.
+    pub(crate) fn none() -> Self {
+        Self(String::new())
+    }
+
     pub(crate) fn reveal(&self) -> &str {
         &self.0
     }

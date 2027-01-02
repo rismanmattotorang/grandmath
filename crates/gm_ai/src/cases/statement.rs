@@ -90,8 +90,10 @@ struct Answer {
 
 const DRAFT: &str = "\
 Write a mathematical claim as a Lean 4 statement. Say exactly what the learner said, not something easier, stronger or more general. Use the definitions of the file and the library; look them up instead of guessing.
+You only state it. Nobody asks for a proof, and it need not be a theorem of the library.
 Every condition the learner gave must appear. If a condition is needed that they did not give, do not add it silently: say in `unable` what is unclear.
-Check with `check_lean` that it compiles with a `sorry`.";
+Put what is given in brackets in front of a colon, as in `(a b : Nat) (h : a ≤ b) : a ≤ b + 1`, or write it all as one formula, as in `∀ a b : Nat, a ≤ b → a ≤ b + 1`.
+Your answer is compiled with a `sorry` for you, and the errors come back.";
 
 const READ: &str = "\
 Say in words what a Lean statement says. You see only the Lean. Do not guess what was meant and do not repair it: if it says something odd, say the odd thing.";

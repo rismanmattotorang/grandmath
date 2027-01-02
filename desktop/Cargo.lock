@@ -3819,6 +3819,7 @@ dependencies = [
  "gm_author",
  "gm_compute",
  "gm_explore",
+ "gm_graph",
  "gm_index",
  "gm_scene",
  "serde_json",
@@ -3845,6 +3846,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "gm_graph"
+version = "0.1.0"
+dependencies = [
+ "gm_index",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3880,6 +3891,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "gm_local"
+version = "0.1.0"
+dependencies = [
+ "gm_ai",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "smiley_core",
+ "sysinfo 0.37.2",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "gm_native"
 version = "0.1.0"
 dependencies = [
@@ -3910,10 +3937,12 @@ dependencies = [
  "gm_desk",
  "gm_explore",
  "gm_extract",
+ "gm_graph",
  "gm_index",
  "gm_layout",
  "gm_lean",
  "gm_learn",
+ "gm_local",
  "gm_native",
  "gm_repos",
  "gm_rust2lean",
@@ -9889,6 +9918,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "futures-core",
+ "futures-util",
  "h2",
  "http",
  "http-body",
@@ -9907,12 +9937,14 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams 0.5.0",
  "web-sys",
 ]
 
@@ -10891,6 +10923,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "smiley_core"
+version = "0.1.0"
+dependencies = [
+ "memmap2",
+]
+
+[[package]]
 name = "smol"
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11361,6 +11400,20 @@ dependencies = [
 
 [[package]]
 name = "sysinfo"
+version = "0.37.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "16607d5caffd1c07ce073528f9ed972d88db15dd44023fa57142963be3feb11f"
+dependencies = [
+ "libc",
+ "memchr",
+ "ntapi",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "windows 0.61.3",
+]
+
+[[package]]
+name = "sysinfo"
 version = "0.39.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2071df9448915b71c4fe6d25deaf1c22f12bd234f01540b77312bb8e41361e6"
@@ -11539,7 +11592,7 @@ dependencies = [
  "schemars",
  "serde",
  "settings",
- "sysinfo",
+ "sysinfo 0.39.6",
  "task",
  "theme",
  "theme_settings",
@@ -12945,6 +12998,19 @@ name = "wasm-streams"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "15053d8d85c7eccdbefef60f06769760a563c7f0a9d6902a13d35c7800b0ad65"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb"
 dependencies = [
  "futures-util",
  "js-sys",
@@ -14897,7 +14963,7 @@ dependencies = [
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams",
+ "wasm-streams 0.4.2",
  "web-sys",
  "windows-registry 0.4.0",
 ]

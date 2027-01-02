@@ -3,11 +3,14 @@
 //! `GM-AGT-8`).
 
 mod ask;
+mod local;
+mod local_pane;
 mod prose;
 mod setup;
 mod view;
 
 pub(crate) use ask::{Ask, News, Part, Place, start};
+pub use local::serve_model;
 pub(crate) use prose::prose;
 pub(crate) use setup::ready;
 
@@ -19,9 +22,9 @@ use std::time::{Duration, Instant};
 use ask::{Answer, Offer};
 use editor::{Editor, EditorEvent};
 use futures::StreamExt as _;
-use gm_ai::cases::Confirmation;
+use gm_ai::cases::{Confirmation, Turn};
 use gm_ai::storyboard::Storyboard;
-use gm_ai::{Ending, Event, StartError, State, Usage};
+use gm_ai::{Ending, Event, ProviderId, StartError, State, Usage};
 use gm_index::declaration_at;
 use gm_verify::text::holes;
 use gpui::{
@@ -47,6 +50,7 @@ const STEPS: usize = 8;
 /// What can be asked for from this panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Job {
+    Ask,
     Explain,
     Find,
     Draw,
@@ -61,7 +65,8 @@ enum Job {
 }
 
 impl Job {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
+        Self::Ask,
         Self::Explain,
         Self::Find,
         Self::Draw,
@@ -75,6 +80,7 @@ impl Job {
 
     fn label(self) -> &'static str {
         match self {
+            Self::Ask => "Question",
             Self::Explain => "Explain",
             Self::Find => "Find",
             Self::Draw => "Animate",
@@ -90,6 +96,9 @@ impl Job {
 
     fn about(self) -> &'static str {
         match self {
+            Self::Ask => {
+                "Answers any question about mathematics, Lean or the library. You can go on from the answer."
+            }
             Self::Explain => {
                 "Explains the declaration at the cursor. Every sentence names its source."
             }
@@ -111,6 +120,7 @@ impl Job {
 
     fn placeholder(self) -> &'static str {
         match self {
+            Self::Ask => "What do you want to know?",
             Self::Explain => "A question about it, if you have one",
             Self::Find => "What should it say?",
             Self::Draw => "What should it show?",
@@ -150,6 +160,7 @@ impl Work {
     fn new(job: Job, listening: Task<()>) -> Self {
         Self {
             job,
+            question: None,
             steps: VecDeque::new(),
             used: Usage::none(),
             started: Instant::now(),
@@ -173,6 +184,8 @@ impl Work {
 /// What the learner asked for last.
 struct Work {
     job: Job,
+    /// The words of an open question, which leave the field once they are answered.
+    question: Option<String>,
     steps: VecDeque<SharedString>,
     used: Usage,
     started: Instant,
@@ -202,8 +215,12 @@ pub struct Assistant {
     here: Option<Here>,
     looking: Task<()>,
     work: Option<Work>,
+    ticking: Task<()>,
     /// The scene that the next wish changes.
     earlier: Option<Storyboard>,
+    /// The conversation of open questions, and who has seen it.
+    talk: Vec<Turn>,
+    talked_with: Option<ProviderId>,
     /// Why nothing was asked.
     refusal: Option<SharedString>,
     _tabs: Subscription,
@@ -225,14 +242,17 @@ impl Assistant {
             focus_handle: cx.focus_handle(),
             position: DockPosition::Right,
             workspace: workspace.downgrade(),
-            job: Job::Explain,
-            words: cx.new(|cx| InputField::new(window, cx, Job::Explain.placeholder())),
+            job: Job::Ask,
+            words: cx.new(|cx| InputField::new(window, cx, Job::Ask.placeholder())),
             setup: None,
             editor: None,
             here: None,
             looking: Task::ready(()),
             work: None,
+            ticking: Task::ready(()),
             earlier: None,
+            talk: Vec::new(),
+            talked_with: None,
             refusal: None,
             _tabs: tabs,
         }
@@ -333,6 +353,12 @@ impl Assistant {
             Ok((here.buffer.read(cx).text(), hole))
         };
         Ok(match self.job {
+            Job::Ask => Ask::Question {
+                words: some(words).ok_or("Write your question first.")?,
+                earlier: self.talk.clone(),
+                at_cursor,
+                in_exercise: self.in_exercise(),
+            },
             Job::Explain => match at_cursor {
                 Some(name) => Ask::Explain {
                     name,
@@ -402,7 +428,7 @@ impl Assistant {
     }
 
     /// Starts a task. Nothing else in the app does (`GM-AGT-5`).
-    fn begin(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+    fn begin(&mut self, mut ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
         self.refusal = None;
         let (job, about) = match &ask {
             Ask::Changes { repository, .. } => (Job::Changes, Some(repository.clone())),
@@ -420,6 +446,10 @@ impl Assistant {
         let limited = ask.clone();
         let readying = ready(move |settings| limited.limit(settings), cx);
         let case = ask.case();
+        let question = match &ask {
+            Ask::Question { words, .. } => Some(words.clone()),
+            _ => None,
+        };
         let listening = cx.spawn_in(window, async move |this, cx| {
             let assistant = match readying.await {
                 Ok(assistant) => assistant,
@@ -431,6 +461,11 @@ impl Assistant {
                     return;
                 }
             };
+            if let Ask::Question { earlier, .. } = &mut ask {
+                let provider = assistant.provider();
+                this.update(cx, |this, _| this.talk_with(provider, earlier))
+                    .ok();
+            }
             let (place, folder, may_run) = placing.await;
             let mut news = start(assistant, ask, place, may_run);
             this.update(cx, |this, _| {
@@ -440,13 +475,31 @@ impl Assistant {
             })
             .ok();
             while let Some(news) = news.next().await {
-                if this.update(cx, |this, cx| this.hear(news, cx)).is_err() {
+                let heard = this.update_in(cx, |this, window, cx| {
+                    this.hear(news, cx);
+                    this.clear_answered(window, cx);
+                });
+                if heard.is_err() {
+                    return;
+                }
+            }
+        });
+        // A small model may be silent for a minute, and the time and its state should move.
+        self.ticking = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let shown = this.update(cx, |this, cx| {
+                    cx.notify();
+                    this.is_working()
+                });
+                if !shown.unwrap_or(false) {
                     return;
                 }
             }
         });
         log::debug!("the assistant starts: {case}");
         self.work = Some(Work {
+            question,
             buffer,
             read_only,
             ..Work::new(job, listening)
@@ -596,10 +649,48 @@ impl Assistant {
                     Err(ending) => log::debug!("the assistant ended: {ending}"),
                 }
                 self.earlier = None;
+                if let Ok(Answer {
+                    turn: Some(turn), ..
+                }) = result.as_ref()
+                {
+                    self.talk.push(turn.clone());
+                    log::debug!("the conversation has {} questions", self.talk.len());
+                }
                 work.result = Some(*result);
             }
         }
         cx.notify();
+    }
+
+    /// What was asked of one provider is not sent to another. Above all, a conversation with
+    /// Local AI stays on this computer (`GM-LOC-2`).
+    fn talk_with(&mut self, provider: ProviderId, earlier: &mut Vec<Turn>) {
+        if self.talked_with.replace(provider) != Some(provider) {
+            self.talk.clear();
+            earlier.clear();
+        }
+    }
+
+    fn forget_talk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        log::debug!("a new conversation");
+        self.talk.clear();
+        self.work = None;
+        self.choose(Job::Ask, window, cx);
+    }
+
+    /// Makes room for the next question, unless the learner has begun to write it.
+    fn clear_answered(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(work) = self.work.as_mut() else {
+            return;
+        };
+        if !matches!(work.result, Some(Ok(_))) {
+            return;
+        }
+        // It is shown above its answer.
+        let asked = work.question.as_deref().unwrap_or_default();
+        if !asked.is_empty() && self.words.read(cx).text(cx).trim() == asked {
+            self.words.update(cx, |words, cx| words.clear(window, cx));
+        }
     }
 
     fn stop(&mut self, cx: &mut Context<Self>) {
@@ -843,6 +934,8 @@ fn spent(used: Usage) -> String {
     let input = used.input + used.cache_read + used.cache_write;
     let tokens = format!("{input} tokens in, {} out", used.output);
     match used.cost_micros {
+        // Local AI, or an answer that code found.
+        Some(0) => format!("{tokens}, no cost"),
         Some(micros) => {
             let (dollars, rest) = (micros / 1_000_000, micros % 1_000_000 / 100);
             format!("{tokens}, about ${dollars}.{rest:04}")

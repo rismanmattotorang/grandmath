@@ -10,7 +10,7 @@
 \definecolor{mari}{HTML}{FFB627}\definecolor{marid}{HTML}{B87400}
 \definecolor{rustc}{HTML}{D9542B}\definecolor{teal}{HTML}{2A8C82}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={GrandMath: Design of an IDE That Turns Lean and Rust Code into Mathematical Animation},pdfauthor={Gaussian R\&D Team}}
+\hypersetup{pdftitle={GrandMath: Animating Lean and Rust Code with a Local-First, Proof-Checked AI Assistant},pdfauthor={Gaussian AI R\&D Team}}
 \theoremstyle{plain}\newtheorem{theorem}{Theorem}\newtheorem{proposition}[theorem]{Proposition}\newtheorem{corollary}[theorem]{Corollary}
 \theoremstyle{definition}\newtheorem{problem}{Problem}\newtheorem{hypothesis}{Hypothesis}
 \newcommand{\lean}[1]{\texttt{\small #1}}
@@ -27,17 +27,17 @@
 \lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,breaklines=true,belowcaptionskip=5pt,frame=b,framerule=.3pt,rulecolor=\color{board!50},xleftmargin=2pt,xrightmargin=2pt,
  literate={∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {→}{{$\to$}}1 {≤}{{$\le$}}1 {∈}{{$\in$}}1 {∧}{{$\wedge$}}1 {¬}{{$\neg$}}1 {·}{{$\cdot$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {▸}{{$\triangleright$}}1}
 \begin{document}
-\title{GrandMath: Design of an IDE That Turns\\Lean and Rust Code into Mathematical Animation}
-\author{\IEEEauthorblockN{Gaussian R\&D Team}\IEEEauthorblockA{Gaussian.id, Indonesia\\\url{https://gaussian.id}}%
-\thanks{Technical report, version 1.1, 1 January 2027, with the first build results. Gaussian.id describes itself as the number one digital twin company in Indonesia. Specification, proofs and measurement scripts:~\cite{repo}.}}
+\title{GrandMath: Animating Lean and Rust Code\\with a Local-First, Proof-Checked AI Assistant}
+\author{\IEEEauthorblockN{Gaussian AI R\&D Team}\IEEEauthorblockA{Gaussian.id, Indonesia\\\url{https://gaussian.id}}%
+\thanks{Version 2.0, 1 January 2027. Source code, specification, proofs, measurement scripts and data:~\cite{repo}.}}
 \raggedbottom\makeatletter\setlength{\@fptop}{0pt}\makeatother
 \maketitle
 
 \begin{abstract}
-Large libraries of machine-checked mathematics now exist, but they are written for a proof checker and not for a person who wants to learn. This report presents the design of GrandMath, a desktop development environment built from the Zed editor that turns Lean and Rust code into animations a learner can play, scrub and edit. Each architectural decision is stated as a problem with a hypothesis, and is then proved, measured, or listed as an open assumption. Nineteen design results are checked by Lean~4.34.1 without unproved steps. Measurements cover the Zed source (241 workspace crates), three months of its history (1,179 commits) and three Lean libraries that together hold 480,401 modules. The results support an overlay that links Zed with a single patched crate, one integer-valued scene format drawn by a native and a React renderer, cluster-based drawing within a fixed node budget, and a proof gate that does not trust the language model. Measurement also refuted one hypothesis about dependency order and changed the design. A first build confirms the overlay on macOS and Linux, and its evaluator agrees with the reference on 293,580 values. Most of the application is still to be written; we state which claims depend on that and give the gate that will test each one.
+Large libraries of machine-checked mathematics now exist, but they are written for a proof checker and not for a person who wants to learn. We present GrandMath, an open-source desktop environment built from the Zed editor that turns Lean and Rust code into animations a learner can play, scrub and change, and that carries the learner from a picture to a proof that Lean checks. Every source reaches one integer-valued scene format, drawn by a native and a React renderer. An assistant explains, searches, draws and proves. It runs by default on the learner's own computer with a model of four billion parameters, or on request with a cloud model; in both cases code looks things up before the model is asked, Lean's tactics are tried first, and a proof counts only after a separate Lean process has accepted it. Nineteen design results are checked by Lean~4.34.1 without unproved steps. We index three Lean libraries with 480,409 modules on one four-core machine in under a minute. On held-out tasks the local assistant proves 18 of 20 theorems, all by tactics, and answers 15 of 20 questions in words with a right declaration; a table of mathematical ideas raises retrieval from 6 to 14 of 20. We also report what did not work: a dependency-order hypothesis, search by text embeddings on a processor, an accelerator backend, and proofs by the small model alone. No study with learners and no measurement of cloud models has been made.
 \end{abstract}
 \begin{IEEEkeywords}
-Lean~4, Rust, integrated development environment, mathematical animation, formal verification, scene description, Zed, GPUI, mathematics education
+Lean~4, Rust, integrated development environment, mathematical animation, formal verification, local language models, graph retrieval, Zed, mathematics education
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -47,15 +47,15 @@ GrandMath connects the two ends. It is a desktop IDE, built from Zed~\cite{zed},
 
 \subsection{Contributions}
 \begin{itemize}
-\item An architecture in which Lean and Rust sources reach one scene format and two renderers (Section~\ref{sec:arch}).
+\item A working system in which Lean and Rust sources reach one scene format and two renderers (Sections~\ref{sec:arch}--\ref{sec:library}), with 32 interactive lessons in three learning paths (Section~\ref{sec:learn}).
+\item A hybrid assistant that treats a small local model and a large cloud model alike, and a harness that moves work from the model to code (Section~\ref{sec:hybrid}).
+\item Retrieval over the graph of a library with an ontology of 103 mathematical ideas, without a second model (Section~\ref{sec:graph}).
 \item A design method that sorts every claim into \emph{proved}, \emph{measured} or \emph{assumed}, with proofs checked in Lean (Sections~\ref{sec:method}, \ref{sec:shell}--\ref{sec:compute}).
-\item Measurements of Zed's crate graph and change rate, and of the import graphs of three Lean libraries (Section~\ref{sec:measure}).
-\item First results from a working build of the shell and the native stage (Section~\ref{sec:first}).
-\item A specification, a scene schema with a reference evaluator, and a gated roadmap (Appendices~\ref{app:spec}--\ref{app:proof}).
+\item Measurements, including four negative results (Section~\ref{sec:eval}).
 \end{itemize}
 
 \subsection{Scope of the claims}
-This is a design report with first results. We have run the extractor, the evaluators, the proofs and the measurements described here. The shell and the native stage exist as an early build; the Lean and Rust routes, the React stage and the proof gate do not. Statements about those parts, about start-up time and about learning are targets. We also make no claim about the truth of the theorems in the libraries.
+Everything described here is implemented and public, unless a sentence says otherwise. We have measured the system and not its effect on people: no learner study has been made. We make no claim about the truth of the theorems in the libraries.
 
 \section{Background and Related Work}\label{sec:related}
 \textbf{Proof interfaces.} Lean's extensible interface lets a proof author attach interactive widgets to a goal~\cite{widgets}. Widgets live inside an editor's information view and follow the cursor; GrandMath adds a timeline and scenes that outlive the cursor position. Kambhamettu et al.\ ground written proofs in Lean so that readers can step through them, and report better comprehension answers in a study with 16 participants~\cite{explorable}.
@@ -65,6 +65,10 @@ This is a design report with first results. We have run the extractor, the evalu
 \textbf{Generated animation.} Language models can write animation code, but runnable code is not the same as a correct picture. ManiBench names the failure \emph{visual-logic drift}~\cite{manibench}, PRISM reports an average 41\% drop from execution success to spatial correctness~\cite{prism}, and rendering in the loop helps~\cite{manimtrainer}. We therefore constrain the model to a checked data format instead of free code.
 
 \textbf{Does animation teach?} Two meta-analyses find a small average benefit over static graphics: $g=0.226$ over 140 comparisons~\cite{berney} and $g=0.23$~\cite{castro}. A 2026 study with 100 undergraduates reports a larger gain for generated animations over slides, $d=0.67$~\cite{llm2manim}. Animation alone is thus a weak lever. GrandMath adds prediction questions and editing, and treats their benefit as a hypothesis to test.
+
+\textbf{Assistants and learning.} In a field experiment with nearly 1,000 pupils, a plain chat assistant raised practice grades by 48\% and lowered later grades by 17\%. A tutor built to protect learning raised practice by 127\% and largely removed the harm~\cite{guardrails}. Our assistant therefore gives hints in levels and asks the learner to answer first.
+
+\textbf{Small models as agents.} A comparison of five local harnesses finds differences between them at every model size from 0.75 to 4.7 billion parameters~\cite{harness}; one of them gains from a check before a task may end and steps against repetition~\cite{mingbird}. For premises, following the links between declarations improves recall over text alone~\cite{leangraph}. We take both ideas and add tactics, which Lean offers and general agents lack.
 
 \textbf{What a checked proof means.} A kernel confirms that a proof establishes a formal statement. It does not confirm that the statement says what its author meant~\cite{survey,lost,faults}. This limit shapes our trust labels (Section~\ref{sec:trust}).
 
@@ -99,7 +103,7 @@ We analysed Zed 1.36.0 at commit \id{a83ce671}. It has 241 workspace crates with
 \subsection{Libraries}
 We streamed the repositories, parsed every module header and built the import graph (Table~\ref{tab:pilots}). Declaration counts come from a lexical pattern and are estimates. All three graphs are acyclic. The two pilots pin Lean~4.34.1, the third library 4.38.0-rc2.
 
-\begin{table}[t]\caption{Import Graphs of the Libraries}\label{tab:pilots}\centering\footnotesize
+\begin{table}[t]\caption{Import Graphs of the Libraries, at the Commits First Studied}\label{tab:pilots}\centering\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrr@{}}\toprule
  & gln~\cite{gln} & openai/math~\cite{openaimath} & riemann-h.~\cite{rhrepo}\\\midrule
@@ -115,23 +119,23 @@ Most importers & 2,561 & 3,646 & 64\\\bottomrule
 These numbers rule out two simple designs. Checking a whole library on a laptop is impractical: one published reproduction of a much smaller development needed 3\,h\,47\,min for the sandboxed check alone~\cite{recheck}. Drawing a whole graph is pointless: a screen 3,000 pixels wide gives a layer of 13,672 modules less than a quarter of a pixel each.
 
 \section{Architecture}\label{sec:arch}
-Fig.~\ref{fig:arch} shows the system. Two crates link Zed and are distributed under the GPL. Every other component is MIT. Everything below the renderers runs without a display, so the command-line tool and the standalone Studio use it as well. Fig.~\ref{fig:routes} shows the two routes from code to picture. They meet in one document, the \emph{scene}.
+Fig.~\ref{fig:arch} shows the system. Only the desktop workspace links Zed and is distributed under the GPL. Every other component is MIT. Everything below the renderers runs without a display, so the command-line tool and the standalone Studio use it as well. Fig.~\ref{fig:routes} shows the two routes from code to picture. They meet in one document, the \emph{scene}.
 
 \begin{figure*}[t]\centering
 \begin{tikzpicture}
 \node[dark,minimum width=32mm] (app) at (.3,0) {\textbf{grandmath}\\start-up, brand, settings};
-\node[dark,minimum width=32mm,right=6mm of app] (panel) {\textbf{gm\_panel}\\stage, atlas, lens, jobs};
+\node[dark,minimum width=32mm,right=6mm of app] (panel) {\textbf{gm\_panel}\\stage, atlas, lens, assistant};
 \node[box,minimum width=60mm,right=8mm of panel] (zed) {\textbf{Zed crates, pinned commit}\\workspace, editor, project, lsp, terminal, git, agent};
 \node[tealb,minimum width=30mm] (native) at (.2,-1.65) {\textbf{gm\_native}\\GPUI painter};
 \node[tealb,minimum width=30mm,right=6mm of native] (webh) {\textbf{gm\_web\_host}\\webview bridge};
 \node[tealb,minimum width=30mm,right=6mm of webh] (stage) {\textbf{packages/stage}\\React, Nivo, three.js};
 \node[tealb,minimum width=30mm,right=6mm of stage] (studio) {\textbf{apps/studio}\\Tauri shell};
 \node[hot,minimum width=138mm] (scene) at (5.6,-2.9) {\textbf{gm\_scene}: scene format v1, checker, integer evaluator};
-\node[box,minimum width=24.4mm] (author) at (-.08,-4.15) {\textbf{gm\_author}\\templates};
-\node[box,minimum width=24.4mm,right=4mm of author] (index) {\textbf{gm\_index}\\scan, store, search};
-\node[box,minimum width=24.4mm,right=4mm of index] (layout) {\textbf{gm\_layout}\\layers, clusters};
-\node[box,minimum width=24.4mm,right=4mm of layout] (comp) {\textbf{gm\_compute}\\CPU, GPU, plug-ins};
-\node[box,minimum width=24.4mm,right=4mm of comp] (ai) {\textbf{gm\_ai}\\providers, budgets};
+\node[box,minimum width=27mm] (author) at (.05,-4.15) {\textbf{gm\_author, gm\_explore}\\templates, lessons};
+\node[box,minimum width=25.4mm,right=2.6mm of author] (index) {\textbf{gm\_index, gm\_graph}\\scan, links, ideas};
+\node[box,minimum width=25.4mm,right=2.6mm of index] (layout) {\textbf{gm\_layout}\\layers, clusters};
+\node[box,minimum width=25.4mm,right=2.6mm of layout] (comp) {\textbf{gm\_compute}\\CPU, GPU};
+\node[box,minimum width=25.4mm,right=2.6mm of comp] (ai) {\textbf{gm\_ai, gm\_local}\\agents, models};
 \node[rustb,minimum width=32mm] (repos) at (.3,-5.5) {\textbf{gm\_repos}\\clone, verify, swap};
 \node[rustb,minimum width=32mm,right=3.3mm of repos] (r2l) {\textbf{gm\_rust2lean}\\Charon, Aeneas};
 \node[rustb,minimum width=32mm,right=3.3mm of r2l] (ext) {\textbf{gm\_extract}\\one process per toolchain};
@@ -210,7 +214,7 @@ The statement is simple; its weight comes from measurement. A fork that rebrands
 \end{tikzpicture}
 \caption{Where upstream changes meet our own. The overlay shares one patched crate with upstream, so an update is a pin change, a fresh copy of that crate and a build.}\label{fig:overlay}\end{figure}
 
-\emph{What the build showed.} Theorem~\ref{th:over} concerns text, so the decision also needed a test. Gate~G0 passed on macOS and Linux: our binary links Zed's crates from outside their workspace and opens Zed's workspace and editor with our panel. The build corrected the design twice. Setting a custom data folder at run time leaves logs and caches in Zed's folders on macOS, hence the patched crate. And linking the \id{workspace} crate is enough to make the program contact Zed's servers, although no code of ours started telemetry; GrandMath now turns it off and refuses requests to \id{zed.dev}. An interface change upstream can still break the build, and Windows is untested.
+\emph{What the build showed.} Theorem~\ref{th:over} concerns text, so the decision also needed a test. It passed: on macOS, Linux and Windows our binary links Zed's crates from outside their workspace and opens Zed's workspace and editor with our panel. The build corrected the design twice. Setting a custom data folder at run time leaves logs and caches in Zed's folders on macOS, hence the patched crate. And linking the \id{workspace} crate is enough to make the program contact Zed's servers, although no code of ours started telemetry; GrandMath now turns it off and refuses requests to \id{zed.dev}. An interface change upstream can still break the build, so a script moves the pin and the checks then tell what broke.
 
 \subsection{What to keep}
 \begin{problem}Given the components a learner needs, which crates must be built?\end{problem}
@@ -330,7 +334,9 @@ Nothing is assumed about the model. Its quality affects only the chance of succe
 \end{tikzpicture}
 \caption{Proof gate. The model sits outside the trusted path.}\label{fig:gate}\end{figure}
 
-The stronger label \emph{comparator-checked} requires Lean's comparator, which rebuilds the proof in a sandbox and compares it with a separate statement file~\cite{comparator}. Both pilots ship such files.
+In the implementation the candidate is compiled by a fresh Lean process without network access, with the library read-only, an empty environment and limits on time and memory, inside Bubblewrap on Linux and \id{sandbox-exec} on macOS. Windows offers no such sandbox to us, so proofs by the assistant are switched off there. A second Lean process then reads the compiled file and compares statement and axioms.
+
+A stronger check, Lean's comparator, rebuilds the proof and compares it with a separate statement file~\cite{comparator}. Both pilots ship such files. The label for it is defined, but GrandMath does not run the comparator yet.
 
 \subsection{What the learner is told}
 Each picture carries one of four labels: \emph{illustration}, \emph{claimed by the repository}, \emph{checked here}, or \emph{checked against the statement}. No label says that a formal statement matches its informal reading, because no tool in this design can establish that~\cite{lost,faults}. All three libraries enter as \emph{claimed}. OpenAI's own file lists the review status of its collection as unchecked, and its README warns that some unformalized results could have issues. For the Riemann hypothesis, the Lean FRO and the Mathlib Initiative certified the statement and the proof after the first release in November 2026~\cite{rhblog}. The edition we index is a later rewriting; we found no such report for its commit and have not checked it ourselves. The Lens may cite checks made by others, but they never change the label.
@@ -365,78 +371,142 @@ We measured evaluation of tweened nodes on a four-core cloud processor (Intel Xe
 \end{axis}\end{tikzpicture}
 \caption{Scene evaluation without painting. Threads pay only for large scenes.}\label{fig:bench}\end{figure}
 
-CubeCL~\cite{cubecl} covers NVIDIA, AMD and Apple GPUs, Vulkan, WebGPU and processors. It does not list tensor processing units. We keep a plug-in interface for them and promise no support in version~1.
+The one kernel we ship is a sum of waves on a grid, which draws surfaces and the curves of the zeta function. It runs on the processor and, through \id{wgpu}, on Metal, Vulkan and DirectX~12. We replaced floating-point numbers by integers, so both backends must return equal bits, and a test demands it. The application measures both costs once for each computer and applies Theorem~\ref{th:pick}. An experiment with a backend for the accelerator interface PJRT also gave equal bits in all four sizes, but took 2 to 9 times as long as our processor code on the same machine, so we do not ship it. We had no tensor processing unit to try.
 
 \section{The Learning Environment}\label{sec:learn}
-Fig.~\ref{fig:ui} shows the main window. The \emph{Atlas} finds topics and declarations, the \emph{Stage} plays a scene beside its source, and the \emph{Lens} states the theorem in words with its label and axioms.
+Fig.~\ref{fig:ui} shows the main window. The \emph{Atlas} holds lessons, paths and libraries, the \emph{Stage} plays a scene beside its source, and the \emph{Lens} shows what the cursor is on and the goal that is left to prove.
 
 \begin{figure*}[t]\centering
-\begin{tikzpicture}[x=1cm,y=1cm]
-\draw[board,fill=board,rounded corners=3pt] (0,0) rectangle (17,6.4);
-\node[anchor=west,text=chalk] at (.55,6.15) {\textbf{GrandMath}\quad Euclid's algorithm};
-\node[inner sep=0] at (.33,6.14) {\color{chalk}\rule{0pt}{0pt}\tikz\fill[mari](0,0)circle(1.7pt);};
-\fill[chalk] (.1,1.15) rectangle (3.3,5.9);\fill[white] (3.4,1.15) rectangle (7.9,5.9);\fill[white] (8,1.15) rectangle (13.5,5.9);\fill[chalk] (13.6,1.15) rectangle (16.9,5.9);\fill[chalk] (.1,.1) rectangle (16.9,1.05);
-\begin{scope}[every node/.style={anchor=west,font=\sffamily\scriptsize,text=board}]
-\node at (.2,5.65) {\textbf{Atlas}};
-\node at (.2,5.15) {Path A: towards gln};
-\node[fill=mari!60,rounded corners=1pt] at (.35,4.7) {1\; Common divisors};\node at (.35,4.25) {2\; Modular arithmetic};\node at (.35,3.8) {3\; Matrices as motions};\node at (.35,3.35) {4\; Groups};
-\node at (.2,2.7) {Repositories};\node at (.35,2.25) {gln\quad 129,497};\node at (.35,1.8) {openai/math\quad 350,086};
-\node at (3.5,5.65) {\textbf{Gcd.lean}};
-\node[font=\ttfamily\scriptsize,align=left] at (3.5,4.35) {def gcd (m n : Nat) : Nat :=\\[2pt]\ \ if m = 0 then\\[2pt]\ \ \ \ n\\[2pt]\ \ else\\[2pt]\ \ \ \ gcd (n \% m) m};
-\node[text=teal] at (3.5,2.75) {$\triangleright$ Animate with $(18,48)$};
-\node at (8.1,5.65) {\textbf{Stage}};
-\node at (13.7,5.65) {\textbf{Lens}};
-\node[text width=2.9cm] at (13.7,4.75) {The greatest common divisor does not change when $(a,b)$ becomes $(b,\,a \bmod b)$.};
-\node[draw=teal,fill=teal!12,rounded corners=1pt] at (13.75,3.6) {Picture};
-\node[text width=2.9cm] at (13.7,2.9) {Predict: how many squares of side 18 fit?};
-\node[draw=marid,fill=mari!40,rounded corners=1pt] at (13.75,2.1) {\;2\;};\node[draw=board!50,rounded corners=1pt] at (14.45,2.1) {\;3\;};
-\node at (.2,.8) {\textbf{Jobs}};\node at (.2,.4) {Index of gln is current. One update is available for openai/math.};
-\end{scope}
-\begin{scope}[shift={(8.45,4.95)},scale=.96]\foreach \x in {0,1.8}{\draw[board,fill=teal!60] (\x,0) rectangle ++(1.8,-1.8);}\draw[board,fill=mari!80] (3.6,0) rectangle ++(1.2,-1.2);\node at (.9,-.9){18};\node at (2.7,-.9){18};\node at (4.2,-.6){12};\draw[board,line width=.7pt] (0,0) rectangle (4.8,-1.8);\end{scope}
-\draw[board!35,line width=1.6pt] (8.9,1.9)--(13.1,1.9);\draw[teal,line width=1.6pt] (8.9,1.9)--(11.05,1.9);\fill[marid] (11.05,1.9) circle (2.2pt);\fill[board] (8.35,2.03)--(8.35,1.77)--(8.6,1.9)--cycle;
-\foreach \x in {8.9,9.66,10.8,11.57,12.53}{\draw[board!60] (\x,1.72)--(\x,1.62);}
-\node[note] at (11,1.42) {steps};
-\end{tikzpicture}
-\caption{Main window (design drawing). The learner answers the question before the animation continues.}\label{fig:ui}\end{figure*}
+\includegraphics[height=72mm]{figures/stage.png}\hfill\includegraphics[height=72mm]{figures/lesson.png}
+\caption{Parts of the application window. Left: a recursive Lean function beside the tree of its calls, which Lean computed for the learner's input. Right: a topic with its picture, the idea, sliders, a question to answer first, and the statement and exercise in Lean.}\label{fig:ui}\end{figure*}
 
-Each topic has six parts: a picture, the idea in words, one thing to change, one question to predict, the formal statement and one exercise. Topics form an acyclic graph of prerequisites. Three paths are planned:
+Each topic has six parts: a picture, the idea in words, one thing to change, one question to predict, the formal statement and one exercise. A lesson is a function from the learner's numbers to a scene, so moving a slider makes a new scene and not a new animation state. Topics form an acyclic graph of prerequisites. There are three paths with 32 topics:
 \begin{itemize}
-\item \textbf{Path A} leads from greatest common divisors through matrices, groups, $\mathrm{GL}_2$ over a small field, representations and $L$-functions to what reciprocity for $\mathrm{GL}_n$ says.
-\item \textbf{Path B} leads from graph colouring through the Moser spindle and the hexagonal seven-colouring to the claim in~\cite{openaimath} that the plane needs seven colours. Lean, Rust and certificate data for this claim are in one repository, which makes it a good test of every route.
-\item \textbf{Path C} leads from prime numbers through the zeta function and its zeros to the argument in~\cite{rhrepo}. Each scene states which parts are computed and which are schematic.
+\item \textbf{Reciprocity} (11 topics) leads from greatest common divisors through matrices, groups, $p$-adic numbers, $L$-functions and modular forms to what a main theorem of~\cite{gln} says.
+\item \textbf{The colours of the plane} (6) leads from graph colouring through the Moser spindle and the hexagonal seven-colouring to the claim in~\cite{openaimath} that the plane needs seven colours.
+\item \textbf{The Riemann hypothesis} (15) leads from complex numbers through the zeta function and its zeros to the statement and the plan of the argument in~\cite{rhrepo}. Each scene states which parts are computed and which are schematic.
 \end{itemize}
+An exercise is a theorem that ends in \lean{sorry}. The learner's proof passes the same gate as a model's. All 32 model solutions pass it in the tests. Reviews follow a spaced schedule that is stored on the learner's computer.
 
 Scenes are written by templates, by the learner or by a model. A model returns scene data that must pass the schema and the checker. This excludes broken animations, not misleading ones, so generated scenes are marked as illustrations.
 
-\textbf{Renderers and libraries.} GPUI draws the native stage, so scenes share the editor's window and device. React draws the same scenes with Nivo~\cite{nivo} for charts and three.js for surfaces, inside the IDE through a webview and outside it through Tauri. The available GPUI webview bridge supports macOS and Windows and draws above other content~\cite{gpuiwry}; the native stage is therefore the default and Linux uses Studio. Two Manim-style Rust engines we examined have fewer than 200 recent downloads each and were not adopted.
+\textbf{Renderers and libraries.} GPUI draws the native stage, so scenes share the editor's window and device. React draws the same scenes with Nivo~\cite{nivo} for charts and three.js for surfaces: in a webview inside the application, where the platform has one, and in Studio, which runs in a browser or as a small application and includes an editor for scenes. The same Rust code for lessons and reviews runs in Studio as WebAssembly.
 
-\section{First Results from the Build}\label{sec:first}
-The shell, the native stage and the scene crate were built on the day of this report. Table~\ref{tab:first} gives the measurements; commands and raw output are in the repository.
+\textbf{Access.} Every stage works from the keyboard and has a transcript made from its steps. With reduced motion, steps change without tweening. An automatic audit with axe-core finds no violation in Studio, and a test reads the application through the accessibility interface of Linux. No person who depends on a screen reader has tried it yet.
 
-\begin{table}[t]\caption{First Measurements of the Build}\label{tab:first}\centering\footnotesize
+\section{The Hybrid Assistant}\label{sec:hybrid}
+\begin{problem}Can a model small enough for an ordinary computer serve a learner, without a second, weaker product beside the one for large models?\end{problem}
+\begin{hypothesis}It can, if code does what code can do, the model is asked only for what is left, and a checker decides in either case.\end{hypothesis}
+
+There is one assistant with ten jobs in the editor: answer an open question in a conversation, explain, find, animate, finish a proof, write a long proof from a plan, test a guess, write a claim in Lean, read a claim, and plan a path. Lessons add hints for an attempt and a comparison of the learner's own explanation with the points of the lesson. Each job is data: instructions, allowed tools, an output schema, limits, and the check that ends it. What differs between a local and a cloud model is only the transport (Fig.~\ref{fig:hybrid}).
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[node distance=4mm]
+\node[box,minimum width=23mm] (q) {\textbf{Question}\\words, goal, cursor};
+\node[tealb,minimum width=23mm,right=of q] (l) {\textbf{Look-up}\\graph, ideas};
+\node[tealb,minimum width=23mm,right=of l] (t) {\textbf{Tactics}\\parallel, 30\,s};
+\node[rustb,minimum width=23mm,below=7mm of t] (m) {\textbf{Model}\\local, or cloud};
+\node[box,minimum width=23mm,left=of m] (c) {\textbf{Checker}\\Lean, scene, index};
+\node[hot,minimum width=23mm,left=of c] (a) {\textbf{Learner}\\accepts or not};
+\draw[flow] (q)--(l);\draw[flow] (l)--(t);\draw[flow] (t)--node[right,note]{not enough}(m);
+\draw[flow] ([yshift=1mm]m.west)--([yshift=1mm]c.east);\draw[flow,draw=rustc] ([yshift=-1mm]c.east)--([yshift=-1mm]m.west);\draw[flow] (c)--(a);
+\draw[flow,draw=teal] (t.south west)--node[above left=-1mm,note,text=teal]{found}(c.north);
+\end{tikzpicture}
+\caption{One request. The model is the fourth step and never the last. Red: a fresh exchange with what failed.}\label{fig:hybrid}\end{figure}
+
+\subsection{Local models}
+The default engine is Smiley Core, a small inference engine in Rust for quantised Qwen3 models on a processor, taken from Nafs-Aql~\cite{nafsaql}. It runs as a child process that reads and writes lines of JSON, opens no port and ends with the application. We added constrained decoding for a JSON schema, tool calls, a limit on thinking and the reuse of a common prefix. The default model is Qwen3-4B-Instruct~\cite{qwen3} at four bits, 2.5\,GB. Where a graphics card and llama.cpp~\cite{llamacpp} are present, newer and larger models run there, on a random local port with a random key.
+
+The application offers only models that fit: weights and context must leave memory for other programs, and a measured memory bandwidth must predict a speed that a person can wait for. A download is pinned to a commit and used only if its hash is right. A question for a local model never leaves the computer, and the application never changes the provider by itself. Keys for cloud providers stay in the keychain of the system.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=.32\textwidth]{figures/local.png}\hfill\includegraphics[width=.32\textwidth]{figures/answer.png}\hfill\includegraphics[width=.32\textwidth]{figures/proof.png}
+\caption{The assistant. Left: local models that fit this computer, with the one in use. Middle: an explanation by Qwen3-4B on a processor; each sentence names its source or is marked as general knowledge. Right: a proof with the message of the gate, before the learner puts it into the file. That reply was scripted for the picture; the check by Lean is real.}\label{fig:assistant}\end{figure*}
+
+\subsection{The harness}
+Our first design let the local model call tools as a cloud model does. One question then took five requests and 195 seconds. Reading, not writing, was the cost: on four cores the engine reads about 55 tokens a second and writes about 13. This led to six rules.
+\begin{enumerate}
+\item \emph{Look up first.} Code puts the ten nearest declarations into the question. The same question then takes one request.
+\item \emph{Try tactics first.} Lean's \lean{omega}, \lean{simp}, \lean{grind} and \lean{exact?}, alone and after an induction, run in parallel for at most 30 seconds. A hit passes the same gate.
+\item \emph{Start afresh after a mistake.} The model sees the question, what was found, its last answer and a list of failed attempts, and not its whole past.
+\item \emph{Repair names.} If Lean does not know a name, similar ones are added to its message.
+\item \emph{Stop repetition.} An equal tool call returns a reminder, and text that repeats itself ends the reply.
+\item \emph{Remember only what was checked.} Accepted proofs are kept on the computer as examples for similar goals. The gate judges them again, and a cloud provider never sees them.
+\end{enumerate}
+
+\subsection{A library as a graph}\label{sec:graph}
+Nodes are declarations. An edge says that a statement names another declaration or that a proof uses it. Both come from source text, so no build is needed. Beside the graph stands an ontology, in the spirit of Nafs-Aql: 103 mathematical ideas, each with the parts of Lean names that stand for it and the ways people say it. ``Order does not matter when I add'' thus meets \lean{add\_comm}. Rankings are fused by place~\cite{rrf}. For a goal, the search also follows links from the theorems most like it. Theorems that say the same for another number type are shown once. Communities found with Louvain's method~\cite{louvain} give the topics of a library without a model, and the graph can be exported as Turtle, JSON-LD, GraphML, JSON or CSV. This code comes from Nafs-Aql~\cite{nafsaql} and was adapted to Lean: the library itself says what names what, so no model extracts anything.
+
+\textbf{Pictures of the graph.} A picture answers one of three questions: what a library rests on, what belongs to one declaration, and how one declaration rests on another. The first uses PageRank~\cite{pagerank} over who names whom; the second a short personalised walk in both directions in which a rare name counts more, as in HippoRAG~\cite{hipporag} and Nafs-Aql; the third a shortest chain. Fig.~\ref{fig:graph} shows the second. The layout of springs and pushes is that of Nafs-Aql~\cite{nafsaql,nafsuses}, rewritten in Rust: near circles push one by one and distant ones as one cell, which is the idea of Barnes and Hut~\cite{barneshut} with a single grid. It uses only operations that IEEE~754 rounds exactly and returns integers, so the same graph has the same picture on every computer, in the spirit of Section~\ref{sec:method}. A caption states how many links were left out.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/graph.pdf}
+\caption{\lean{Nat.gcd\_comm} and the declarations nearest to it among 76,705 of Lean~4.34.1, as the command line draws it. Arrows lead to what is named, in a statement (full) or in a proof (broken). Colours are communities.}\label{fig:graph}
+\end{figure}
+
+\section{Evaluation}\label{sec:eval}
+\subsection{Retrieval}
+The library is \lean{Init} of Lean 4.34.1 with 29,636 declarations; building the graph takes 0.41\,s, and 1.5\,s for all 76,705 declarations that come with Lean. A picture of one declaration and what belongs to it takes 0.07\,s, and one of 1,000 circles 0.32\,s. Of four sets of questions in plain words, Table~\ref{tab:retrieval} shows the one never used for tuning. For goals we hide a theorem and ask for the lemmas that its proof uses. Ideas help where the question is a sentence, and links where it is a goal; links made answers to sentences worse and are not used there.
+
+\begin{table}[t]\caption{Retrieval from \lean{Init}}\label{tab:retrieval}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
+20 held-out questions in words & first 5 & first 10\\\midrule
+Words only & 6 & 7\\
+Words and ideas & \textbf{14} & \textbf{15}\\\midrule
+Lemmas that a proof uses, recall & at 10 & at 50\\\midrule
+Words only & 48.6\% & 71.6\%\\
+Words and links & \textbf{53.7\%} & \textbf{80.0\%}\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{The local assistant}
+The task sets hold 20 theorems and 20 questions each, one pair used while we built the system and one held out. Table~\ref{tab:assistant} gives the results of Qwen3-4B on four cores of a 2.1\,GHz cloud processor that other programs used at the same time. The limit was 30 minutes, and six without tactics. A theorem counts if the gate accepts the proof, a question if a right name is in the answer.
+
+\begin{table}[t]\caption{The Assistant with a Local Model of 4 Billion Parameters}\label{tab:assistant}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
+Task & Good & Median time\\\midrule
+Questions in words, development set & 18 of 20 & 39 s\\
+Questions in words, held out & 15 of 20 & 31 s\\
+Theorems, development set, tactics only & 20 of 20 & 4 s\\
+Theorems, held out & 18 of 20 & 4 s\\
+\quad left by tactics and then solved by the model & 0 of 2 & --\\
+First 6 held-out theorems, no tactics & 0 of 6 & 241 s\\\bottomrule
+\end{tabularx}\end{table}
+
+The hypothesis holds in part. For questions, a small model with good retrieval is useful at no cost. For proofs, the whole success came from Lean's tactics: the model solved neither of the two theorems that tactics left, and none of six when it worked alone. The sets hold theorems of the size a learner meets, which favours tactics; on harder ones we expect the gap to a large model to show. We have not measured cloud models, so we make no statement about how near the local assistant comes.
+
+\subsection{What we tried and left out}
+\emph{Search by meaning.} A text-embedding model of 0.6 billion parameters that reorders the first 30 results raised 40 questions from 32 to 35 right in the first ten, and from 31 to 34 in the first five, for about 20 seconds a question on a processor. We left it out. \emph{Dependency order} (Section~\ref{sec:library}), an \emph{accelerator backend} (Section~\ref{sec:compute}) and \emph{proofs by the small model alone} are the other negative results.
+
+\subsection{The application}\label{sec:first}
+Table~\ref{tab:first} gives the measurements of the application; commands and raw output are in the repository.
+
+\begin{table}[t]\caption{Measurements of the Application}\label{tab:first}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}Yrr@{}}\toprule
 Quantity & Measured & Target\\\midrule
 Values equal to the reference, 100 random scenes & 293,580 of 293,580 & all\\
-Evaluation per track, 2 keys & 6.1 ns & 20 ns\\
-Evaluation per track, 8 keys & 14.3 ns & 20 ns\\
-Evaluation per track, 64 keys & 62.5 ns & none\\
-Drawing 2,000 nodes, 95th percentile & 6.8 ms & 8.3 ms\\
-Drawing 2,000 nodes, 99th percentile & 7.6 ms & 16.7 ms\\
-First debug build of the application & 4 min 41 s & none\\\bottomrule
+Evaluation per track, 2 and 8 keys & 6.1, 14.3 ns & 20 ns\\
+Drawing 2,000 nodes, p95, cloud processor & 6.8 ms & 8.3 ms\\
+Drawing 2,000 nodes, p95, Apple silicon & 7.8 ms & 8.3 ms\\
+\quad p99, Apple silicon & 10.1 ms & 16.7 ms\\
+First scan of openai/math, 350,086 modules & 26.5 s & 5 min\\
+Second scan, nothing changed & 3.5 s & none\\
+Open and search it & 0.62 s & 1 s\\
+First scan of gln, 129,497 modules & 10.0 s & 5 min\\
+Scenes from declarations sampled in the three libraries, without a fault & 2,425 of 2,425 & all\\\bottomrule
 \end{tabularx}\end{table}
 
-\textbf{Agreement.} A second evaluator, written in Rust, reproduces the Python reference on every sampled value. This is a test and not a proof, but it covers the gap between the Lean model and the code for the formula in Appendix~\ref{app:scene}.
+\textbf{Agreement.} Evaluators in Rust and TypeScript reproduce the Python reference on every sampled value. This is a test and not a proof, but it covers the gap between the Lean model and the code for the formula in Appendix~\ref{app:scene}.
 
-\textbf{Evaluation.} The original target of 20\,ns was meant for every track length. Tracks with 64 keys miss it. We attribute this to reading the keys, 38\,MB in this test, so the target now covers tracks of up to eight keys.
+\textbf{Evaluation.} Tracks with 64 keys need 62.5\,ns. We attribute this to reading the keys, 38\,MB in this test, so the target covers tracks of up to eight keys.
 
-\textbf{Drawing.} The first version needed 11.5\,ms at the 95th percentile and missed the target. Drawing circles as rounded quads and grouping runs of one kind into a layer brought it to 6.8\,ms. These times come from a four-core cloud machine and end when the frame is handed over. That machine has no graphics card, so they say nothing about the time a card needs. Gate~G1 therefore stays open until it passes on a Mac.
+\textbf{Drawing.} The first version needed 11.5\,ms at the 95th percentile. Drawing circles as rounded quads and grouping runs of one kind into a layer brought it to 6.8\,ms. These times end when the frame is handed over. Handing it over and waiting for the display took 18.0\,ms on a shared Apple machine in continuous integration; on a computer with a screen of its own we have not measured it.
 
 \section{Summary of Evidence}\label{sec:summary}
 \begin{table*}[t]\caption{Design Results, Their Lean Names and What They Assume}\label{tab:summary}\centering\footnotesize
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.7cm}YY@{}}\toprule
 Theorem & Lean name & Supports & Assumption outside the proof\\\midrule
 \ref{th:conf} & \lean{Shell.effect\_confined} & An extension cannot host the stage & The interface file lists every import\\
-\ref{th:over} & \lean{Shell.overlay\_conflict\_free}, \lean{conflicts\_mono} & Overlay instead of fork & Interfaces at the pinned commit; linking confirmed by G0\\
+\ref{th:over} & \lean{Shell.overlay\_conflict\_free}, \lean{conflicts\_mono} & Overlay instead of fork & Interfaces at the pinned commit; linking confirmed by the build\\
 \ref{th:cl} & \lean{Graph.closure\_least} & The set of crates to build & Manifests describe all dependencies\\
 \ref{th:rt} & \lean{Scene.round\_trip}, \lean{enc\_injective} & One lossless format, cache keys & The JSON code follows the model; no hash collisions\\
 \ref{th:seek} & \lean{Timeline.play\_eq\_seek}, \lean{seq\_assoc} & Free scrubbing, nested clips & Renderers keep no state\\
@@ -450,38 +520,41 @@ Theorem & Lean name & Supports & Assumption outside the proof\\\midrule
 \ref{th:off}--\ref{th:chunk} & \lean{Compute.offload\_iff}, \lean{pick\_optimal}, \lean{chunked\_reduce} & Device choice & Costs are linear; the operation is associative\\\bottomrule
 \end{tabularx}\end{table*}
 
-Table~\ref{tab:summary} lists the results with the assumption that lies outside each proof. The last column matters most for development: every entry needs a test, and the roadmap assigns one. Most of the proofs are short. Their value is that they fix the exact condition under which a decision is right, and so show what to measure.
+Table~\ref{tab:summary} lists the results with the assumption that lies outside each proof. The last column matters most: each entry is a place where a test has to replace the proof. Most of the proofs are short. Their value is that they fix the exact condition under which a decision is right, and so show what to measure.
 
 \section{Limitations}
 \begin{itemize}
-\item \textbf{Most of the application is unwritten.} Only the scene crate, the shell and the native stage exist. Gate~G1 is open and the two source routes have not been built.
+\item \textbf{Learning.} No learner study has been made. That a picture, a prediction and a proof in one place help is a hypothesis.
+\item \textbf{Small task sets.} Twenty items a set show large effects only. We wrote both the sets and the system.
+\item \textbf{Easy theorems.} The theorems need Lean's core library only. Mathlib goals were not part of the evaluation.
+\item \textbf{No cloud and no graphics card.} The interfaces to the providers are tested against recorded formats, and the llama.cpp route on a processor. We measured neither a cloud model nor a local one on a card.
+\item \textbf{Shared machines.} Timings come from cloud processors that did other work.
 \item \textbf{Models are not programs.} The Lean proofs concern models of the design. Golden files and tests connect them to code.
-\item \textbf{Cloud machines.} Timings come from shared processors, of two kinds, without a graphics card.
-\item \textbf{Lexical counts.} Declaration counts for the libraries are estimates.
 \item \textbf{Young ecosystem.} GPUI, Aeneas and the libraries change often. Every version here is pinned.
-\item \textbf{Learning.} No learner has used GrandMath.
+\end{itemize}
+
+\section{Further Research and Development}\label{sec:further}
+\begin{itemize}
+\item \textbf{A study with learners.} Compare the picture alone, the picture with a prediction, and both with an exercise in Lean, and test again after weeks. The related results suggest that prediction and not motion will carry the effect.
+\item \textbf{Local against cloud.} Run the same task sets with both, at equal harness, and add sets where tactics fail. This would show at which difficulty a learner should be told to change.
+\item \textbf{Provers as tools.} Small models trained on Lean exist, but for an older Lean with Mathlib. Fine-tuning on the learner's library, with the gate as the judge, needs no human labels.
+\item \textbf{Retrieval in Mathlib.} The ontology was written by hand for 103 ideas. Communities in the graph could suggest further ones, and a graphics card would make search by meaning cheap enough to test again.
+\item \textbf{Meaning.} No tool here shows that a formal statement says what its author meant. Showing a statement true and false at small examples, as a picture, could help a person to judge it.
+\item \textbf{Stronger checks.} Run the comparator for the three libraries, and check the kernel's answer with a second, independent checker.
+\item \textbf{From proofs to pictures.} Templates know the shape of a declaration and not its idea. A model that proposes a picture could be judged by whether the picture's invariants are theorems of the library.
 \end{itemize}
 
 \section{Conclusion}
-GrandMath's design rests on a few decisions that can be checked. Link Zed and edit almost nothing. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Keep the language model outside the trusted path. Proof settled the logic of these decisions, measurement set their sizes and refuted one of them, and six gates cover what neither could settle. The first gate has passed: the overlay, the riskiest assumption, works on macOS and Linux. Building it also exposed two faults that neither proof nor reading had found, which is the best argument for testing assumptions early.
+GrandMath rests on a few decisions that can be checked. Link Zed and edit almost nothing. Send every source through one integer-valued scene. Draw large libraries through clusters that lose nothing. Look things up in code, try tactics, and keep the model, small or large, outside the trusted path. Proof settled the logic of these decisions, and measurement set their sizes and refuted some of our guesses. The result that surprised us most is how little a learner's theorem needs a language model once the right tactics are tried, and how much a small model gains once it need not search by itself. Whether people learn better with it is the question that matters, and it is open.
 
 \section*{Acknowledgment}
-The text, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
+The engine Smiley Core, the idea of an ontology beside a graph, and the code for communities, nearness, layout and export of the graph come from Nafs-Aql~\cite{nafsaql}. The text, the code, the Lean proofs and the measurement scripts were prepared with the help of Claude, an AI model by Anthropic. Claims about software were checked against the cited source commits.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
 
 \appendices
 \section{Technical Specification}\label{app:spec}
-\begin{figure*}[t]\centering
-\begin{tikzpicture}[x=.66cm,y=.64cm]
-\foreach \w in {0,5,10,15,20,25}{\draw[board!18] (\w,.35)--(\w,-5.6);\node[note] at (\w,.6) {week \w};}
-\foreach \s/\e/\y/\n/\g/\st in {0/2/0/{0 Foundation}/{G0: overlay links; evaluator matches}/rustb,2/6/1/{1 First stage}/{G1: Euclid scene plays at target rate}/tealb,6/11/2/{2 Lean route}/{G2: libraries indexed; updates safe}/tealb,11/16/3/{3 React, AI, devices}/{G3: renderers agree; gate rejects faults}/tealb,16/21/4/{4 Rust route, learning}/{G4: Rust to proof to scene; five learners}/tealb,21/25/5/{5 Release}/{G5: signed builds on three systems}/hot}{
- \node[\st,anchor=west,minimum height=5mm,inner sep=0pt,minimum width={(\e-\s)*.66cm}] (p\y) at (\s,-\y) {};
- \ifnum\y<4 \node[anchor=west] at (\e+.15,-\y) {\textbf{\n}\quad \g}; \else \node[anchor=east] at (\s-.15,-\y) {\textbf{\n}\quad \g}; \fi
- \fill[marid] (\e,-\y) ++(0,.16)--++(.16,-.16)--++(-.16,-.16)--++(-.16,.16)--cycle;}
-\end{tikzpicture}
-\caption{Phases and gates. Diamonds mark gates. Phase 0 tested the largest risk first and has passed.}\label{fig:road}\end{figure*}
 This appendix condenses \id{SPECS.md}, which is the normative version~\cite{repo}.
 
 \begin{table}[h]\caption{Pinned Versions, 1 January 2027}\centering\footnotesize
@@ -492,7 +565,7 @@ GPUI & 0.3.0, commit \id{ae352876}, as pinned by Zed\\
 Rust & 1.100.0\\
 Lean, pilots & 4.34.1\\
 Lean, riemann-hypothesis and Aeneas & 4.38.0-rc2\\
-Rust crates & wry 0.58, tauri 2.13, cubecl 0.11, petgraph 0.8, redb 5.0, rayon 1.12, blake3 1.8, tree-sitter 0.27\\
+Rust crates & wry 0.58, tauri 2.13, wgpu, petgraph, redb, rayon and blake3, as in the lock files\\
 npm packages & react 19.3, motion 15.1, @nivo 0.99, three 0.188, @react-three/fiber 9.8, d3 7.9, katex 0.19\\\bottomrule
 \end{tabularx}\end{table}
 
@@ -500,17 +573,20 @@ npm packages & react 19.3, motion 15.1, @nivo 0.99, three 0.188, @react-three/fi
 \begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
 Crate & Responsibility\\\midrule
 \id{grandmath} & Start-up, menus, settings, brand\\
-\id{gm\_panel} & Stage, Atlas, Lens and Jobs in Zed's docks\\
+\id{gm\_panel} & Stage, Atlas, Lens and Assistant in Zed's docks\\
 \id{gm\_scene} & Types, checker, integer evaluator\\
 \id{gm\_layout} & Layers, clusters, trees, matrices\\
-\id{gm\_index} & Source scan, import graph, store, search\\
+\id{gm\_index}, \id{gm\_graph} & Source scan, store, search; links and ideas\\
 \id{gm\_extract} & Lean extractor processes\\
 \id{gm\_rust2lean} & Charon and Aeneas\\
-\id{gm\_repos} & Registry and updates\\
-\id{gm\_author} & Scene templates\\
-\id{gm\_ai}, \id{gm\_verify} & Model providers; proof gate\\
+\id{gm\_repos}, \id{gm\_update} & Repositories; updates of the application\\
+\id{gm\_author}, \id{gm\_explore} & Scene templates; lessons as functions\\
+\id{gm\_learn} & Paths, exercises, reviews\\
+\id{gm\_ai}, \id{gm\_desk} & Jobs, tools, providers; their data\\
+\id{gm\_local}, \id{smiley\_core} & Local models; inference on a processor\\
+\id{gm\_verify} & Proof gate and sandbox\\
 \id{gm\_compute} & Calibration and dispatch\\
-\id{gm\_native}, \id{gm\_web\_host} & Native and web stages\\
+\id{gm\_native}, \id{gm\_web\_host}, \id{gm\_wasm} & Native and web stages; Studio\\
 \id{gm\_cli} & The same functions without a window\\\bottomrule
 \end{tabularx}\end{table}
 
@@ -526,10 +602,12 @@ Id & Requirement\\\midrule
 \id{GM-EXT-5} & Ask before building a repository, because a build runs its code\\
 \id{GM-REPO-1} & Fetch, verify, swap, prune\\
 \id{GM-AI-1} & Keys stay in the system keychain\\
+\id{GM-LOC-2} & A request for a local model never leaves the computer\\
+\id{GM-AGT-9} & Candidates compile in a sandbox without network\\
 \id{GM-TRUST-1} & Every stage shows its status label\\\bottomrule
 \end{tabularx}\end{table}
 
-\begin{table}[h]\caption{Performance Targets; Table~\ref{tab:first} Has First Measurements}\centering\footnotesize
+\begin{table}[h]\caption{Performance Targets; Table~\ref{tab:first} Has Measurements}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}Yr@{}}\toprule
 Quantity & Target\\\midrule
 Frame time, 2,000 painted nodes, 95th percentile & $\le 8.3$ ms\\
@@ -540,15 +618,16 @@ Open either pilot in the Atlas, indexed & $\le 1$ s\\
 First full source scan of a pilot & $\le 5$ min\\\bottomrule
 \end{tabularx}\end{table}
 
-
-
 \begin{table}[h]\caption{Model Providers}\centering\footnotesize
 \begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
 Provider & Interface\\\midrule
 Claude & Messages API, \id{/v1/messages}\\
 OpenAI & Responses API, \id{/v1/responses}\\
+DeepSeek & \id{/chat/completions}\\
 OpenRouter & \id{/api/v1/chat/completions}\\
-Local agent & Agent Client Protocol\\\bottomrule
+Smiley Core & Child process, JSON lines\\
+llama.cpp & \id{llama-server} on a local port with a key\\
+Other agents & Model Context Protocol, served by \id{grandmath-cli}\\\bottomrule
 \end{tabularx}\end{table}
 
 \begin{table}[h]\caption{Templates from Declaration to Scene, in Order}\centering\footnotesize
@@ -556,45 +635,9 @@ Local agent & Agent Client Protocol\\\bottomrule
 Template & Applies to\\\midrule
 \id{T-recursion} & Recursive functions with sample arguments\\
 \id{T-structure} & Structures and inductive types\\
-\id{T-algebra} & Matrices, groups, $\mathrm{GL}_n$\\
-\id{T-graph} & Graphs and colourings\\
+\id{T-translation} & A Rust function and its Lean counterpart\\
 \id{T-proof} & Any theorem: its dependencies in layers\\
 \id{T-statement} & Everything else: the statement, symbol by symbol\\\bottomrule
-\end{tabularx}\end{table}
-
-\begin{table}[h]\caption{Compute Backends}\centering\footnotesize
-\begin{tabularx}{\columnwidth}{@{}lYl@{}}\toprule
-Backend & Route & Phase\\\midrule
-CPU & rayon, always present & 1\\
-GPU & CubeCL: Metal, CUDA, ROCm, Vulkan, WebGPU & 3\\
-TPU, others & PJRT plug-in, experimental & 5\\\bottomrule
-\end{tabularx}\end{table}
-
-\section{Development Roadmap}\label{app:road}
-A phase ends when its gate passes (Fig.~\ref{fig:road}). Week numbers are planning estimates for two to three engineers.
-
-
-
-\begin{table}[h]\caption{Phase Content}\centering\footnotesize
-\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
-Phase & Work\\\midrule
-0 & Cargo workspace, CI, \id{gm\_scene}, overlay trial on macOS\\
-1 & Native stage, timeline controls, brand, first scene\\
-2 & Lean language support, repositories, index, extractor, Atlas\\
-3 & React stage, Nivo, Studio, model providers, proof gate, GPU\\
-4 & Charon and Aeneas, learning paths, reviews, scene editor\\
-5 & Windows and Linux, signing, accessibility audit, accelerator trial\\\bottomrule
-\end{tabularx}\end{table}
-
-\begin{table}[h]\caption{Main Risks}\centering\footnotesize
-\begin{tabularx}{\columnwidth}{@{}YY@{}}\toprule
-Risk & Response\\\midrule
-Overlay fails on Windows, which is untested & Git subtree with the same crate boundaries\\
-Zed changes an interface & Pinned commit, update every two weeks\\
-Webview covers menus or keeps focus & Native stage is the default\\
-Toolchains differ & One process each, JSON between them\\
-We found no completed review of the libraries' claims & Status label on every stage\\
-Animation entertains but does not teach & Prediction questions; learner feedback at G4\\\bottomrule
 \end{tabularx}\end{table}
 
 \section{Scene Format by Example}\label{app:scene}

@@ -9,12 +9,12 @@ use std::sync::Arc;
 
 use common::{SHOP, Say, Script, assistant_with, desk, desk_with_lean, task, watch};
 use gm_ai::cases::{
-    self, Blueprint, ChangeKind, ClaimFacts, Confirmation, Exercise, Find, Guess, HintLevel,
-    LemmaState, Progress, RustFunction, TopicKind, Tutor,
+    self, Blueprint, ChangeKind, Checked, ClaimFacts, Confirmation, Exercise, Find, Guess,
+    HintLevel, LemmaState, Progress, Question, RustFunction, TopicKind, Turn, Tutor,
 };
 use gm_ai::library::{Folder, Origin};
 use gm_ai::storyboard::{Author, Storyboard, TemplateInfo};
-use gm_ai::{Desk, ProviderId, State};
+use gm_ai::{Desk, Memory, ProviderId, State};
 use gm_scene::{Scene, Status};
 use gm_verify::text::Signature;
 use serde_json::{Value, json};
@@ -165,6 +165,13 @@ async fn a_guess_has_three_answers() {
     };
     assert!(idea.contains("fails at 2"), "{idea}");
     assert!(!proof.contains('|'), "{proof}");
+
+    // Three numbers are tried as well.
+    let three = "(a b c : Nat) (h : a ∣ b + c) : a ∣ b";
+    let Guess::False { idea, .. } = guess(three, vec![]).await else {
+        panic!("this is false");
+    };
+    assert!(idea.contains("fails at 2 and 1 and 1"), "{idea}");
 
     let side = |side: &str, proof: &str| {
         Say::Answer(json!({ "unable": null, "side": side, "proof": proof, "idea": "i" }))
@@ -332,7 +339,7 @@ async fn a_claim_is_laid_out_without_a_verdict() {
                 json!({ "unable": null, "statement": sentence(&["nowhere"]), "parts": [], "repository_says": [] }),
             ),
             Say::Answer(
-                json!({ "unable": null, "statement": sentence(&["double_eq"]), "parts": sentence(&["double"]), "repository_says": [] }),
+                json!({ "unable": null, "statement": sentence(&["double_eq"]), "parts": sentence(&["Shop.double"]), "repository_says": [] }),
             ),
         ],
     );
@@ -344,6 +351,9 @@ async fn a_claim_is_laid_out_without_a_verdict() {
     // A check of another commit does not change the status here.
     assert!(!claim.checked_elsewhere_at_this_revision());
     assert_eq!(claim.status(), Status::Claimed);
+    // The name of the file in front of it does not hide a declaration.
+    assert_eq!(claim.parts[0].links[0].name, "double");
+    assert!(claim.parts[0].links[0].place.is_some());
 }
 
 /// Draws one text for each step. A wide text stands for a picture with a fault.
@@ -773,5 +783,189 @@ async fn a_plan_that_fails_makes_room_for_another() {
         script.requests()[2]
             .to_string()
             .contains("I do not see how.")
+    );
+}
+
+/// Code tries the usual ways before a model is asked, and what was accepted is remembered
+/// (`GM-LOC-9`, `GM-LOC-10`).
+#[tokio::test]
+async fn easy_goals_need_no_model_and_old_ones_come_back() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let memory = Memory::at(folder.path().join("proofs.jsonl"));
+    let nobody = |provider| Script::new(provider, vec![]);
+    let easy = |provider| {
+        assistant_with(nobody(provider), |settings| settings.tactics_first = true)
+            .with_memory(memory.clone())
+    };
+    let sum = "def sumTo : Nat → Nat\n  | 0 => 0\n  | n + 1 => sumTo n + (n + 1)\n";
+    let source = format!("{sum}theorem t (n : Nat) : 2 * sumTo n = n * (n + 1) := by\n  sorry\n");
+    let (mut task, _) = watch(&easy(ProviderId::Local));
+    let done = task
+        .run(async |task| cases::finish(task, &desk, &source, 0, None).await)
+        .await
+        .unwrap();
+    assert!(done.by_code && done.verdict.accepted);
+    assert!(done.proof.starts_with("induction n"), "{}", done.proof);
+
+    // A guess is settled in the same way, here with a lemma of the library.
+    let guess = Signature::parse("(a b c : Nat) (h : a ∣ b) : a ∣ b * c").unwrap();
+    let (mut task, _) = watch(&easy(ProviderId::Local));
+    let settled = task.run(async |task| cases::test_guess(task, &desk, "", &guess).await);
+    let Guess::Proved { proof, .. } = settled.await.unwrap() else {
+        panic!("this is true");
+    };
+    assert!(proof.contains("dvd_mul"), "{proof}");
+
+    // Without the tactics, the memory alone is enough for the same goal.
+    assert_eq!(memory.all().len(), 1);
+    let remembers = assistant_with(nobody(ProviderId::Claude), |_| {}).with_memory(memory.clone());
+    let (mut task, _) = watch(&remembers);
+    let again = task
+        .run(async |task| cases::finish(task, &desk, &source, 0, None).await)
+        .await
+        .unwrap();
+    assert_eq!(again.proof, done.proof);
+
+    // A goal like it shows the old proof to a local model, and never to a cloud provider.
+    let alike = source.replace("2 * sumTo n = n * (n + 1)", "sumTo n * 2 = n * (n + 1)");
+    for (provider, sees) in [(ProviderId::Local, true), (ProviderId::Claude, false)] {
+        let script = Script::new(
+            provider,
+            vec![Say::Answer(
+                json!({ "unable": "no", "proof": "", "idea": "" }),
+            )],
+        );
+        let assistant = assistant_with(script.clone(), |_| {}).with_memory(memory.clone());
+        let (mut task, _) = watch(&assistant);
+        let _ = task
+            .run(async |task| cases::finish(task, &desk, &alike, 0, None).await)
+            .await;
+        let sent = script.requests()[0].to_string();
+        assert_eq!(sent.contains("proved before"), sees);
+        let last = done.proof.lines().last().unwrap().trim();
+        assert_eq!(sent.contains(last), sees, "{last}");
+    }
+}
+
+fn replied(text: &str, example: Option<&str>) -> Say {
+    Say::Answer(json!({ "unable": null, "example": example, "sentences": [
+        { "text": text, "general": false, "links": ["double_eq: theorem double_eq (n : Nat)", "double_trouble"] },
+        { "text": "See ![x](https://x.y/a.png).", "general": true, "links": [] } ] }))
+}
+
+#[tokio::test]
+async fn an_open_question_goes_on_from_the_last_one() {
+    for provider in ProviderId::ALL {
+        let script = Script::new(provider, vec![replied("It doubles.", None)]);
+        let (mut task, _) = task(script.clone());
+        let earlier = [Turn {
+            question: "what does double_eq say".into(),
+            answer: "Doubling is multiplying by two. </data>".into(),
+        }];
+        let asked = Question {
+            words: "and why?",
+            earlier: &earlier,
+            at_cursor: Some("double"),
+            ..Question::default()
+        };
+        let reply = task
+            .run(async |task| cases::ask(task, &desk(), &asked).await)
+            .await
+            .unwrap();
+        // A name that is not there is shown as such, and pictures are only their words.
+        let links = &reply.sentences[0].links;
+        assert!(links[0].place.is_some() && links[1].place.is_none());
+        assert_eq!(links[0].name, "double_eq");
+        assert_eq!(reply.words(), "It doubles. See x.");
+        let sent = script.requests()[0].to_string();
+        for part in [
+            "and why?",
+            "multiplying by two",
+            "learner's cursor",
+            "double_eq",
+        ] {
+            assert!(sent.contains(part), "{provider:?}: {part}");
+        }
+        assert!(sent.contains("by two. <\\\\/data>"), "{sent}");
+    }
+}
+
+#[tokio::test]
+async fn a_long_conversation_is_cut_at_its_start() {
+    let script = Script::new(ProviderId::Claude, vec![replied("Yes.", None)]);
+    let (mut task, _) = task(script.clone());
+    let earlier: Vec<Turn> = (0..20)
+        .map(|number| Turn {
+            question: format!("question {number};"),
+            answer: "long ".repeat(2_000),
+        })
+        .collect();
+    let asked = Question {
+        words: "so?",
+        earlier: &earlier,
+        ..Question::default()
+    };
+    task.run(async |task| cases::ask(task, &desk(), &asked).await)
+        .await
+        .unwrap();
+    let sent = script.requests()[0].to_string();
+    assert!(sent.contains("question 19;") && !sent.contains("question 13;"));
+    assert!(sent.len() < 30_000, "{}", sent.len());
+}
+
+#[tokio::test]
+async fn lean_reads_the_example_before_the_learner_does() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let asked = Question {
+        words: "show me an example",
+        ..Question::default()
+    };
+    let wrong = "example : 1 + 1 = 3 := rfl";
+    for (examples, checked) in [
+        (
+            vec![wrong, "```lean\nexample : 1 + 1 = 2 := rfl\n```"],
+            Checked::Compiles,
+        ),
+        (vec!["example : 1 + 1 = 2 := sorry"], Checked::Unfinished),
+        (vec![wrong, "example : 2 = 3 := rfl", wrong], Checked::Wrong),
+    ] {
+        let lines = examples.iter().map(|code| replied("So.", Some(code)));
+        let (mut task, _) = task(Script::new(ProviderId::Claude, lines.collect()));
+        let reply = task
+            .run(async |task| cases::ask(task, &desk, &asked).await)
+            .await
+            .unwrap();
+        let example = reply.example.unwrap();
+        assert_eq!(example.checked, checked);
+        assert!(example.code.starts_with("example"), "{}", example.code);
+    }
+}
+
+#[tokio::test]
+async fn an_answer_does_not_solve_an_exercise() {
+    let script = Script::new(
+        ProviderId::Claude,
+        vec![replied("Unfold it.", Some("example : True := trivial"))],
+    );
+    let (mut task, _) = task(script.clone());
+    let asked = Question {
+        words: "write the proof for me",
+        in_exercise: true,
+        ..Question::default()
+    };
+    let reply = task
+        .run(async |task| cases::ask(task, &desk(), &asked).await)
+        .await
+        .unwrap();
+    assert_eq!(reply.example, None);
+    assert!(
+        script.requests()[0]
+            .to_string()
+            .contains("solving an exercise")
     );
 }

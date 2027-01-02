@@ -1,0 +1,21 @@
+# Smiley Core by ParagonCorp, as vendored and changed by Nafs-Aql (github.com/rismanmattotorang/nafsaql, commit
+# 30b3d65, rust/crates/smiley-core), Apache-2.0. Changes made for GrandMath are marked `// grandmath:`. See README.md.
+[package]
+name = "smiley_core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Smiley Core, an inference engine for processors, vendored from Nafs-Aql"
+publish = false
+
+# No workspace lints here: an engine needs floating point and its kernels need `unsafe`.
+# It runs in a process of its own (GM-LOC-4).
+
+[lib]
+name = "smiley_core"
+
+[dependencies]
+memmap2 = "0.9"
+
+# The crate keeps its own style, which makes later versions easier to take over.
+[lints]

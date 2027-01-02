@@ -1,0 +1,660 @@
+[
+ {
+  "set": "tuned",
+  "id": "q1",
+  "question": "multiplying two natural numbers in the other order",
+  "answers": [
+   "Nat.mul_comm"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q2",
+  "question": "regroup a sum of three natural numbers",
+  "answers": [
+   "Nat.add_assoc"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q3",
+  "question": "adding zero on the right changes nothing",
+  "answers": [
+   "Nat.add_zero"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q4",
+  "question": "multiplying by one on the right",
+  "answers": [
+   "Nat.mul_one"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q5",
+  "question": "a times zero",
+  "answers": [
+   "Nat.mul_zero"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q6",
+  "question": "anything to the power zero is one",
+  "answers": [
+   "Nat.pow_zero"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q7",
+  "question": "power of a product",
+  "answers": [
+   "Nat.mul_pow"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q8",
+  "question": "power with a sum in the exponent",
+  "answers": [
+   "Nat.pow_add"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q9",
+  "question": "zero is less than the successor of any number",
+  "answers": [
+   "Nat.succ_pos",
+   "Nat.zero_lt_succ"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q10",
+  "question": "the remainder of a number divided by itself is zero",
+  "answers": [
+   "Nat.mod_self"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q11",
+  "question": "dividing zero by something gives zero",
+  "answers": [
+   "Nat.zero_div"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q12",
+  "question": "every number divides zero",
+  "answers": [
+   "Nat.dvd_zero"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q13",
+  "question": "one divides every number",
+  "answers": [
+   "Nat.one_dvd"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q14",
+  "question": "divisibility is transitive",
+  "answers": [
+   "Nat.dvd_trans"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q15",
+  "question": "a divisor of a positive number is at most that number",
+  "answers": [
+   "Nat.le_of_dvd"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q16",
+  "question": "the gcd divides the left number",
+  "answers": [
+   "Nat.gcd_dvd_left"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q17",
+  "question": "gcd of a number with itself",
+  "answers": [
+   "Nat.gcd_self"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q18",
+  "question": "gcd with zero on the right",
+  "answers": [
+   "Nat.gcd_zero_right"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q19",
+  "question": "least common multiple in the other order",
+  "answers": [
+   "Nat.lcm_comm"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q20",
+  "question": "adding the same number on the right keeps less or equal",
+  "answers": [
+   "Nat.add_le_add_right"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q21",
+  "question": "if sums with the same left term are equal then the right terms are equal",
+  "answers": [
+   "Nat.add_left_cancel"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q22",
+  "question": "taking the remainder twice is the same as once",
+  "answers": [
+   "Nat.mod_mod"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q23",
+  "question": "remainder of a sum from the remainders",
+  "answers": [
+   "Nat.add_mod"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q24",
+  "question": "remainder of a product from the remainders",
+  "answers": [
+   "Nat.mul_mod"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q25",
+  "question": "length of two lists joined together",
+  "answers": [
+   "List.length_append"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q26",
+  "question": "reversing a list twice gives the list back",
+  "answers": [
+   "List.reverse_reverse"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q27",
+  "question": "appending lists is associative",
+  "answers": [
+   "List.append_assoc"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q28",
+  "question": "length of a list after mapping a function",
+  "answers": [
+   "List.length_map"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q29",
+  "question": "reversing two appended lists",
+  "answers": [
+   "List.reverse_append"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q30",
+  "question": "x is in the append of two lists exactly when it is in one of them",
+  "answers": [
+   "List.mem_append"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q31",
+  "question": "adding integers in the other order",
+  "answers": [
+   "Int.add_comm"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q32",
+  "question": "an integer plus its negative is zero",
+  "answers": [
+   "Int.add_right_neg"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q33",
+  "question": "the negative of a negative integer",
+  "answers": [
+   "Int.neg_neg"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q34",
+  "question": "not both is the same as one being false",
+  "answers": [
+   "Decidable.not_and_iff_not_or_not",
+   "Classical.not_and_iff_not_or_not",
+   "Decidable.not_and_iff_or_not"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q35",
+  "question": "neither holds exactly when both are false",
+  "answers": [
+   "not_or"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q36",
+  "question": "conjunction in the other order",
+  "answers": [
+   "and_comm",
+   "And.comm"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q37",
+  "question": "a number is either zero or positive",
+  "answers": [
+   "Nat.eq_zero_or_pos"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q38",
+  "question": "for two numbers one is at most the other",
+  "answers": [
+   "Nat.le_total"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q39",
+  "question": "the larger of two numbers is at least the left one",
+  "answers": [
+   "Nat.le_max_left"
+  ]
+ },
+ {
+  "set": "tuned",
+  "id": "q40",
+  "question": "the smaller of two numbers is at most the right one",
+  "answers": [
+   "Nat.min_le_right"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h1",
+  "question": "a number minus itself",
+  "answers": [
+   "Nat.sub_self"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h2",
+  "question": "zero to the power of a successor",
+  "answers": [
+   "Nat.zero_pow"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h3",
+  "question": "the minimum of two natural numbers in either order",
+  "answers": [
+   "Nat.min_comm"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h4",
+  "question": "dividing by one changes nothing",
+  "answers": [
+   "Nat.div_one"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h5",
+  "question": "product of two positive numbers is positive",
+  "answers": [
+   "Nat.mul_pos",
+   "Nat.pos_mul_pos"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h6",
+  "question": "if k divides both m and n it divides their sum",
+  "answers": [
+   "Nat.dvd_add"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h7",
+  "question": "a number divides its product with another on the right",
+  "answers": [
+   "Nat.dvd_mul_right"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h8",
+  "question": "regrouping an intersection of three integers' product",
+  "answers": [
+   "Int.mul_assoc"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h9",
+  "question": "subtracting an integer from itself",
+  "answers": [
+   "Int.sub_self"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h10",
+  "question": "length of a reversed list",
+  "answers": [
+   "List.length_reverse"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h11",
+  "question": "mapping over two joined lists",
+  "answers": [
+   "List.map_append"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h12",
+  "question": "x is in the reversed list exactly when it is in the list",
+  "answers": [
+   "List.mem_reverse"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h13",
+  "question": "an empty list joined with another",
+  "answers": [
+   "List.nil_append"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h14",
+  "question": "mapping two functions one after the other over a list",
+  "answers": [
+   "List.map_map"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h15",
+  "question": "less than is transitive for natural numbers",
+  "answers": [
+   "Nat.lt_trans"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h16",
+  "question": "no number is less than itself",
+  "answers": [
+   "Nat.lt_irrefl"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h17",
+  "question": "successor is injective",
+  "answers": [
+   "Nat.succ.inj",
+   "Nat.succ_inj",
+   "Nat.succ_injective"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h18",
+  "question": "the remainder is at most the number itself",
+  "answers": [
+   "Nat.mod_le"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h19",
+  "question": "disjunction in the other order",
+  "answers": [
+   "or_comm",
+   "Or.comm"
+  ]
+ },
+ {
+  "set": "held out once",
+  "id": "h20",
+  "question": "a number is even or odd by its remainder by two",
+  "answers": [
+   "Nat.mod_two_eq_zero_or_one"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h1",
+  "question": "every integer divides zero",
+  "answers": [
+   "Int.dvd_zero"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h2",
+  "question": "negating a difference swaps its terms",
+  "answers": [
+   "Int.neg_sub"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h3",
+  "question": "absolute value of a product of integers",
+  "answers": [
+   "Int.natAbs_mul"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h4",
+  "question": "subtracting a sum is subtracting one after the other",
+  "answers": [
+   "Nat.sub_add_eq",
+   "Nat.sub_sub"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h5",
+  "question": "a quotient is at most the number divided",
+  "answers": [
+   "Nat.div_le_self"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h6",
+  "question": "multiplying and then dividing by the same positive number",
+  "answers": [
+   "Nat.mul_div_cancel",
+   "Nat.mul_div_cancel_left"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h7",
+  "question": "the first list is a prefix of the two lists appended",
+  "answers": [
+   "List.prefix_append"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h8",
+  "question": "filtering two appended lists",
+  "answers": [
+   "List.filter_append"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h9",
+  "question": "length of the filtered list is at most the length of the list",
+  "answers": [
+   "List.length_filter_le"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h10",
+  "question": "zero is the only number at most zero",
+  "answers": [
+   "Nat.le_zero",
+   "Nat.le_zero_eq",
+   "Nat.eq_zero_of_le_zero",
+   "Nat.le_zero_iff"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h11",
+  "question": "maximum of a number with itself",
+  "answers": [
+   "Nat.max_self"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h12",
+  "question": "regroup three maxima",
+  "answers": [
+   "Nat.max_assoc"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h13",
+  "question": "one to any power is one",
+  "answers": [
+   "Nat.one_pow"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h14",
+  "question": "a power of a power multiplies the exponents",
+  "answers": [
+   "Nat.pow_mul",
+   "Nat.pow_mul'"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h15",
+  "question": "lcm with zero",
+  "answers": [
+   "Nat.lcm_zero_right",
+   "Nat.lcm_zero_left"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h16",
+  "question": "m divides the least common multiple of m and n",
+  "answers": [
+   "Nat.dvd_lcm_left"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h17",
+  "question": "coprime is symmetric",
+  "answers": [
+   "Nat.Coprime.symm",
+   "Nat.coprime_comm"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h18",
+  "question": "double negation of a decidable statement",
+  "answers": [
+   "Decidable.not_not",
+   "Decidable.not_not_iff"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h19",
+  "question": "equality is transitive",
+  "answers": [
+   "Eq.trans"
+  ]
+ },
+ {
+  "set": "held out",
+  "id": "h20",
+  "question": "composing with the identity function",
+  "answers": [
+   "Function.comp_id",
+   "Function.id_comp"
+  ]
+ }
+]

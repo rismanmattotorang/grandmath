@@ -23,8 +23,8 @@ use crate::library::{LibraryView, Wish};
 use crate::reach::{self, Label};
 use crate::study::Subject;
 use crate::{
-    AddRepository, Assistant, AttachFolder, Catalog, LESSONS, MapView, Opening, Stage, ToggleAtlas,
-    declaration,
+    AddRepository, Assistant, AttachFolder, Catalog, GraphView, LESSONS, MapView, Opening, Stage,
+    ToggleAtlas, declaration,
 };
 
 const CONTEXT: &str = "GrandMathAtlas";
@@ -184,6 +184,13 @@ impl Atlas {
                 self.workspace
                     .update(cx, |workspace, cx| {
                         MapView::open(workspace, shelf, window, cx);
+                    })
+                    .ok();
+            }
+            Wish::Graph(about) => {
+                self.workspace
+                    .update(cx, |workspace, cx| {
+                        GraphView::open(workspace, shelf, about.clone(), window, cx);
                     })
                     .ok();
             }

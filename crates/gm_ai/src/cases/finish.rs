@@ -5,9 +5,10 @@ use gm_verify::{Report, Severity, Verdict, VerifyError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{lean, unable};
+use super::{by_code, lean, unable};
 use crate::desk::{Checker, Desk};
-use crate::library::Declaration;
+use crate::library::{Declaration, hints};
+use crate::memory::Remembered;
 use crate::shown::{data, plain};
 use crate::{Brief, Ending, Judgement, Task, Tools};
 
@@ -44,7 +45,7 @@ struct Candidate {
 }
 
 const FIND: &str = "\
-Find declarations in the open library that answer the learner's question. Search several times with different words: the name Lean would give it, the mathematical term, and the symbols. Read the statements before you choose.
+Find declarations in the open library that answer the learner's question. A first search was made for you. If one of its results says what was asked, answer with it at once. Otherwise search again with other words: the name Lean would give it, the mathematical term, and the symbols. Read the statements before you choose.
 Name only declarations that a tool result showed you. If nothing fits, say so in `unable`.";
 
 /// Finds declarations for a question or a goal (A2).
@@ -54,17 +55,23 @@ pub async fn find(
     request: &Find<'_>,
 ) -> Result<Vec<FoundLemma>, Ending> {
     let mut question = data("the learner's question", request.words);
+    let mut near = desk.library.search(request.words, NEAR);
     let mut place = None;
     if let Some((source, number)) = request.goal {
         let hole = nth_hole(source, number)?;
         if let Some(lean) = &desk.lean {
-            question += &data(
-                "the goal it should help with",
-                &goals(lean.as_ref(), source, &hole).await?,
-            );
+            let goal = goals(lean.as_ref(), source, &hole).await?;
+            question += &data("the goal it should help with", &goal);
+            near.truncate(NEAR / 2);
+            for found in desk.library.for_goal(&goal, NEAR) {
+                if !near.iter().any(|known| known.name == found.name) {
+                    near.push(found);
+                }
+            }
             place = Some((lean.clone(), source, hole));
         }
     }
+    question += &looked_up(&near);
     let brief = Brief {
         instructions: FIND.into(),
         question,
@@ -107,6 +114,8 @@ pub struct Finished {
     pub file: String,
     /// The idea in one or two sentences.
     pub idea: String,
+    /// Whether code found it, and no model was asked.
+    pub by_code: bool,
     pub verdict: Verdict,
 }
 
@@ -120,9 +129,59 @@ struct FinishAnswer {
     idea: String,
 }
 
+fn remember(task: &mut Task, goal: &str, proof: &str) {
+    if let Some(Err(error)) = task.memory().map(|memory| memory.remember(goal, proof)) {
+        // The proof is there all the same.
+        task.note(format!("It could not be remembered: {error}"));
+    }
+}
+
+/// Proofs of goals like this one. Only for a model on this computer: they come from other
+/// work of the learner, which was never agreed to be sent anywhere.
+fn remembered(task: &Task, known: &[Remembered]) -> String {
+    if !task.is_local() || known.is_empty() {
+        return String::new();
+    }
+    let all: Vec<String> = known
+        .iter()
+        .map(|known| format!("{}\nproof:\n{}", known.goal, known.proof))
+        .collect();
+    data(
+        "goals like this one that were proved before",
+        &all.join("\n\n"),
+    )
+}
+
+/// How many declarations code looks up before a model is asked (`GM-LOC-11`).
+pub(super) const NEAR: usize = 10;
+
+/// What a search found, one declaration to a line, for a model that reads slowly.
+pub(super) fn looked_up(found: &[Declaration]) -> String {
+    /// Longer statements are there to be read with the tools.
+    const LONGEST: usize = 240;
+    if found.is_empty() {
+        return String::new();
+    }
+    let lines: Vec<String> = found
+        .iter()
+        .map(|found| {
+            let statement: Vec<&str> = found.statement.split_whitespace().collect();
+            let statement: String = statement.join(" ").chars().take(LONGEST).collect();
+            format!("{}: {statement}", found.name)
+        })
+        .collect();
+    data("looked up for you in the library", &lines.join("\n"))
+}
+
 const FINISH: &str = "\
 Write the proof that is missing at one `sorry`. Your answer replaces that word and nothing else. You cannot change the statement, the definitions or the imports.
-Try short proofs first. Use `try_proof` to see the errors and open goals, and the library tools to find lemmas. Prefer steps a learner can follow to one opaque command when both work.
+Try short proofs first. Use `try_proof` to see the errors and open goals. Some lemmas that may help are looked up for you already; use the library tools to find others. Prefer steps a learner can follow to one opaque command when both work.
+This is Lean 4 without Mathlib, unless the file imports it. Names start with a capital in front of the dot and are small after it, as in `Nat.add_comm`. Useful forms:
+- take a hypothesis apart: `obtain ⟨k, hk⟩ := h`, and give a witness: `exact ⟨k + 1, by omega⟩`
+- cases: `cases h with | inl h1 => … | inr h2 => …`, and `by_cases h : p`
+- induction: `induction n with | zero => simp [f] | succ n ih => simp only [f, ih]; omega`
+- `omega` settles linear arithmetic over `Nat` and `Int` with `+`, `-`, `≤`, `=`, `∣` and `%` by numbers, and no product of variables
+- `simp [f]` unfolds `f`, `rw [h]` rewrites with an equation, `exact e` gives a term, `calc` writes a chain
 These are not accepted: `sorry`, `admit`, `apply?` and other searching commands, `native_decide`, new axioms, and code that changes how Lean works.
 If the goal looks false, say so in `unable` with the reason.";
 
@@ -134,9 +193,62 @@ pub async fn finish(
     number: usize,
     wish: Option<&str>,
 ) -> Result<Finished, Ending> {
+    // Who asks for a certain kind of proof does not want whatever a tactic finds.
+    finish_with(task, desk, source, number, wish, wish.is_none()).await
+}
+
+/// As [`finish`], where `any` says that a proof found by code is as good as another.
+pub(super) async fn finish_with(
+    task: &mut Task,
+    desk: &Desk,
+    source: &str,
+    number: usize,
+    wish: Option<&str>,
+    any: bool,
+) -> Result<Finished, Ending> {
     let lean = lean(desk)?;
     let hole = nth_hole(source, number)?;
     let goal = goals(lean.as_ref(), source, &hole).await?;
+    let near = desk.library.for_goal(&goal, NEAR);
+    let known = task
+        .memory()
+        .map(|memory| memory.like(&goal, 2))
+        .unwrap_or_default();
+    if let Some(same) = known.first().filter(|known| known.goal == goal)
+        && any
+    {
+        // The definitions may have changed since, so the gate decides again.
+        let file = hole.fill(source, &same.proof);
+        let again = judge(lean.as_ref(), source, &file, |verdict| Finished {
+            proof: same.proof.clone(),
+            file: file.clone(),
+            idea: "You have proved this before, and the same proof still holds.".into(),
+            by_code: true,
+            verdict,
+        });
+        if let Judgement::Accept(found) = again.await? {
+            return Ok(found);
+        }
+    }
+    if any && task.settings().tactics_first {
+        task.note("Trying the usual tactics first.");
+        if let Some(proof) = by_code::proof(lean.as_ref(), source, &hole, &goal, &near).await {
+            let file = hole.fill(source, &proof);
+            let found = judge(lean.as_ref(), source, &file, |verdict| Finished {
+                proof: proof.clone(),
+                file: file.clone(),
+                idea: "Lean's own tactics settle it. Ask for an explanation to see why it holds."
+                    .into(),
+                by_code: true,
+                verdict,
+            })
+            .await?;
+            if let Judgement::Accept(found) = found {
+                remember(task, &goal, &proof);
+                return Ok(found);
+            }
+        }
+    }
     let place = if in_tactics(source, &hole) {
         "inside a tactic block"
     } else {
@@ -145,10 +257,11 @@ pub async fn finish(
     let brief = Brief {
         instructions: FINISH.into(),
         question: format!(
-            "Prove what is missing at the `sorry` on line {} of this file. It stands {place}.\n{}{}{}",
+            "Prove what is missing at the `sorry` on line {} of this file. It stands {place}.\n{}{}{}{}",
             hole.line,
             data("the file", source),
             data("the goal there", &goal),
+            looked_up(&near) + &remembered(task, &known),
             wish.map(|wish| data("the learner's wish", wish))
                 .unwrap_or_default()
         ),
@@ -156,19 +269,31 @@ pub async fn finish(
     let tools = Tools::reading(desk)
         .with_lean(desk)
         .with_hole(desk, source, &hole);
-    task.converse(brief, &tools, async |answer: FinishAnswer, _| {
+    task.converse(brief, &tools, async |answer: FinishAnswer, task| {
         if let Some(end) = unable(&answer.unable) {
             return Ok(end);
         }
         let proof = fitted(source, &hole, &answer.proof);
         let file = hole.fill(source, &proof);
-        judge(lean.as_ref(), source, &file, |verdict| Finished {
+        let judged = judge(lean.as_ref(), source, &file, |verdict| Finished {
             proof: proof.clone(),
             file: file.clone(),
             idea: plain(&answer.idea),
+            by_code: false,
             verdict,
         })
-        .await
+        .await?;
+        Ok(match judged {
+            Judgement::Accept(found) => {
+                remember(task, &goal, &proof);
+                Judgement::Accept(found)
+            }
+            Judgement::SendBack { class, feedback } => {
+                let hints = hints(desk.library.as_ref(), &feedback);
+                Judgement::back(class, feedback + &hints)
+            }
+            other => other,
+        })
     })
     .await
 }
@@ -255,7 +380,7 @@ pub async fn goals(lean: &dyn Checker, source: &str, hole: &Hole) -> Result<Stri
 
 /// Whether a `sorry` stands where tactics are expected. It does unless the last of `by`,
 /// `:=`, `=>` and the like before it starts a term.
-fn in_tactics(source: &str, hole: &Hole) -> bool {
+pub(super) fn in_tactics(source: &str, hole: &Hole) -> bool {
     let code = gm_verify::text::code_only(&source[..hole.span.start]);
     let code = code.trim_end();
     if code.ends_with(":=")

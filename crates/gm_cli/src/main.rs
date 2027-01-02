@@ -4,6 +4,7 @@ mod ai;
 mod author;
 mod explore;
 mod index;
+mod local;
 mod repo;
 mod rust;
 mod scene;
@@ -21,12 +22,13 @@ struct Group {
     run: fn(&[&str], &mut dyn Write) -> Result<(), Failure>,
 }
 
-const GROUPS: [Group; 8] = [
+const GROUPS: [Group; 9] = [
     scene::GROUP,
     repo::GROUP,
     index::GROUP,
     author::GROUP,
     explore::GROUP,
+    local::GROUP,
     rust::GROUP,
     Group {
         name: "ai",
@@ -81,11 +83,25 @@ impl fmt::Display for Failure {
 }
 
 fn usage() -> String {
-    let groups: Vec<&str> = GROUPS.iter().map(|group| group.usage).collect();
+    let groups: Vec<&str> = GROUPS
+        .iter()
+        .map(|group| group.usage)
+        .filter(|usage| !usage.is_empty())
+        .collect();
     format!("Usage:\n{}", groups.join("\n"))
 }
 
 fn main() -> ExitCode {
+    // GrandMath starts this program again to run a local model.
+    if let Some(served) = gm_local::serve(std::env::args_os().skip(1)) {
+        return match served {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("the local model ended: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let arguments: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())

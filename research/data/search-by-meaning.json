@@ -1,0 +1,10 @@
+{
+ "questions": 40,
+ "graph, right answer in the first 5": 31,
+ "graph, right answer in the first 10": 32,
+ "meaning, right answer in the first 5": 33,
+ "both, right answer in the first 5": 34,
+ "both, right answer in the first 10": 35,
+ "seconds for each question": 19.9,
+ "note": "On 4 cores that did other work at the same time."
+}

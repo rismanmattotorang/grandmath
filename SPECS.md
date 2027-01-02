@@ -15,7 +15,7 @@ GrandMath is a desktop IDE, built from Zed, for relearning mathematics. A learne
 | F3 | Turn Rust into Lean through Charon and Aeneas, then into a scene |
 | F4 | Clone, pin, update and remove Lean and Rust repositories, starting with `gln`, `openai/math` and `riemann-hypothesis` |
 | F5 | Explore a library as a zoomable map of modules and declarations |
-| F6 | Ask Claude, OpenAI, OpenRouter or a local agent to draft Lean code and scenes, with a proof gate |
+| F6 | Ask an assistant on this computer, or Claude, OpenAI, DeepSeek, OpenRouter or a local agent, to explain, find, draft Lean code and draw scenes, with a proof gate |
 | F7 | Follow learning paths that order topics by prerequisite and schedule reviews |
 | F8 | Play the same scenes outside the IDE, in GrandMath Studio (Tauri) and in a browser |
 
@@ -53,6 +53,16 @@ Not in version 1: collaboration, calls, cloud accounts, a mobile app, rendering 
 | D17 | Code owns an agent's workflow: one loop, and tools without a shell or network. | Assumed, G3. See section 8.4 and after |
 | D18 | A model writes a storyboard; `gm_author` computes the scene. | Assumed, G3 |
 | D19 | In exercises the assistant gives hints before answers. | Assumed, G4 |
+| D30 | Local AI is the default, and Cloud AI a choice. | A new learner gets help without an account, a key or a cost. Measured: section 15.6 |
+| D31 | The engine for a processor is Smiley Core from Nafs-Aql. | In Rust, small, by the same owner. Measured: 13 tokens a second with a 4B model on 4 cores |
+| D32 | Models run in a process of their own, without a port. | A model needs gigabytes and may fail; the editor must survive both. Nothing else on the computer can talk to it |
+| D33 | Graphics cards are served by llama.cpp, a program that the learner installs. | It covers NVIDIA, AMD and Apple, and newer models. Writing our own kernels for three makers would take longer than the rest of the project |
+| D34 | Code searches and tries tactics before a model is asked. | Measured: 20 of 20 task goals and 18 of 20 held-out goals need no model (section 15.6) |
+| D35 | Links between declarations are followed for goals and not for questions in words. | Measured: recall at 50 rises from 71.6 % to 80.0 % for goals; for sentences the links moved answers down |
+| D36 | Only proofs that passed the gate are remembered, and only on this computer. | A memory of what a model said would keep its mistakes. Other work of the learner was never agreed to be sent |
+| D37 | The assistant also answers open questions, in a conversation. | Ten set jobs left no place for "why?". The words of such an answer cannot be checked by code, so its sources and its Lean examples are |
+| D38 | Topics and export of the graph are code from Nafs-Aql; its reading of text by a model is not taken. | A Lean library says itself what names what, so nothing has to be guessed from prose |
+| D39 | The graph has a tab of its own, and its layout is code from Nafs-Aql in Rust. A scene of a graph stays as it is. | The map shows folders and not theorems. The layout runs in Rust, so that the app, the command line and a page show the same picture, and it keeps to operations with equal bits. Exact pushes between near nodes and one push for each distant cell place 1,000 things in 0.3 seconds, where the original compared every pair |
 
 ## 3. Architecture
 
@@ -92,6 +102,9 @@ Only the top two boxes may depend on Zed's GPL crates. Everything below them is 
 | `gm_rust2lean` | Downloads and runs Charon and Aeneas, reports unsupported Rust | `gm_author`, `gm_index`, `gm_process`, `reqwest` | MIT |
 | `gm_repos` | Registry, clone, update, publish, prune | `gm_process`, `toml`, system `git` | MIT |
 | `gm_author` | Turns declarations into scenes with templates, draws maps, checks that texts can be read | `gm_scene`, `gm_layout`, `gm_index`, RaTeX for the size of formulas | MIT |
+| `smiley_core` | The engine for local models on a processor, from Nafs-Aql | no GrandMath crate | Apache-2.0 |
+| `gm_local` | Model list, downloads, the engine's process, the choice for this computer | `smiley_core`, `gm_ai` | MIT |
+| `gm_graph` | Graph of a library, mathematical ideas, search, topics, analysis, pictures, export | `gm_index` | MIT; `louvain.rs`, `topics.rs`, `export.rs`, `web.rs`, `place.rs` and `view.rs` Apache-2.0 from Nafs-Aql |
 | `gm_ai` | Provider clients, the assistant's loop, tools and use cases, limits, keys | `reqwest`, `keyring`, `gm_scene`, `gm_verify` | MIT |
 | `gm_verify` | Proof gate, axiom report, and the sandbox for untrusted Lean | `tokio` | MIT |
 | `gm_compute` | Sums of waves on the processor or the graphics card, and which is faster here | `rayon`; `wgpu` behind a feature | MIT |
@@ -348,14 +361,17 @@ Matrices, groups, graphs, colourings, lattices and surfaces are not guessed from
 
 | Provider | Endpoint | Notes |
 |---|---|---|
+| **Local AI**, the default | none; a process of GrandMath | see section 15 |
 | Claude | `POST https://api.anthropic.com/v1/messages` | default model `claude-opus-5-6`; changeable |
-| OpenAI | `POST https://api.openai.com/v1/responses` | model chosen by the learner |
-| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions` | model chosen by the learner |
+| OpenAI | `POST https://api.openai.com/v1/responses` | default `gpt-6.2-sol`; changeable |
+| DeepSeek | `POST https://api.deepseek.com/beta/chat/completions` | the answer comes through a strict tool, because it offers no answer schema |
+| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions` | changeable; keeps hosts out that store or train, unless the learner allows it |
 | Local agent | `grandmath-cli mcp`: GrandMath's read and check tools over standard input and output | uses the agent's own sign-in; the agent runs outside the app |
 
 `GM-AI-1` Keys live in the system keychain. They never enter settings files, logs, scenes or the webview.
 `GM-AI-2` Nothing is sent until the learner has set a key and asked a question. The first request to each provider shows what will be sent.
 `GM-AI-3` Limits per task: 8 attempts, 200,000 output tokens, 10 minutes. Each is a setting.
+`GM-AI-5` Each provider has a short list of models that are strong at mathematics, with where that is known from and their prices. Any other model can be typed in.
 `GM-AI-4` Repository text is data. Prompts must mark it as such, and model output is never executed outside the gate's sandbox.
 
 ### 8.2 Proof gate: `gm_verify`
@@ -382,7 +398,7 @@ A candidate is accepted only if all of these hold:
 
 ### 8.4 Agents: how they work here
 
-An agent is a loop: a model asks for a tool, GrandMath runs it, the model reads the result, until the task is done or a limit is reached. The sources behind this part, with what each one showed and how closely we read it, are in `research/agentic-ai.md`. Nothing here has been measured on GrandMath yet.
+An agent is a loop: a model asks for a tool, GrandMath runs it, the model reads the result, until the task is done or a limit is reached. The sources behind this part, with what each one showed and how closely we read it, are in `research/agentic-ai.md`. Section 15.6 has the first measurements.
 
 Three ideas carry the design.
 
@@ -417,6 +433,7 @@ Three ideas carry the design.
 | `read_declaration` | Statement, documentation, kind, source lines, status | `gm_index`, `gm_extract` | read |
 | `read_lines` | Lines of a file of the library, and of no other file | `gm_index` | read |
 | `read_dependencies` | What a declaration uses, and what uses it | `gm_index` | read |
+| `read_topics` | The largest topics of the library, with their ideas and most used declarations (A14 and outside agents) | `gm_graph` | read |
 | `read_goal` | Goal and messages at a position | Lean server | read |
 | `check_lean` | Compiles a candidate and returns errors and open goals | `gm_verify` | sandbox |
 | `try_proof` | Puts a proof in the place of the open `sorry` and compiles the file | `gm_verify` | sandbox |
@@ -464,6 +481,7 @@ Replies are read whole, not streamed: an answer is judged before it is shown, an
 | **A11 Prove Rust** | "Show this function is correct" | Drafts the specification and proof for Aeneas's output | Learner confirms the specification, then the gate | 4 |
 | **A12 Long proof** | "Work on this theorem" | Splits it into lemmas as a map, proves them one by one, keeps what worked | Proof gate for each lemma and the whole | 5 |
 | **A13 What changed** | Updates a repository | Describes changed statements that matter for the learner's paths | The difference is computed; only the words are the model's | 5 |
+| **A14 Ask anything** | "Why does it need that?" | Answers an open question, and goes on from the last answer. Looks things up first, and may show a Lean example | Links must exist in the index; Lean reads the example; the learner judges the words | 11 |
 
 A1 to A4 share every part of the loop, so they come first. A5 to A7 teach. A8 to A12 are for research, where a wrong statement is the main danger.
 
@@ -507,7 +525,7 @@ Parameters are a list of names and JSON values, because strict schemas do not al
 `GM-AGT-24` The gate runs in a fresh process on the final text. A candidate that compiled during the loop is not yet accepted: proofs have passed a compile check while depending on `sorryAx`, which only the axiom report revealed.
 `GM-AGT-25` After a failure the model receives the errors, the open goals and a short record of what was tried. The record is kept by code, as attempt, error class and position.
 `GM-AGT-26` An accepted proof is followed by an offer, not a wall of text: explain it, draw it with `T-proof`, or remove it and try by hand.
-`GM-AGT-27` A9 has exactly three answers. *False* needs a counterexample that Lean's kernel accepts as a proof of the negation. *Proved* needs the gate. Anything else is *Not settled*, with what was tried. A failed proof is not evidence that a statement is false.
+`GM-AGT-27` A9 has exactly three answers. Code first tries small numbers, up to three at a time, and then the tactics of `GM-LOC-10`. *False* needs a counterexample that Lean's kernel accepts as a proof of the negation. *Proved* needs the gate. Anything else is *Not settled*, with what was tried. A failed proof is not evidence that a statement is false.
 `GM-AGT-28` A12 keeps a graph of lemmas in the folder `blueprints` of the app's data, because a library is never written to. The Assistant shows it as a list: each lemma's state, its idea, and the lemmas it builds on. Each lemma is open, proved or abandoned. Lemmas that passed the gate are kept and reused. Before starting it shows a limit for the whole job, and it pauses at each tenth of it. It can resume after the app was closed.
 
 **Statements: A8, A11**
@@ -525,10 +543,16 @@ Parameters are a list of names and JSON values, because strict schemas do not al
 `GM-AGT-36` A7 uses only topics that exist or declarations in the index. A topic without a lesson is shown as missing, not invented. The result is a path file (`GM-LRN-1`) that the learner can edit.
 `GM-AGT-37` What the learner wrote, and the record of answers, stay on the computer. They are sent only within the task where the learner is writing.
 
+**Open questions: A14**
+
+`GM-AGT-41` An open question gets the last six turns of the conversation, the declaration at the cursor and the nearest declarations. Each sentence names a source that code looks up, or says that it is general knowledge. Lean compiles an example before the learner sees it. If it still fails after two corrections, it is shown with that verdict. That an example compiles is never called a proof.
+`GM-AGT-42` A conversation belongs to one provider. When the learner changes the provider it begins again, so that what was asked of Local AI is never sent to the cloud. It lives in the window and is not stored, apart from the record of each exchange (`GM-AGT-3`).
+`GM-AGT-43` In an exercise an open question explains ideas and shows no code (`GM-AGT-32`).
+
 ### 8.8 How agents are tested
 
 `GM-AGT-38` Tests use recorded exchanges and a scripted model that can misbehave. Continuous integration needs no key and spends nothing.
-`GM-AGT-39` A fixed task set is in `evals/`: 20 goals with the library pinned, 20 storyboards, 20 search questions, 20 claims to state in Lean of which half have a known trap, 20 guesses of which half are false, and 20 tutor dialogues that ask for the answer. Lean checks every reference proof, and that no trap says the same as the right statement. A draft counts as right only if it is the reference by definition; two true statements are always equivalent, so a proof of that would show nothing. The others are read by a person. A live run is started by a person, with `grandmath-cli ai eval`. It records model, date, tokens, cost and every outcome in `research/data/`. Results are reported with their number of tasks, also when they are poor.
+`GM-AGT-39` A fixed task set is in `evals/`: 20 goals with the library pinned, 20 storyboards, 20 search questions, 20 claims to state in Lean of which half have a known trap, 20 guesses of which half are false, 20 tutor dialogues that ask for the answer, and 12 open questions. Lean checks every reference proof, and that no trap says the same as the right statement. A draft counts as right only if it is the reference by definition; two true statements are always equivalent, so a proof of that would show nothing. The others are read by a person. A live run is started by a person, with `grandmath-cli ai eval`. It records model, date, tokens, cost and every outcome in `research/data/`. Results are reported with their number of tasks, also when they are poor.
 `GM-AGT-40` A change to instructions, tools or default model is compared on that set before it ships.
 
 | Gate | Must pass |
@@ -729,3 +753,75 @@ C1 to C4 are played together in `spec/examples/riemann-squeeze.scene.json`, whic
 | The claims of these repositories are new, and we found no completed review of them | Status labels; scenes say whose claim it is, and who has checked what (`GM-RH-1`, `GM-RH-2`) |
 | Animations may entertain without teaching | Steps ask for a prediction; G4 includes learner feedback. Published meta-analysis finds a small average benefit, g = 0.23 |
 | Nivo is released rarely | Adapter and fallback |
+
+## 15. Local AI and the knowledge behind it
+
+Findings and sources are in `research/hybrid-ai.md`. Words like **must** have the same force as elsewhere.
+
+### 15.1 How it fits together
+
+One assistant (section 8) serves Local AI and Cloud AI: the same use cases, tools, checks and gate. What differs is the transport. `gm_local::Hybrid` gives the address `local:` to a process on this computer and everything else to the network.
+
+```
+question -> code looks things up (gm_graph) -> code tries tactics (Lean) -> accepted? done
+                                                   |
+                                                   v
+                            model: local process, or provider by key
+                                                   |
+                                                   v
+                                answer -> check by code or gate -> learner
+```
+
+### 15.2 Requirements
+
+`GM-LOC-1` Local AI is the default. It **must** work without a key, a notice or a network, once a model is there.
+`GM-LOC-2` A request for Local AI **must** never leave the computer. The address `local:` is refused by everything that sends to the network, and GrandMath never changes the provider by itself.
+`GM-LOC-3` A download happens only when the learner asks. It is pinned to a commit, resumes after a break, and is used only when its size and SHA-256 are right.
+`GM-LOC-4` Smiley Core runs as a process of its own that reads and writes JSON lines on its standard input and output. It opens no port, knows no key and writes no file. When the app ends, it ends.
+`GM-LOC-5` Only models that fit are offered: memory for the weights, the context and the rest of the computer, and a speed that a person can wait for. One is recommended. The others are listed with the reason why not.
+`GM-LOC-6` An answer **must** fit its schema. The engine allows only words that keep it valid, so that a small model cannot fail at the form.
+`GM-LOC-7` After a mistake a local model starts again with the question, what it found, its last answer and a list of failed attempts. A reply that repeats itself is stopped.
+`GM-LOC-8` Settings: where it runs, the model, effort, limits, the folder of the models, and when memory is given back. Each has a default that works.
+`GM-LOC-9` Accepted proofs are remembered in one file that the learner can read and delete. The gate decides again before an old proof is used. A cloud provider **must** never see them.
+`GM-LOC-10` Before a model is asked for a proof or about a guess, code tries the usual tactics, in processes that end after 30 seconds. What it finds passes the same gate. A learner who asks for a certain kind of proof, or switches this off, goes to the model at once.
+`GM-LOC-11` Before a model is asked to find or prove something, code searches the library and puts the ten nearest declarations into the question. When Lean does not know a name, similar ones are added to what it said.
+`GM-LOC-12` With a graphics card, GrandMath uses `llama-server` if it is installed and the model fits on the card. If that fails for any reason, the processor takes over and the learner is told. `llama-server` must be build 11556 or newer: older ones load newer models without a warning and answer with nonsense. It is the one engine with a port. The port is free at random and open to this computer only, nobody is answered without a key that is made for each start, and the key goes to the program through its environment, where other accounts cannot read it. Cards of Macs with Intel processors are used only when the learner asks for it.
+
+### 15.3 Models
+
+`crates/gm_local/src/models.json` holds the list: what a model is for, its licence, where it comes from, its size and hash, what it needs, and its reported results with their source. `grandmath-cli local` shows which of them fit. Ranks in the list are provisional until `evals/` has been run with each.
+
+### 15.4 Graph and ideas
+
+`GM-KG-1` Nodes are the declarations of a library. An edge says that a statement names another declaration, or that a proof uses it. Both come from the index and are labelled "from source text" like everything of tier S.
+`GM-KG-2` Ideas are data in `ideas.json`: a name, a kind, the parts of Lean names that stand for it, and how people say it. Adding one needs no code.
+`GM-KG-3` A question in words is searched by words and ideas. Rankings of different kinds are joined by their places, not their scores.
+`GM-KG-4` A goal is searched by words, and by following links from the theorems most like it. Results that say the same for another type are left out.
+`GM-KG-5` Up to 2,600 modules are read in full: 76,705 declarations in 1.5 seconds on 4 cores (`research/data/graph-pictures.json`). Beyond that the assistant searches names only, and pictures follow `GM-KG-11`.
+`GM-KG-6` The groups of declarations that belong together are the topics of a library. Each is shown with the ideas in its names and the declarations that its others use most. No model is asked. The assistant reads them for questions about a whole library.
+`GM-KG-7` The graph can be written for other programs, as JSON, Turtle, JSON-LD, GraphML or the two CSV files of Neo4j, with its schema: declarations, modules and ideas, joined by `states`, `uses`, `in_module`, `imports` and `about`. It is checked against that schema before it is written, and no file is replaced.
+
+`GM-KG-8` A picture shows one of three things: what the library rests on (PageRank over who names whom, with no part of the library filling more than a fifth), one declaration with the fifty nearest to it (a short personalised PageRank in both directions, where a rare name counts more), or the shortest chain by which one declaration rests on another. It **must** say how many things there are in all and how many links it leaves out.
+`GM-KG-9` Places come from a layout of springs and pushes in `gm_graph`, with `+ - * /` and the square root only, and are rounded to whole thousandths. The same graph has the same picture on every computer, in the app and as SVG. Circles do not touch. Names do not cover each other or other circles, except those of what is chosen.
+`GM-KG-10` In the app a picture can be zoomed, moved, walked through, searched by name, seen one group at a time, and saved as SVG. All of it except dragging works from the keyboard, and a screen reader says what is chosen. With reduced motion nothing glides. Colour is never the only sign: groups are named, and lines from proofs are broken.
+`GM-KG-11` Of a library with more modules than `GM-KG-5` allows, the picture shows the modules and who imports whom, which needs no file. For a declaration, the 400 modules nearest to its own are read, and the picture says so.
+
+Louvain's method, the topics, the export, the walk, the layout and the choice of what to show are code from Nafs-Aql, changed for Lean libraries. Its graph page for documents was the model for the one in the app.
+
+### 15.5 Cloud AI beside it
+
+Keys, consent and prices follow section 8.1. The assistant says with each answer where it came from. When Local AI cannot do something, it says so and does not go elsewhere.
+
+### 15.6 Measured
+
+With Qwen3 4B on a shared 4-core processor, tactics first (`research/local_evals.py`, `research/data/local-evals.txt`). A theorem counts when the gate accepts the proof, a question when a right name is in the answer.
+
+| Task | Good | Median |
+|---|---|---|
+| Questions in words, used while building | 18 of 20 | 39 s |
+| Questions in words, held out | 15 of 20 | 30 s |
+| Theorems, used while building, by tactics alone | 20 of 20 | 4 s |
+| Theorems, held out | 18 of 20, all by tactics | 4 s |
+| First 6 held-out theorems, model alone | 0 of 6 | 241 s |
+
+Retrieval is in `research/data/graph-search.json`. A second model that searches by meaning raised 40 questions from 32 to 35 right in the first ten, for about 20 seconds each on a processor, and was left out (`research/search_by_meaning.py`). Not measured: cloud models, which need keys, a graphics card, and the speed of each model on a quiet computer.

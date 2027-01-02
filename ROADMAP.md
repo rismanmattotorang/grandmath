@@ -87,6 +87,51 @@ Root first: the repositories and the index feed everything else here.
 - [x] The final sweep
 - [ ] **Gate G5**: signed builds install on three systems. Unsigned ones do, in CI
 
+## Hybrid AI
+
+Phases 6 to 10 follow `research/hybrid-ai-brief.md` and section 15 of the specification. They build on the assistant of phase 3.
+
+## Phase 6: the local engine
+
+- [x] Smiley Core from Nafs-Aql in the workspace, with its licence and notice
+- [x] Answers that must fit a schema, tool calls, a limit on thinking
+- [x] A process of its own, without a port
+- [x] The model list, pinned and hashed, and which of them fit this computer
+- [x] Downloads that resume and are checked
+- [ ] **Gate G6**: a question is answered with the network switched off
+
+## Phase 7: hybrid providers and settings
+
+- [x] Local AI is the default; DeepSeek beside Claude, OpenAI and OpenRouter
+- [x] Short lists of models that are strong at mathematics
+- [x] `grandmath-cli ai` and `local` cover every setting
+- [x] One settings area in the app, with download, test and removal
+- [x] **Gate G7**: a window check goes from a fresh start to an answer, for Local (`check_local.py`, with a real model) and for Cloud with a recorded model (`check_assistant.py`)
+
+## Phase 8: knowledge
+
+- [x] The graph of a library and the list of ideas
+- [x] Search for questions and for goals, measured on held-out questions
+- [x] Memory of accepted proofs
+- [x] Topics, export, analysis and pictures of the graph, with code from Nafs-Aql
+- [x] Search by meaning with a small embedding model: tried, and left out (`research/search_by_meaning.py`)
+- [x] **Gate G8**: `research/data/graph-search.json` shows the gain, and the assistant uses it
+
+## Phase 9: the local agent
+
+- [x] Looking up before asking, tactics before models, hints for unknown names
+- [x] A fresh exchange after a mistake
+- [x] Theorems and questions of both task sets with the default model (`research/data/local-evals.txt`)
+- [ ] Guesses, storyboards, statements and hints with the default model; the last two need a person who reads them
+- [ ] Local against Cloud on the same tasks. Needs the owner's keys
+- [ ] **Gate G9** and the sweep
+
+## Phase 10: graphics cards
+
+- [x] `llama-server` as a second engine, with the card's memory and the program's version checked
+- [x] Fall back to the processor, and say so
+- [ ] **Gate G10**: the same tasks with and without a card. Needs a computer with a graphics card
+
 ## After the last phase
 
-New screenshots, the film, the README, the website and the paper are made from the finished app.
+Phase 11. New screenshots, the film, the README, the website and the paper are made from the finished app.

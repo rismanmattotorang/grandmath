@@ -13,7 +13,7 @@ const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 /// Answers until the input ends.
 pub fn serve(desk: &Desk, input: impl BufRead, mut output: impl Write) -> io::Result<()> {
-    let tools = Tools::reading(desk).with_lean(desk);
+    let tools = Tools::reading(desk).with_topics(desk).with_lean(desk);
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {

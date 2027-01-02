@@ -1,0 +1,4 @@
+{"effort":"medium","grandmath":"0.1.0","limits":{"attempts":12,"minutes":30,"output_tokens":40000,"requests":60},"model":"qwen3.5-4b","provider":"local","startedAtUnix":1798835822,"tacticsFirst":true,"toolchain":"leanprover/lean4:v4.34.1"}
+{"id":"add-comm","kind":"search","outcome":{"detail":"Nat.add_comm","good":true,"outcome":"first"},"seconds":109,"used":{"cache_read":0,"cache_write":0,"cost_micros":0,"input":1420,"output":225}}
+{"id":"mul-assoc","kind":"search","outcome":{"detail":"Nat.mul_assoc","good":true,"outcome":"first"},"seconds":152,"used":{"cache_read":2754,"cache_write":0,"cost_micros":0,"input":495,"output":430}}
+{"id":"left-distrib","kind":"search","outcome":{"detail":"Nat.left_distrib, Nat.right_distrib","good":true,"outcome":"first"},"seconds":153,"used":{"cache_read":1041,"cache_write":0,"cost_micros":0,"input":496,"output":432}}

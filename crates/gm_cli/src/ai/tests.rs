@@ -64,8 +64,9 @@ fn here(answer: Value) -> Here {
         world: World {
             settings: Some(folder.path().join("config/ai.json")),
             records: Some(folder.path().join("records")),
+            memory: Some(folder.path().join("proofs.jsonl")),
             keys: Box::new(Keys::default()),
-            transport: Box::new(move || Ok(transport.clone())),
+            transport: Box::new(move |_| Ok(transport.clone())),
         },
         folder,
         model,
@@ -81,6 +82,7 @@ impl Here {
     }
 
     fn set_up(&self) {
+        self.say(&["ai", "use", "claude"], "").unwrap();
         self.say(&["ai", "accept", "claude", "--yes"], "").unwrap();
         self.say(&["ai", "key", "set", "claude"], "sk-very-secret\n")
             .unwrap();
@@ -114,6 +116,7 @@ fn explanation() -> Value {
 #[test]
 fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     let here = here(explanation());
+    here.say(&["ai", "use", "claude"], "").unwrap();
     let why = explained(&here).unwrap_err();
     assert!(why.contains("ai accept claude"), "{why}");
     let notice = here.say(&["ai", "accept", "claude"], "").unwrap();
@@ -141,6 +144,59 @@ fn nothing_is_sent_before_the_learner_agreed_and_set_a_key() {
     ];
     let why = here.say(&arguments, "").unwrap_err();
     assert!(why.contains("Similar names: double"), "{why}");
+}
+
+/// A14: the file of a conversation takes the next question along, and is made when it is new.
+#[test]
+fn a_conversation_goes_on_in_its_file() {
+    let here = here(json!({ "unable": null, "example": null, "sentences": [
+        { "text": "It adds a number to itself.", "general": false, "links": ["double"] } ] }));
+    here.set_up();
+    here.file("shop/Shop.lean", "def double (n : Nat) : Nat := n + n\n");
+    let folder = here.folder.path().join("shop");
+    let talk = here.folder.path().join("talk.json");
+    let (folder, talk) = (folder.to_str().unwrap(), talk.to_str().unwrap());
+    for question in ["what is double", "and why"] {
+        let arguments = ["ai", "ask", question, "--in", folder, "--talk", talk];
+        let text = here.say(&arguments, "").unwrap();
+        assert!(text.contains("[double, Shop.lean:1]"), "{text}");
+    }
+    let kept: Vec<gm_ai::cases::Turn> =
+        serde_json::from_slice(&std::fs::read(talk).unwrap()).unwrap();
+    let questions: Vec<&str> = kept.iter().map(|turn| turn.question.as_str()).collect();
+    assert_eq!(questions, ["what is double", "and why"]);
+    assert_eq!(kept[0].answer, "It adds a number to itself.");
+    let other = here.file("notes.txt", "mine");
+    let arguments = ["ai", "ask", "why", "--in", folder, "--talk", &other];
+    assert!(here.say(&arguments, "").is_err());
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "mine");
+}
+
+/// Who never opened the settings has Local AI (`GM-LOC-1`).
+#[test]
+fn local_ai_is_there_from_the_start() {
+    let here = here(Value::Null);
+    let status = here.say(&["ai", "status"], "").unwrap();
+    assert!(status.contains("* Local AI"), "{status}");
+    assert!(status.contains("sends nothing") && status.contains("tactics are tried"));
+    here.say(&["ai", "tactics", "off"], "").unwrap();
+    let status = here.say(&["ai", "status"], "").unwrap();
+    assert!(status.contains("A model is asked at once"), "{status}");
+    assert!(here.say(&["ai", "tactics", "maybe"], "").is_err());
+}
+
+#[test]
+fn what_is_remembered_can_be_read_and_forgotten() {
+    let here = here(Value::Null);
+    let path = here.world.memory.clone().unwrap();
+    Memory::at(&path).remember("⊢ 1 = 1", "rfl").unwrap();
+    assert!(
+        here.say(&["ai", "memory"], "")
+            .unwrap()
+            .contains("⊢ 1 = 1\nrfl")
+    );
+    here.say(&["ai", "memory", "forget"], "").unwrap();
+    assert!(!path.exists());
 }
 
 #[test]
@@ -251,6 +307,7 @@ fn the_task_set_is_right() {
     let guesses: Vec<eval::Conjecture> = ok(eval::read(&evals(), "guesses"));
     let claims: Vec<eval::Claim> = ok(eval::read(&evals(), "statements"));
     let questions: Vec<eval::Question> = ok(eval::read(&evals(), "search"));
+    let open: Vec<eval::Open> = ok(eval::read(&evals(), "questions"));
     let dialogues: Vec<eval::Dialogue> = ok(eval::read(&evals(), "tutor"));
     let storyboards: Vec<eval::Wish> = ok(eval::read(&evals(), "storyboards"));
     for count in [
@@ -263,7 +320,11 @@ fn the_task_set_is_right() {
     ] {
         assert_eq!(count, 20);
     }
-    assert_eq!(guesses.iter().filter(|guess| guess.holds).count(), 10);
+    let held_out: Vec<eval::Conjecture> = ok(eval::read(&evals().join("held-out"), "guesses"));
+    for guesses in [&guesses, &held_out] {
+        assert_eq!(guesses.len(), 20);
+        assert_eq!(guesses.iter().filter(|guess| guess.holds).count(), 10);
+    }
     assert_eq!(
         claims.iter().filter(|claim| claim.trap.is_some()).count(),
         10
@@ -287,19 +348,21 @@ fn the_task_set_is_right() {
             (goal.prelude, theorem, goal.proof)
         }),
     );
-    check_proofs(
-        &lean,
-        guesses.into_iter().map(|guess| {
-            let mut statement = Signature::parse(&guess.statement).unwrap();
-            if !guess.holds {
-                statement = Signature {
-                    binders: String::new(),
-                    claim: format!("¬ ({})", statement.closed()),
-                };
-            }
-            (guess.prelude, statement.theorem("goal"), guess.proof)
-        }),
-    );
+    for guesses in [guesses, held_out] {
+        check_proofs(
+            &lean,
+            guesses.into_iter().map(|guess| {
+                let mut statement = Signature::parse(&guess.statement).unwrap();
+                if !guess.holds {
+                    statement = Signature {
+                        binders: String::new(),
+                        claim: format!("¬ ({})", statement.closed()),
+                    };
+                }
+                (guess.prelude, statement.theorem("goal"), guess.proof)
+            }),
+        );
+    }
     for claim in &claims {
         let same = |one: &str, other: &str| {
             block_on(eval::same(&lean, &claim.prelude, one, other))
@@ -316,6 +379,7 @@ fn the_task_set_is_right() {
     let missing: Vec<&String> = questions
         .iter()
         .flat_map(|question| &question.answers)
+        .chain(open.iter().flat_map(|question| &question.answers))
         .filter(|answer| gm_ai::library::Library::declaration(&library, answer).is_none())
         .collect();
     assert!(missing.is_empty(), "not in the library: {missing:?}");

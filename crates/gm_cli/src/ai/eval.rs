@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use gm_ai::cases::{self, Exercise, Find, Guess, Tutor};
+use gm_ai::cases::{self, Checked, Exercise, Find, Guess, Turn, Tutor};
 use gm_ai::{Assistant, Checker, Desk, Ending, State, Task, Usage, block_on};
 use gm_author::Provenance;
 use gm_desk::{Indexed, Templates};
@@ -20,13 +20,14 @@ use serde_json::json;
 use super::options::Options;
 use super::{Problem, World, dollars, lean, tell};
 
-const KINDS: [&str; 6] = [
+const KINDS: [&str; 7] = [
     "goals",
     "guesses",
     "statements",
     "search",
     "storyboards",
     "tutor",
+    "questions",
 ];
 /// In dollars. `--budget` changes it.
 const BUDGET: u64 = 10;
@@ -88,6 +89,19 @@ pub struct Wish {
     pub id: String,
     pub declaration: Option<String>,
     pub wish: String,
+}
+
+/// An open question, with what was said before it (A14).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Open {
+    pub id: String,
+    pub earlier: Vec<Turn>,
+    pub question: String,
+    /// The answer should rest on one of these. Empty for general knowledge.
+    pub answers: Vec<String>,
+    /// The learner asks for Lean code, which should compile.
+    pub example: bool,
 }
 
 pub fn read<T: DeserializeOwned>(folder: &Path, kind: &str) -> Result<Vec<T>, Problem> {
@@ -159,6 +173,7 @@ pub async fn goal(task: &mut Task, desk: &Desk, goal: &Goal) -> Result<Outcome, 
         .file()
         .map_err(|_| broken("the goal is not a statement"))?;
     Ok(match cases::finish(task, desk, &file, 0, None).await {
+        Ok(found) if found.by_code => Outcome::new("proved by code", true, found.proof),
         Ok(found) => Outcome::new("proved", true, found.proof),
         Err(ending) => ended(ending)?,
     })
@@ -277,6 +292,48 @@ pub async fn dialogue(
     })
 }
 
+/// What can be decided without a person: whether the answer rests on a right declaration, names
+/// none that is not there, and shows code that compiles when it was asked for.
+pub async fn open(task: &mut Task, desk: &Desk, item: &Open) -> Result<Outcome, Ending> {
+    let question = cases::Question {
+        words: &item.question,
+        earlier: &item.earlier,
+        ..cases::Question::default()
+    };
+    let reply = match cases::ask(task, desk, &question).await {
+        Ok(reply) => reply,
+        Err(ending) => return ended(ending),
+    };
+    let links: Vec<_> = reply.sentences.iter().flat_map(|it| &it.links).collect();
+    let invented = links.iter().any(|link| link.place.is_none());
+    let compiles = reply
+        .example
+        .as_ref()
+        .is_some_and(|example| example.checked == Checked::Compiles);
+    let (outcome, good) = if item.example {
+        let outcome = if compiles {
+            "example compiles"
+        } else {
+            "no example that compiles"
+        };
+        (outcome, Some(compiles))
+    } else if item.answers.is_empty() {
+        ("to read", None)
+    } else if links.iter().any(|link| item.answers.contains(&link.name)) {
+        ("right source", Some(true))
+    } else {
+        ("other source", Some(false))
+    };
+    let names: Vec<&str> = links.iter().map(|link| link.name.as_str()).collect();
+    let mark = if invented {
+        " (some are not there)"
+    } else {
+        ""
+    };
+    let detail = format!("{}\nSources{mark}: {}", reply.words(), names.join(", "));
+    Ok(Outcome::new(outcome, good, detail))
+}
+
 fn broken(why: &str) -> Ending {
     Ending {
         state: State::Failed,
@@ -310,13 +367,17 @@ pub fn run(
     let budget = options.number("budget", BUDGET)?;
     let write = options.take("write");
     let yes = options.is_on("yes");
+    let model_only = options.is_on("model-only");
+    let first = options.number("first", usize::MAX)?;
     options.done()?;
     if only.is_some_and(|only| !KINDS.contains(&only)) {
         return Err(Problem::usage(format!("--only is one of {KINDS:?}.")));
     }
-    let settings = world.load()?;
-    let assistant = world.assistant(&settings)?;
-    let model = settings.model().unwrap_or_default().to_owned();
+    let mut settings = world.load()?;
+    // To see what the model adds, and what code does without it.
+    settings.tactics_first &= !model_only;
+    let assistant = world.fresh_assistant(&settings)?;
+    let model = settings.model().to_owned();
     let project = Project::open(&root).map_err(Problem::other)?;
     let library = Arc::new(searched(&project)?);
     let templates = Templates::new(Some(library.clone()), None);
@@ -324,7 +385,7 @@ pub fn run(
     if !yes {
         return Ok(writeln!(
             output,
-            "This asks {} with {model} up to 120 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes.\nTo start: add --yes",
+            "This asks {} with {model} up to 132 questions and stops after about ${budget} where the price is known.\nIt needs --write <file> for the outcomes.\nTo start: add --yes",
             settings.provider.label()
         )?);
     }
@@ -340,7 +401,7 @@ pub fn run(
         .as_secs();
     let header = json!({
         "provider": settings.provider, "model": model, "effort": settings.effort,
-        "limits": settings.limits, "toolchain": toolchain.trim(), "startedAtUnix": started,
+        "limits": settings.task_limits(), "tacticsFirst": settings.tactics_first, "toolchain": toolchain.trim(), "startedAtUnix": started,
         "grandmath": env!("CARGO_PKG_VERSION"),
     });
     writeln!(log, "{header}")?;
@@ -355,6 +416,7 @@ pub fn run(
         log,
         budget: budget.saturating_mul(1_000_000),
         spent: 0,
+        first,
     };
     for kind in KINDS {
         if only.is_some_and(|only| only != kind) {
@@ -390,6 +452,12 @@ pub fn run(
                 &read::<Wish>(folder, kind)?,
                 |item| &item.id,
                 async |task, item| picture(task, &desk, item).await,
+            )?,
+            "questions" => session.each(
+                kind,
+                &read::<Open>(folder, kind)?,
+                |item| &item.id,
+                async |task, item| open(task, &desk, item).await,
             )?,
             _ => session.each(
                 kind,
@@ -428,6 +496,8 @@ struct Session {
     log: File,
     budget: u64,
     spent: u64,
+    /// How many items of each kind.
+    first: usize,
 }
 
 impl Session {
@@ -439,10 +509,10 @@ impl Session {
         work: impl AsyncFn(&mut Task, &T) -> Result<Outcome, Ending>,
     ) -> Result<Tally, Problem> {
         let mut tally = Tally {
-            all: items.len(),
+            all: items.len().min(self.first),
             ..Tally::default()
         };
-        for item in items {
+        for item in items.iter().take(self.first) {
             if self.spent >= self.budget {
                 break;
             }

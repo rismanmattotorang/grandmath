@@ -193,26 +193,36 @@ pub fn declaration_at(text: &str, line: u32) -> Option<Found> {
 
 /// The text of the declaration that starts at `line`, as [`scan`] reported it.
 pub fn excerpt(text: &str, line: u32) -> Option<Excerpt> {
+    excerpts(text, &[line]).pop().flatten()
+}
+
+/// The texts of several declarations of one file, which is scanned once for all.
+pub(crate) fn excerpts(text: &str, lines: &[u32]) -> Vec<Option<Excerpt>> {
     let scanned = scan(text);
-    let found = scanned
-        .declarations
-        .iter()
-        .find(|found| found.line == line)?;
-    let mut reader = Reader::new(text);
-    reader.at = found.start;
-    let command = reader.next_command()?;
-    let statement_end = reader.end_of_statement();
-    reader.at = command.keyword;
-    reader.skip_line();
-    let end = reader
-        .next_command_start()
-        .unwrap_or(text.len())
-        .max(statement_end);
-    Some(Excerpt {
-        doc: found.doc.clone().map(|doc| text[doc].trim().to_owned()),
-        statement: text[command.keyword..statement_end].trim_end().to_owned(),
-        source: text[found.start..end].trim_end().to_owned(),
-    })
+    let one = |line: u32| {
+        // In the order of the file, and the first of those on one line.
+        let all = &scanned.declarations;
+        let found = all.get(all.partition_point(|found| found.line < line))?;
+        if found.line != line {
+            return None;
+        }
+        let mut reader = Reader::new(text);
+        reader.at = found.start;
+        let command = reader.next_command()?;
+        let statement_end = reader.end_of_statement();
+        reader.at = command.keyword;
+        reader.skip_line();
+        let end = reader
+            .next_command_start()
+            .unwrap_or(text.len())
+            .max(statement_end);
+        Some(Excerpt {
+            doc: found.doc.clone().map(|doc| text[doc].trim().to_owned()),
+            statement: text[command.keyword..statement_end].trim_end().to_owned(),
+            source: text[found.start..end].trim_end().to_owned(),
+        })
+    };
+    lines.iter().map(|line| one(*line)).collect()
 }
 
 /// The pieces of code between comments and strings.

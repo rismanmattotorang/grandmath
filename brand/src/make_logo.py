@@ -15,7 +15,7 @@ for d in (LOGO, ICON, RES / "windows", ZED / "assets/images"):
 
 
 def render(scale, *jobs):
-    subprocess.run(["node", str(BRAND / "src/render.js"), str(scale), *[",".join(map(str, j)) for j in jobs]], check=True)
+    subprocess.run(["node", str(BRAND / "src/render.cjs"), str(scale), *[",".join(map(str, j)) for j in jobs]], check=True)
 
 
 # Logo files

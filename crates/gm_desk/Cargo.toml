@@ -13,6 +13,7 @@ gm_ai.workspace = true
 gm_author.workspace = true
 gm_compute.workspace = true
 gm_explore.workspace = true
+gm_graph.workspace = true
 gm_index.workspace = true
 gm_scene.workspace = true
 serde_json.workspace = true

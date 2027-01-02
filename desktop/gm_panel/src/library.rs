@@ -23,6 +23,8 @@ const FIRST_GOALS: usize = 8;
 pub(crate) enum Wish {
     Animate(Declaration),
     Map,
+    /// The graph, of the whole library or around one declaration.
+    Graph(Option<Declaration>),
     Back,
 }
 
@@ -205,6 +207,7 @@ impl LibraryView {
             Row::Declaration { found, depth } => {
                 let module = self.shelf.library.module_name(found.module);
                 let hint = format!("{} {} in {module}", found.kind.word(), found.name);
+                let about = found.clone();
                 item.indent_level(*depth)
                     .start_slot(kind_mark(found.kind))
                     .child(
@@ -226,6 +229,15 @@ impl LibraryView {
                                 )
                             }),
                     )
+                    .end_slot(
+                        reach::icon_button(("graph", at), IconName::GitGraph, "What belongs to it")
+                            .icon_size(IconSize::XSmall)
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(Wish::Graph(Some(about.clone())));
+                            })),
+                    )
+                    .show_end_slot_on_hover()
                     .tooltip(Tooltip::text(hint))
             }
             Row::Cluster { cluster, depth } => {
@@ -386,6 +398,12 @@ impl Render for LibraryView {
                             .style(ButtonStyle::Outlined)
                             .start_icon(Icon::new(IconName::ListTree).size(IconSize::XSmall))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Map))),
+                    )
+                    .child(
+                        reach::button("graph", "Graph")
+                            .style(ButtonStyle::Outlined)
+                            .start_icon(Icon::new(IconName::GitGraph).size(IconSize::XSmall))
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Graph(None)))),
                     ),
             )
             .child(

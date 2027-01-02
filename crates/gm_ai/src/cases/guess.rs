@@ -1,12 +1,12 @@
 //! A9, test a guess. Three answers only (`GM-AGT-27`).
 
 use gm_verify::Verdict;
-use gm_verify::text::{Signature, holes};
+use gm_verify::text::{Hole, Signature, holes};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::finish::judge;
-use super::lean;
+use super::finish::{NEAR, goals, judge, looked_up};
+use super::{by_code, lean};
 use crate::desk::{Checker, Desk};
 use crate::shown::{data, plain};
 use crate::{Brief, Ending, Judgement, State, Task, Tools, quick};
@@ -85,13 +85,31 @@ pub async fn test_guess(
     if let Some(guess) = at_once(lean.as_ref(), &holds, &fails).await? {
         return Ok(guess);
     }
+    let hole = last_hole(&holds)?;
+    let goal = goals(lean.as_ref(), &holds, &hole).await?;
+    let near = desk.library.for_goal(&goal, NEAR);
+    if task.settings().tactics_first {
+        task.note("Trying the usual tactics first.");
+        if let Some(proof) = by_code::proof(lean.as_ref(), &holds, &hole, &goal, &near).await {
+            let file = hole.fill(&holds, &proof);
+            let proved = judge(lean.as_ref(), &holds, &file, |verdict| Guess::Proved {
+                proof: proof.clone(),
+                idea: "Lean's own tactics settle it.".into(),
+                verdict,
+            });
+            if let Judgement::Accept(proved) = proved.await? {
+                return Ok(proved);
+            }
+        }
+    }
 
     let brief = Brief {
         instructions: GUESS.into(),
         question: format!(
-            "Is this statement true?\n{}{}",
+            "Is this statement true?\n{}{}{}",
             data("to prove it", &holds),
-            data("to refute it", &fails)
+            data("to refute it", &fails),
+            looked_up(&near)
         ),
     };
     let tools = Tools::reading(desk).with_lean(desk);
@@ -179,17 +197,19 @@ async fn at_once(lean: &dyn Checker, holds: &str, fails: &str) -> Result<Option<
 /// The case that refutes the statement. It is worth more to the learner than a proof that
 /// tries them all.
 async fn counterexample(lean: &dyn Checker, fails: &str) -> Option<(String, String, Verdict)> {
-    for (case, proof) in quick::at_small_numbers() {
-        let candidate = filled(fails, &proof);
-        let report = lean.compile(&candidate).await.ok()?;
-        if report.compiles() {
-            let verdict = lean.gate(fails, &candidate).await.ok()?;
-            let case = case.replace(' ', " and ");
-            let idea = format!("It fails at {case}. Lean settles this by calculation.");
-            return verdict.accepted.then_some((proof, idea, verdict));
-        }
-    }
-    None
+    let hole = last_hole(fails).ok()?;
+    let (cases, ways): (Vec<String>, Vec<String>) = quick::at_small_numbers().unzip();
+    let proof = by_code::first(lean, fails, &hole, &ways).await?;
+    let case = cases[ways.iter().position(|way| *way == proof)?].replace(' ', " and ");
+    let verdict = lean.gate(fails, &hole.fill(fails, &proof)).await.ok()?;
+    let idea = format!("It fails at {case}. Lean settles this by calculation.");
+    verdict.accepted.then_some((proof, idea, verdict))
+}
+
+/// The last `sorry` is the one of the theorem that was added.
+fn last_hole(file: &str) -> Result<Hole, Ending> {
+    let last = holes(file).pop();
+    last.ok_or_else(|| Ending::failed("There is no `sorry` to fill."))
 }
 
 pub(super) fn file(prelude: &str, theorem: &str) -> String {
@@ -198,9 +218,6 @@ pub(super) fn file(prelude: &str, theorem: &str) -> String {
         .to_owned()
 }
 
-/// The last `sorry` is the one of the theorem that was added.
 fn filled(original: &str, proof: &str) -> String {
-    holes(original)
-        .last()
-        .map_or_else(|| original.to_owned(), |hole| hole.fill(original, proof))
+    last_hole(original).map_or_else(|_| original.to_owned(), |hole| hole.fill(original, proof))
 }

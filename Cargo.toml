@@ -8,10 +8,12 @@ members = [
     "crates/gm_desk",
     "crates/gm_explore",
     "crates/gm_extract",
+    "crates/gm_graph",
     "crates/gm_index",
     "crates/gm_layout",
     "crates/gm_lean",
     "crates/gm_learn",
+    "crates/gm_local",
     "crates/gm_process",
     "crates/gm_repos",
     "crates/gm_rust2lean",
@@ -19,6 +21,7 @@ members = [
     "crates/gm_update",
     "crates/gm_verify",
     "crates/gm_wasm",
+    "crates/smiley_core",
 ]
 exclude = ["apps", "desktop", "research/bench"]
 
@@ -37,9 +40,11 @@ gm_compute = { path = "crates/gm_compute" }
 gm_desk = { path = "crates/gm_desk" }
 gm_explore = { path = "crates/gm_explore" }
 gm_extract = { path = "crates/gm_extract" }
+gm_graph = { path = "crates/gm_graph" }
 gm_index = { path = "crates/gm_index" }
 gm_layout = { path = "crates/gm_layout" }
 gm_learn = { path = "crates/gm_learn" }
+gm_local = { path = "crates/gm_local" }
 gm_process = { path = "crates/gm_process" }
 gm_repos = { path = "crates/gm_repos" }
 gm_rust2lean = { path = "crates/gm_rust2lean" }
@@ -56,6 +61,7 @@ serde_json = "1"
 tokio = { version = "1.55", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 tempfile = "3"
 serde_path_to_error = "0.1"
+smiley_core = { path = "crates/smiley_core" }
 thiserror = "2"
 toml = "1"
 
@@ -66,3 +72,7 @@ unsafe_code = "forbid"
 unwrap_used = "deny"
 expect_used = "deny"
 float_arithmetic = "deny"
+
+# The engine is unusable without optimisation, also in a debug build.
+[profile.dev.package.smiley_core]
+opt-level = 3

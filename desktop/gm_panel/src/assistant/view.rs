@@ -41,6 +41,7 @@ impl Assistant {
         let here = self.here.as_ref()?;
         let name = here.declaration.as_ref()?;
         match (self.job, here.hole) {
+            (Job::Ask, _) => Some(format!("At {name}")),
             (Job::Explain | Job::Draw | Job::Claim, _) => Some(format!("About {name}")),
             (Job::Finish | Job::Long | Job::Find, Some((_, line))) => {
                 Some(format!("For the sorry on line {line}, in {name}"))
@@ -87,6 +88,7 @@ impl Assistant {
             v_flex()
                 .gap_1()
                 .children(work.steps.iter().map(|step| quiet(step.clone())))
+                .children(super::local::activity().map(quiet))
         });
         v_flex()
             .gap_3()
@@ -94,7 +96,14 @@ impl Assistant {
                 h_flex()
                     .justify_between()
                     .gap_2()
-                    .child(Label::new(work.job.label()))
+                    .child(match &work.question {
+                        Some(question) => div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Label::new(question.clone()).weight(gpui::FontWeight::SEMIBOLD))
+                            .into_any_element(),
+                        None => Label::new(work.job.label()).into_any_element(),
+                    })
                     .when(running, |row| {
                         row.child(
                             small("stop", "Stop")
@@ -137,6 +146,40 @@ impl Assistant {
                 ),
             }))
             .when(!free, |work| work.child(quiet(used)))
+    }
+
+    /// What was asked before in this conversation, the newest first, because the field for the
+    /// next question is at the top.
+    fn talk(&self, work: &Work, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let question = work.question.as_ref()?;
+        // The last answer is shown in full, with its sources.
+        let answered = matches!(&work.result, Some(Ok(_)));
+        let shown = self.talk.len().saturating_sub(usize::from(answered));
+        let turns = self.talk.get(..shown)?.iter().rev();
+        let turns: Vec<_> = turns
+            .map(|turn| {
+                v_flex()
+                    .gap_1()
+                    .child(Label::new(turn.question.clone()).color(Color::Muted))
+                    .child(reach::said(turn.answer.clone(), prose(&turn.answer, cx)))
+            })
+            .collect();
+        (!question.is_empty() && !self.talk.is_empty()).then(|| {
+            v_flex()
+                .gap_3()
+                .when(work.result.is_some(), |talk| {
+                    talk.child(h_flex().child(
+                        small("new-conversation", "New conversation").on_click(
+                            cx.listener(|this, _, window, cx| this.forget_talk(window, cx)),
+                        ),
+                    ))
+                })
+                .when(!turns.is_empty(), |talk| {
+                    talk.child(Divider::horizontal())
+                        .child(quiet("Asked before"))
+                        .children(turns)
+                })
+        })
     }
 
     fn answer(&self, answer: &Answer, work: &Work, cx: &mut Context<Self>) -> AnyElement {
@@ -321,6 +364,7 @@ impl Render for Assistant {
                 .gap_3()
                 .child(Divider::horizontal())
                 .child(self.work(work, cx))
+                .children(self.talk(work, cx))
         });
         panel.child(self.form(cx)).children(work)
     }

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "odd-plus-odd",
+    "prelude": "",
+    "statement": "(a b : Nat) (ha : ∃ k, a = 2 * k + 1) (hb : ∃ k, b = 2 * k + 1) : ∃ k, a + b = 2 * k",
+    "proof": "obtain ⟨x, hx⟩ := ha\nobtain ⟨y, hy⟩ := hb\nexact ⟨x + y + 1, by omega⟩"
+  },
+  {
+    "id": "square-of-odd",
+    "prelude": "",
+    "statement": "(n : Nat) (h : n % 2 = 1) : n * n % 4 = 1",
+    "proof": "have h4 : n % 4 = 1 ∨ n % 4 = 3 := by omega\ncases h4 with\n| inl h => rw [Nat.mul_mod, h]\n| inr h => rw [Nat.mul_mod, h]"
+  },
+  {
+    "id": "consecutive-product-even",
+    "prelude": "",
+    "statement": "(n : Nat) : 2 ∣ n * (n + 1)",
+    "proof": "induction n with\n| zero => simp\n| succ n ih =>\n  have h : (n + 1) * (n + 1 + 1) = n * (n + 1) + 2 * (n + 1) := by simp only [Nat.mul_add, Nat.add_mul]; omega\n  rw [h]\n  exact Nat.dvd_add ih (Nat.dvd_mul_right 2 (n + 1))"
+  },
+  {
+    "id": "divides-product-sum",
+    "prelude": "",
+    "statement": "(d a b c : Nat) (ha : d ∣ a) (hb : d ∣ b) : d ∣ a * c + b",
+    "proof": "exact Nat.dvd_add (Nat.dvd_trans ha (Nat.dvd_mul_right a c)) hb"
+  },
+  {
+    "id": "powers-of-two-formula",
+    "prelude": "def powers : Nat → Nat\n  | 0 => 1\n  | n + 1 => powers n + 2 ^ (n + 1)\n",
+    "statement": "(n : Nat) : powers n + 1 = 2 ^ (n + 1)",
+    "proof": "induction n with\n| zero => rfl\n| succ n ih => simp only [powers]; have := Nat.pow_succ 2 (n + 1); omega"
+  },
+  {
+    "id": "sum-of-squares",
+    "prelude": "def squares : Nat → Nat\n  | 0 => 0\n  | n + 1 => squares n + (n + 1) * (n + 1)\n",
+    "statement": "(n : Nat) : squares n ≤ n * (n * n)",
+    "proof": "induction n with\n| zero => simp [squares]\n| succ n ih => simp only [squares]; grind"
+  },
+  {
+    "id": "replicate-sum",
+    "prelude": "def total : List Nat → Nat\n  | [] => 0\n  | x :: xs => x + total xs\n",
+    "statement": "(n x : Nat) : total (List.replicate n x) = n * x",
+    "proof": "induction n with\n| zero => simp [total]\n| succ n ih => simp only [List.replicate_succ, total, ih, Nat.add_mul]; omega"
+  },
+  {
+    "id": "own-reverse-length",
+    "prelude": "def turn : List Nat → List Nat\n  | [] => []\n  | x :: xs => turn xs ++ [x]\n",
+    "statement": "(xs : List Nat) : (turn xs).length = xs.length",
+    "proof": "induction xs with\n| nil => rfl\n| cons x xs ih => simp [turn, ih]"
+  },
+  {
+    "id": "own-reverse-append",
+    "prelude": "def turn : List Nat → List Nat\n  | [] => []\n  | x :: xs => turn xs ++ [x]\n",
+    "statement": "(xs ys : List Nat) : turn (xs ++ ys) = turn ys ++ turn xs",
+    "proof": "induction xs with\n| nil => simp [turn]\n| cons x xs ih => simp [turn, ih]"
+  },
+  {
+    "id": "tree-leaves-nodes",
+    "prelude": "inductive Tree where\n  | leaf\n  | node (left right : Tree)\n\ndef Tree.leaves : Tree → Nat\n  | .leaf => 1\n  | .node l r => l.leaves + r.leaves\n\ndef Tree.nodes : Tree → Nat\n  | .leaf => 0\n  | .node l r => l.nodes + r.nodes + 1\n",
+    "statement": "(t : Tree) : t.leaves = t.nodes + 1",
+    "proof": "induction t with\n| leaf => rfl\n| node l r hl hr => simp only [Tree.leaves, Tree.nodes, hl, hr]; omega"
+  },
+  {
+    "id": "contrapositive",
+    "prelude": "",
+    "statement": "(p q : Prop) : (p → q) ↔ (¬q → ¬p)",
+    "proof": "constructor\n· intro h hq hp\n  exact hq (h hp)\n· intro h hp\n  exact Classical.byContradiction fun hq => h hq hp"
+  },
+  {
+    "id": "de-morgan-for-all",
+    "prelude": "",
+    "statement": "(p : Nat → Prop) : (¬ ∃ n, p n) ↔ ∀ n, ¬ p n",
+    "proof": "constructor\n· intro h n hn\n  exact h ⟨n, hn⟩\n· intro h ⟨n, hn⟩\n  exact h n hn"
+  },
+  {
+    "id": "surjective-composition",
+    "prelude": "",
+    "statement": "(f g : Nat → Nat) (hf : ∀ b, ∃ a, f a = b) (hg : ∀ b, ∃ a, g a = b) : ∀ c, ∃ a, g (f a) = c",
+    "proof": "intro c\nobtain ⟨b, hb⟩ := hg c\nobtain ⟨a, ha⟩ := hf b\nexact ⟨a, by rw [ha, hb]⟩"
+  },
+  {
+    "id": "integer-difference-of-squares",
+    "prelude": "",
+    "statement": "(a b : Int) : (a + b) * (a - b) = a * a - b * b",
+    "proof": "rw [Int.add_mul, Int.mul_sub, Int.mul_sub, Int.mul_comm b a]\nomega"
+  },
+  {
+    "id": "triangle-by-cases",
+    "prelude": "",
+    "statement": "(a b : Int) : (a + b).natAbs ≤ a.natAbs + b.natAbs",
+    "proof": "omega"
+  },
+  {
+    "id": "min-plus-max",
+    "prelude": "",
+    "statement": "(a b : Nat) : min a b + max a b = a + b",
+    "proof": "omega"
+  },
+  {
+    "id": "gcd-of-consecutive",
+    "prelude": "",
+    "statement": "(n : Nat) : Nat.gcd n (n + 1) = 1",
+    "proof": "simp"
+  },
+  {
+    "id": "remainder-of-sum",
+    "prelude": "",
+    "statement": "(a b m : Nat) (h : a % m = b % m) (c : Nat) : (a + c) % m = (b + c) % m",
+    "proof": "rw [Nat.add_mod, h, ← Nat.add_mod]"
+  },
+  {
+    "id": "fibonacci-positive",
+    "prelude": "def fib : Nat → Nat\n  | 0 => 0\n  | 1 => 1\n  | n + 2 => fib n + fib (n + 1)\n",
+    "statement": "(n : Nat) : 0 < fib (n + 1)",
+    "proof": "induction n with\n| zero => decide\n| succ n ih => simp only [fib]; omega"
+  },
+  {
+    "id": "filter-shorter-own",
+    "prelude": "def evens : List Nat → List Nat\n  | [] => []\n  | x :: xs => if x % 2 = 0 then x :: evens xs else evens xs\n",
+    "statement": "(xs : List Nat) : (evens xs).length ≤ xs.length",
+    "proof": "induction xs with\n| nil => simp [evens]\n| cons x xs ih =>\n  simp only [evens]\n  split\n  · simp only [List.length_cons]; omega\n  · simp only [List.length_cons]; omega"
+  }
+]

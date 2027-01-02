@@ -105,7 +105,7 @@ fn body(provider: ProviderId, say: &Say) -> Value {
             };
             json!({ "status": status, "incomplete_details": { "reason": "max_output_tokens" }, "output": [item], "usage": {} })
         }
-        ProviderId::OpenRouter => {
+        ProviderId::OpenRouter | ProviderId::DeepSeek | ProviderId::Local => {
             let reason = match stop {
                 "tool" => "tool_calls",
                 "refuse" => "content_filter",
@@ -131,7 +131,17 @@ impl Transport for Script {
         let line = {
             let mut lines = self.lines.lock().unwrap();
             if self.repeat {
-                lines.front().cloned()
+                // Asking for exactly the same again would be stopped as going round in circles.
+                let turn = self.sent.lock().unwrap().len();
+                lines.front().cloned().map(|line| match line {
+                    Say::Tool(name, mut input) => {
+                        if let Some(query) = input.get_mut("query") {
+                            *query = format!("{} {turn}", query.as_str().unwrap()).into();
+                        }
+                        Say::Tool(name, input)
+                    }
+                    line => line,
+                })
             } else {
                 lines.pop_front()
             }
@@ -175,13 +185,11 @@ impl KeyStore for Keys {
 pub fn settings(provider: ProviderId) -> Settings {
     let mut settings = Settings {
         provider,
+        // The model of a script is there to be asked.
+        tactics_first: false,
         ..Settings::default()
     };
     settings.accepted.insert(provider);
-    settings
-        .models
-        .entry(provider)
-        .or_insert_with(|| "some-model".into());
     settings
 }
 

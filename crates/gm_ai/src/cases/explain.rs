@@ -80,7 +80,7 @@ pub struct Explanation {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct SaidSentence {
+pub(super) struct SaidSentence {
     text: String,
     /// True for general knowledge, false for statements about this library.
     general: bool,
@@ -148,7 +148,7 @@ pub async fn explain(
     .await
 }
 
-fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence> {
+pub(super) fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence> {
     sentences
         .into_iter()
         .filter(|sentence| !sentence.text.trim().is_empty())
@@ -165,6 +165,13 @@ fn resolve(sentences: Vec<SaidSentence>, library: &dyn Library) -> Vec<Sentence>
 }
 
 fn link(name: String, library: &dyn Library) -> Link {
+    // They also copy the statement that stands behind a name, as in `double: def double …`.
+    let name = name
+        .split_once(": ")
+        .map_or(name.as_str(), |(name, _)| name)
+        .trim()
+        .to_owned();
+    let name = without_module(&name, library).unwrap_or(name);
     let place = match library.declaration(&name) {
         Some(Declaration { path, line, .. }) => Some(Place { path, line }),
         None => name.rsplit_once(':').and_then(|(path, line)| {
@@ -177,6 +184,22 @@ fn link(name: String, library: &dyn Library) -> Link {
         }),
     };
     Link { name, place }
+}
+
+/// Smaller models write the file in front of the name: `Twice.double` for `double` in
+/// `Twice.lean`. Right only if the name is really in that file.
+fn without_module(name: &str, library: &dyn Library) -> Option<String> {
+    if library.declaration(name).is_some() {
+        return None;
+    }
+    name.match_indices('.').find_map(|(dot, _)| {
+        let (module, rest) = (&name[..dot], &name[dot + 1..]);
+        let file = format!("{}.lean", module.replace('.', "/"));
+        let found = library.declaration(rest)?;
+        std::path::Path::new(&found.path)
+            .ends_with(file)
+            .then(|| rest.to_owned())
+    })
 }
 
 /// A check that someone else made (`GM-RH-2`).

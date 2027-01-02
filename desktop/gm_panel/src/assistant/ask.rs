@@ -9,8 +9,8 @@ use std::sync::atomic::AtomicBool;
 
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use gm_ai::cases::{
-    self, Blueprint, Change, ChangeKind, ClaimFacts, Confirmation, Draft, Find, Guess, Hint, Lemma,
-    LemmaState, Level, Progress, Sentence, Subject, TopicKind, Tutor,
+    self, Blueprint, Change, ChangeKind, Checked, ClaimFacts, Confirmation, Draft, Find, Guess,
+    Hint, Lemma, LemmaState, Level, Progress, Question, Sentence, Subject, TopicKind, Turn, Tutor,
 };
 use gm_ai::library::{Folder, Library, Origin};
 use gm_ai::storyboard::Storyboard;
@@ -31,6 +31,13 @@ const LONG_PROOF_TOKENS: u64 = 2_000_000;
 
 #[derive(Clone, Debug)]
 pub(crate) enum Ask {
+    /// An open question, with the conversation so far (A14).
+    Question {
+        words: String,
+        earlier: Vec<Turn>,
+        at_cursor: Option<String>,
+        in_exercise: bool,
+    },
     Explain {
         name: String,
         question: Option<String>,
@@ -141,6 +148,8 @@ pub(crate) struct Answer {
     pub parts: Vec<Part>,
     pub offers: Vec<Offer>,
     pub hint: Option<(Hint, Tutor)>,
+    /// The words of an answer in a conversation, for the next question in it.
+    pub turn: Option<Turn>,
 }
 
 pub(crate) enum News {
@@ -267,6 +276,7 @@ impl Ask {
     /// The name of the use case in the record of the exchange.
     pub fn case(&self) -> &'static str {
         match self {
+            Self::Question { .. } => "ask",
             Self::Explain { .. } => "explain",
             Self::Find { .. } => "find",
             Self::Draw { .. } => "draw",
@@ -318,6 +328,41 @@ fn failed(why: impl Into<String>) -> Ending {
 async fn answer(task: &mut Task, desk: &Desk, ask: &Ask) -> Result<Answer, Ending> {
     let mut answer = Answer::default();
     match ask {
+        Ask::Question {
+            words,
+            earlier,
+            at_cursor,
+            in_exercise,
+        } => {
+            let question = Question {
+                words,
+                earlier,
+                at_cursor: at_cursor.as_deref(),
+                in_exercise: *in_exercise,
+            };
+            let reply = cases::ask(task, desk, &question).await?;
+            answer.sentences(&reply.sentences);
+            if let Some(example) = &reply.example {
+                answer.parts.push(Part::Code(example.code.clone()));
+                match example.checked {
+                    Checked::Compiles => answer.checked("Lean accepts this example."),
+                    Checked::Unfinished => {
+                        answer.careful("Lean accepts this example, but a proof in it is missing.")
+                    }
+                    Checked::Wrong => answer.careful("Lean does not accept this example."),
+                    Checked::Not => answer.careful("Lean did not check this example."),
+                }
+                answer.offers.push(Offer::File {
+                    name: "example.lean".into(),
+                    text: format!("{}\n", example.code),
+                    confirmed: None,
+                });
+            }
+            answer.turn = Some(Turn {
+                question: words.clone(),
+                answer: reply.words(),
+            });
+        }
         Ask::Explain { name, question } => {
             let subject = Subject::Declaration(name.clone());
             let found =
