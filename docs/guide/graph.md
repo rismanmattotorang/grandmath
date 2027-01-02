@@ -46,4 +46,4 @@ A library with more than 2,600 modules is not read as a whole, because that woul
 
 ## Where it comes from
 
-The graph follows [Nafs-Aql](https://github.com/rismanmattotorang/nafsaql), a private assistant that draws such graphs for [a law firm's contracts or a laboratory's papers](https://rismanmattotorang.github.io/nafsaql/use-cases.html). Its layout, its walk through the neighbourhood and its groups are used here, in Rust and changed for Lean. In Nafs-Aql a model reads the links out of prose. Here the code itself says them, so nothing is guessed.
+The graph follows [Nafs-Aql](https://github.com/rismanmattotorang/nafsaql), a private assistant that draws such graphs for [a public office's files or a laboratory's papers](https://rismanmattotorang.github.io/nafsaql/use-cases.html). Its layout, its walk through the neighbourhood and its groups are used here, in Rust and changed for Lean. In Nafs-Aql a model reads the links out of prose. Here the code itself says them, so nothing is guessed.

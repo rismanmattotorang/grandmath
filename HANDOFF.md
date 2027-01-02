@@ -2,9 +2,16 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 2 January 2027. Pull request 9 (phases 3 to 5) and then 10 (Hybrid AI, documents) are merged when their last packages are built; no check has failed on their newest commits. The branch `claude/project-thread-exqubv` adds open questions, and a graph that can be analysed, drawn and exported, with code from Nafs-Aql.*
+*Last update: 2 January 2027. The owner asked to launch version 0.1.0 as soon as pull requests 9, 10 and 11 are merged and `main` is green. Signing, cloud keys and graphics cards come later.*
 
-**Unfinished at this push.** The graph (`GM-KG-8` to `GM-KG-11`: `gm_graph`, `desktop/gm_panel/src/graph.rs`, `index picture`, `docs/guide/graph.md`) is written, and its tests and window check (`check_atlas.py`) passed on Linux. Not tried: the save dialog, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on open questions, guesses and animations is only partly measured, and no number for it is published. Next: merge 9, 10 and 11 in this order when green, look at the website, update the owner's clone and clean it.
+**To launch**
+
+1. Merge 9, then 10, then 11 (`claude/project-thread-exqubv`), each when every check is green.
+2. See that `main` is green and that the website is published.
+3. Push the tag `v0.1.0`. `packages.yml` builds the packages and makes a draft release with the text in `docs/releases/0.1.0.md`. Look at the draft, then publish it.
+4. Match the owner's clone with `main`, without touching files that were changed there, and run `cargo clean`.
+
+**Not tried:** the save dialog of the graph, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on statements, hints, animations and open questions is being measured; no number for these is published yet.
 
 ## Start here
 
@@ -61,17 +68,6 @@ Of the window, a screen reader still finds six buttons without a name in the tab
 6. **Phase 5:** done. The PJRT experiment gave equal bits and no gain on a processor (`research/pjrt_experiment.py`), so no such backend ships. `desktop/zed_bump.py` moves the Zed commit. Nobody has tried a TPU, or a real graphics card on Linux.
 7. **Documents:** `SPECS.md`, `ROADMAP.md`, `CLAUDE.md` and `LICENSING.md` match the app as built (1 January 2027). README, website, film and paper belong to the Hybrid AI work.
 8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then merge; the owner agreed to this on 1 January 2027.
-
-### After the last phase
-
-From number 2 on this belongs to the work on Hybrid AI (models on the learner's own computer), which has a branch of its own built on this one.
-
-1. A final sweep from end to end: root causes first, then symptoms.
-2. New screenshots for the README, the website and the paper. All documents revised to match the app as built.
-3. A short film that introduces GrandMath for teaching and research.
-4. The README as a landing page with pictures, diagrams and links to the documents. The film is on the website only (the owner, 2 January 2027).
-5. A website on GitHub Pages. There is no Pages workflow on `main` yet.
-6. The paper: no development roadmap, the design and features as they are, ready to publish, with further research and development.
 
 ### What needs the owner or other people
 

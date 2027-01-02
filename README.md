@@ -84,7 +84,7 @@ With Qwen3 4B on four cores of a cloud processor, on tasks kept apart while Gran
 
 ## Start
 
-Packages for macOS, Windows and Linux are published on the [releases page](https://github.com/rismanmattotorang/grandmath/releases). If it is empty, or if you prefer to build it yourself:
+Packages for macOS, Windows and Linux are on the [releases page](https://github.com/rismanmattotorang/grandmath/releases). They are not signed yet, so macOS and Windows ask before they open GrandMath for the first time. To build it yourself:
 
 ```sh
 git clone https://github.com/rismanmattotorang/grandmath.git && cd grandmath

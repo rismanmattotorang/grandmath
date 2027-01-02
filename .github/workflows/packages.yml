@@ -138,6 +138,6 @@ jobs:
           pattern: GrandMath-*
           path: packed
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "GrandMath ${GITHUB_REF_NAME#v}" --generate-notes packed/*
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "GrandMath ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md" packed/*
         env:
           GH_TOKEN: ${{ github.token }}

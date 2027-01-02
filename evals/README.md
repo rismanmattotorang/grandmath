@@ -12,7 +12,7 @@
 | `storyboards.json` | A wish for a picture | A person looks at the storyboard. One that ended in the fallback is not good |
 | `questions.json` | An open question, some after an earlier one | The answer rests on a right declaration, or shows Lean code that compiles when asked for. Whether its words are right is for a person |
 
-Lean checks the reference answers in `cargo test -p gm_cli`. Runs with the local default model are in `research/data/local-evals/`, and `research/local_evals.py` sums them up. No cloud model has been run. `held-out/` holds questions and theorems that nobody may tune on.
+Lean checks the reference answers in `cargo test -p gm_cli`. Runs with the local default model are in `research/data/local-evals/`, and `research/local_evals.py` sums them up. No cloud model has been run. `held-out/` holds questions, theorems and guesses that nobody may tune on.
 
 A run sends up to 132 questions to your provider. With a cloud provider this costs money:
 

@@ -166,6 +166,13 @@ async fn a_guess_has_three_answers() {
     assert!(idea.contains("fails at 2"), "{idea}");
     assert!(!proof.contains('|'), "{proof}");
 
+    // Three numbers are tried as well.
+    let three = "(a b c : Nat) (h : a ∣ b + c) : a ∣ b";
+    let Guess::False { idea, .. } = guess(three, vec![]).await else {
+        panic!("this is false");
+    };
+    assert!(idea.contains("fails at 2 and 1 and 1"), "{idea}");
+
     let side = |side: &str, proof: &str| {
         Say::Answer(json!({ "unable": null, "side": side, "proof": proof, "idea": "i" }))
     };
@@ -802,6 +809,15 @@ async fn easy_goals_need_no_model_and_old_ones_come_back() {
         .unwrap();
     assert!(done.by_code && done.verdict.accepted);
     assert!(done.proof.starts_with("induction n"), "{}", done.proof);
+
+    // A guess is settled in the same way, here with a lemma of the library.
+    let guess = Signature::parse("(a b c : Nat) (h : a ∣ b) : a ∣ b * c").unwrap();
+    let (mut task, _) = watch(&easy(ProviderId::Local));
+    let settled = task.run(async |task| cases::test_guess(task, &desk, "", &guess).await);
+    let Guess::Proved { proof, .. } = settled.await.unwrap() else {
+        panic!("this is true");
+    };
+    assert!(proof.contains("dvd_mul"), "{proof}");
 
     // Without the tactics, the memory alone is enough for the same goal.
     assert_eq!(memory.all().len(), 1);

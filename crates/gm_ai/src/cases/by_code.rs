@@ -40,14 +40,7 @@ pub(super) async fn proof(
         .map(|it| it.name.as_str())
         .collect();
     let groups = groups(&definitions, &variables(goal), &names);
-    let works = async |ways: &[String]| -> Option<String> {
-        if ways.is_empty() {
-            return None;
-        }
-        let file = attempt(source, hole, ways);
-        let report = timeout(PATIENCE, lean.compile(&file)).await.ok()?.ok()?;
-        winner(&report, ways)
-    };
+    let works = async |ways: &[String]| first(lean, source, hole, ways).await;
     // The plain ones first: they are the easiest to read.
     if let Some(found) = works(&groups.plain).await {
         return Some(placed(source, hole, &found));
@@ -64,6 +57,21 @@ pub(super) async fn proof(
     // A single lemma teaches the most, and an induction more than a search.
     let found = search.or(witness).or(induction).or(lemmas)?;
     Some(placed(source, hole, &found))
+}
+
+/// The first of these ways that closes the goal, found in one run of Lean.
+pub(super) async fn first(
+    lean: &dyn Checker,
+    source: &str,
+    hole: &Hole,
+    ways: &[String],
+) -> Option<String> {
+    if ways.is_empty() {
+        return None;
+    }
+    let file = attempt(source, hole, ways);
+    let report = timeout(PATIENCE, lean.compile(&file)).await.ok()?.ok()?;
+    winner(&report, ways)
 }
 
 struct Groups {

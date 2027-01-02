@@ -320,7 +320,11 @@ fn the_task_set_is_right() {
     ] {
         assert_eq!(count, 20);
     }
-    assert_eq!(guesses.iter().filter(|guess| guess.holds).count(), 10);
+    let held_out: Vec<eval::Conjecture> = ok(eval::read(&evals().join("held-out"), "guesses"));
+    for guesses in [&guesses, &held_out] {
+        assert_eq!(guesses.len(), 20);
+        assert_eq!(guesses.iter().filter(|guess| guess.holds).count(), 10);
+    }
     assert_eq!(
         claims.iter().filter(|claim| claim.trap.is_some()).count(),
         10
@@ -344,19 +348,21 @@ fn the_task_set_is_right() {
             (goal.prelude, theorem, goal.proof)
         }),
     );
-    check_proofs(
-        &lean,
-        guesses.into_iter().map(|guess| {
-            let mut statement = Signature::parse(&guess.statement).unwrap();
-            if !guess.holds {
-                statement = Signature {
-                    binders: String::new(),
-                    claim: format!("¬ ({})", statement.closed()),
-                };
-            }
-            (guess.prelude, statement.theorem("goal"), guess.proof)
-        }),
-    );
+    for guesses in [guesses, held_out] {
+        check_proofs(
+            &lean,
+            guesses.into_iter().map(|guess| {
+                let mut statement = Signature::parse(&guess.statement).unwrap();
+                if !guess.holds {
+                    statement = Signature {
+                        binders: String::new(),
+                        claim: format!("¬ ({})", statement.closed()),
+                    };
+                }
+                (guess.prelude, statement.theorem("goal"), guess.proof)
+            }),
+        );
+    }
     for claim in &claims {
         let same = |one: &str, other: &str| {
             block_on(eval::same(&lean, &claim.prelude, one, other))

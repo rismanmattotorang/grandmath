@@ -2,7 +2,7 @@
 
 ## Ready-made packages
 
-Packages are published on the [releases page](https://github.com/rismanmattotorang/grandmath/releases). If that page is empty, build from source as shown below.
+Packages are on the [releases page](https://github.com/rismanmattotorang/grandmath/releases).
 
 | System | File | How to open it |
 |---|---|---|
