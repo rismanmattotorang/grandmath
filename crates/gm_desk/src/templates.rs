@@ -132,14 +132,61 @@ fn arguments(value: &str) -> Result<Vec<String>, Problems> {
         })
 }
 
+/// Small slips that code can put right, so that nobody waits minutes for another try: a part
+/// named together with its title, a question that no part can answer, and steps that say more
+/// about a picture after its last part.
+fn mended(story: &Storyboard, parts: &[Part]) -> Storyboard {
+    let mend = |name: &mut String| {
+        let meant = parts.iter().find(|part| {
+            name.trim() == part.title
+                || name
+                    .trim()
+                    .strip_prefix(part.name.as_str())
+                    .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+        });
+        if let Some(part) = meant {
+            part.name.clone_into(name);
+        }
+    };
+    let mut story = story.clone();
+    for step in &mut story.steps {
+        mend(&mut step.show);
+        if let Some(question) = &mut step.question {
+            mend(&mut question.answer_from);
+            if !parts.iter().any(|part| part.name == question.answer_from) {
+                step.question = None;
+            }
+        }
+    }
+    let mut last = None;
+    let in_order: Vec<StoryStep> = story
+        .steps
+        .iter()
+        .filter(|step| {
+            let at = parts.iter().position(|part| part.name == step.show);
+            let later = at.is_some() && at > last;
+            if later {
+                last = at;
+            }
+            later
+        })
+        .cloned()
+        .collect();
+    // With one step left the plan was for another picture, and its author should hear that.
+    if in_order.len() > 1 {
+        story.steps = in_order;
+    }
+    story
+}
+
 /// Checks that the steps name parts of the picture, each after the one before, and that
 /// every question is answered by a part that is still to come.
 fn order(story: &Storyboard, parts: &[Part]) -> Result<Vec<usize>, Problems> {
     let place = |name: &str| parts.iter().position(|part| part.name == name);
     let mut problems = Vec::new();
     let mut places = Vec::new();
-    if story.steps.is_empty() || story.steps.len() > MOST_STEPS {
-        problems.push(format!("Use 1 to {MOST_STEPS} steps."));
+    if story.steps.len() > MOST_STEPS {
+        problems.push(format!("Use at most {MOST_STEPS} steps."));
     }
     let known = || {
         let names: Vec<String> = parts
@@ -169,11 +216,8 @@ fn order(story: &Storyboard, parts: &[Part]) -> Result<Vec<usize>, Problems> {
                     "Step {number}: the answer in {:?} is shown before the question.",
                     question.answer_from
                 )),
-                None => problems.push(format!(
-                    "Step {number}: no part {:?} can answer the question. The parts are: {}.",
-                    question.answer_from,
-                    known()
-                )),
+                // `mended` dropped the questions that no part answers.
+                None => {}
             }
         }
     }
@@ -188,7 +232,11 @@ fn ask(step: &StoryStep) -> Option<String> {
     step.question.as_ref().map(|question| question.ask.clone())
 }
 
+/// A storyboard without steps has the template's own words.
 fn told(story: &Storyboard, subject: &Subject, picture: Picture) -> Result<Scene, Problems> {
+    if story.steps.is_empty() {
+        return gm_author::scene(subject, picture).map_err(|error| vec![error.to_string()]);
+    }
     let parts: Vec<Part> = gm_author::moments(&picture)
         .iter()
         .map(|moment| Part {
@@ -196,6 +244,7 @@ fn told(story: &Storyboard, subject: &Subject, picture: Picture) -> Result<Scene
             title: moment.title.clone(),
         })
         .collect();
+    let story = &mended(story, &parts);
     order(story, &parts)?;
     let steps: Vec<gm_author::StoryStep> = story
         .steps
@@ -221,7 +270,12 @@ fn retold(story: &Storyboard, lesson: &Exploration) -> Result<Scene, Problems> {
     let mut scene = lesson
         .scene(&chosen, &Dispatcher::processor())
         .map_err(|error| vec![error.to_string()])?;
-    let places = order(story, &lesson_parts(&scene))?;
+    if story.steps.is_empty() {
+        return Ok(scene);
+    }
+    let parts = lesson_parts(&scene);
+    let story = &mended(story, &parts);
+    let places = order(story, &parts)?;
     let mut steps = Vec::new();
     for (at, old) in scene.steps.iter().enumerate() {
         match places.iter().position(|place| *place == at) {
@@ -317,7 +371,9 @@ impl Author for Templates {
             ("T-recursion", Some(tracer)) => self.of_calls(story, tracer),
             (name, _) => match gm_explore::find(name) {
                 Ok(lesson) => retold(story, lesson),
-                Err(_) => Err(vec![format!("There is no template {name:?}.")]),
+                Err(_) => Err(vec![format!(
+                    "There is no template {name:?}. Use the `name` of one of those you were given."
+                )]),
             },
         }?;
         if !story.title.is_empty() {

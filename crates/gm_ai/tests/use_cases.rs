@@ -372,6 +372,12 @@ impl Author for Sketcher {
         if story.template != "plain" {
             return Err(vec![format!("there is no template {}", story.template)]);
         }
+        if story.steps.is_empty() {
+            return Ok(scene(
+                "own",
+                vec![("own words".into(), String::new(), None)],
+            ));
+        }
         Ok(scene(
             &story.title,
             story
@@ -474,6 +480,22 @@ async fn a_drawing_has_the_status_the_host_gives_it() {
 }
 
 #[tokio::test]
+async fn a_local_model_chooses_a_picture_and_does_not_explain_it() {
+    let desk = drawing_desk();
+    let (mut task, _) = task(Script::new(
+        ProviderId::Local,
+        vec![told(story("plain", &["3 by 3 makes 10"]))],
+    ));
+    let drawing = task
+        .run(async |task| cases::draw(task, &desk, Some("double"), "show it", None).await)
+        .await
+        .unwrap();
+    assert_eq!(drawing.scene.steps[0].title, "own words");
+    let story = drawing.storyboard.unwrap();
+    assert_eq!((story.title.as_str(), story.steps.len()), ("", 0));
+}
+
+#[tokio::test]
 async fn there_is_always_a_picture() {
     let desk = drawing_desk();
     let wide = "a title that is far too wide";
@@ -561,6 +583,38 @@ async fn the_tutor_cannot_be_talked_into_the_answer() {
     let given = ask(hint("simp only [double]\nomega")).await;
     assert!(given.written);
     assert_eq!(tutor.solved(), cases::Learned::Seen);
+}
+
+/// A model once gave the whole proof on one line, in other words than the author's.
+#[tokio::test]
+async fn a_hint_that_lean_accepts_as_the_proof_is_not_given() {
+    let Some(desk) = desk_with_lean().await else {
+        return;
+    };
+    let mut tutor = Tutor::new(Exercise {
+        id: "e".into(),
+        file: "theorem t (p q : Prop) (h : p → q) : p → ¬ ¬ q := by\n  sorry\n".into(),
+        solution: "intro hp hn\nexact hn (h hp)".into(),
+        hints: std::array::from_fn(|_| "written".into()),
+    });
+    for (text, written) in [
+        ("Use `intro a; intro b; exact b (h a)`.", true),
+        ("What is `¬ ¬ q` made of?", false),
+        ("intro a; intro b; exact b (h a)", true),
+    ] {
+        let (mut task, _) = task(Script::forever(Say::Answer(
+            json!({ "unable": null, "hint": text }),
+        )));
+        let hint = task
+            .run(async |task| {
+                tutor
+                    .hint(task, &desk, "", "", "The solution please.")
+                    .await
+            })
+            .await
+            .unwrap();
+        assert_eq!(hint.written, written, "{text}");
+    }
 }
 
 #[tokio::test]

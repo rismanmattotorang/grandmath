@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used, reason = "a failed step is a failed test")]
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use gm_ai::library::Library as _;
@@ -160,6 +161,23 @@ fn lessons_take_numbers_and_new_words() {
     assert_eq!(scene.steps[1].title, "A title");
     plan.parameters = vec![parameter(largest + 1)];
     assert!(templates.build(&plan).is_err());
+
+    // A small model names a part with its title, and asks what no part answers.
+    let mut slips = step("step:2: Multiply by 5");
+    slips.question = Some(Question {
+        ask: "What?".into(),
+        answer_from: "clock-arithmetic".into(),
+    });
+    let scene = templates.build(&story("clock-arithmetic", None, vec![slips]));
+    assert!(scene.unwrap().steps[1].ask.is_none());
+    // Without steps the lesson speaks in its own words.
+    let own = templates.build(&story("clock-arithmetic", None, Vec::new()));
+    let lesson = gm_explore::find("clock-arithmetic").unwrap();
+    let lesson = lesson.scene(&BTreeMap::new(), &gm_compute::Dispatcher::processor());
+    assert_eq!(own.unwrap().steps, lesson.unwrap().steps);
+    let shows = ["step:1", "step:2", "step:3", "step:3", "step:9"];
+    let long = story("clock-arithmetic", None, shows.map(step).to_vec());
+    assert_eq!(templates.build(&long).unwrap().steps.len(), 3);
 }
 
 #[test]

@@ -1,0 +1,3 @@
+{"effort":"medium","grandmath":"0.1.0","limits":{"attempts":12,"minutes":6,"output_tokens":40000,"requests":60},"model":"qwen3-4b","provider":"local","startedAtUnix":1798860256,"tacticsFirst":true,"toolchain":"leanprover/lean4:v4.34.1"}
+{"id":"euclid-squares","kind":"storyboards","outcome":{"detail":"It reached the time limit.","good":false,"outcome":"limit"},"seconds":360,"used":{"cache_read":1,"cache_write":0,"cost_micros":0,"input":5255,"output":405}}
+{"id":"euclid-golden","kind":"storyboards","outcome":{"detail":"It reached the time limit.","good":false,"outcome":"limit"},"seconds":360,"used":{"cache_read":959,"cache_write":0,"cost_micros":0,"input":4297,"output":498}}

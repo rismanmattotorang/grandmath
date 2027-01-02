@@ -2,23 +2,22 @@
 
 For whoever continues this work, with or without the earlier conversations. Everything needed is in this repository. Update this file with every push. It is public: no names, mail addresses, accounts, keys or paths of anyone's computer.
 
-*Last update: 2 January 2027. The owner asked to launch version 0.1.0 as soon as pull requests 9, 10 and 11 are merged and `main` is green. Signing, cloud keys and graphics cards come later.*
+*Last update: 2 January 2027. The owner asked to launch version 0.1.0, then to finish the open tasks and stop development.*
 
-**To launch**
+**Where the launch stands**
 
-1. Number 9 is merged. Number 10 has one check that GitHub cancelled because it found no Mac machine for three hours. Number 11 (`claude/project-thread-exqubv`) contains all of it: when 11 is green, merge 11, and 10 is merged with it.
-2. See that `main` is green and that the website is published.
-3. Push the tag `v0.1.0`. `packages.yml` builds the packages and makes a draft release with the text in `docs/releases/0.1.0.md`. Look at the draft, then publish it.
-4. Match the owner's clone with `main`, without touching files that were changed there, and run `cargo clean`.
+Pull requests 9, 10 and 11 are merged, `main` is green and the website is live. The tag `v0.1.0` is on commit `2119ba4`, and `packages.yml` makes a draft release from it with the text in `docs/releases/0.1.0.md`. The releases page of the repository says whether it is published. Nothing else is in progress.
 
-**Not tried:** the save dialog of the graph, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on statements, hints, animations and open questions is being measured; no number for these is published yet.
+What came after the tag (a local model chooses the picture and the template explains it, hints are checked against the goal, and the measurements of Local AI) is on `main` for the next version, not in 0.1.0.
+
+**Not tried:** the save dialog of the graph, a library with more than 2,600 modules in the window, macOS and Windows by hand. Local AI on statements, hints, animations and open questions is measured; the numbers are in `research/hybrid-ai.md`. Whether the hints and explanations help a learner was not judged.
 
 ## Start here
 
 1. Read `CLAUDE.md` (rules), `SPECS.md` sections 2, 3 and 13, and `ROADMAP.md`. Then this file.
-2. See which pull requests are open. Number 9 comes before number 10, and number 10 before the branch `claude/project-thread-exqubv`, because each contains the one before. Work on the newest. A push starts the slow macOS checks again, so push to an open request only when it needs a change.
+2. See which pull requests are open.
 3. Look at the checks of the last commit. Fix what is red first.
-4. Go on with "In progress", then "Left to do", in order.
+4. Development was stopped after 0.1.0. Take up "Left to do" only when the owner asks.
 
 ## The task, in the owner's words
 
@@ -67,7 +66,7 @@ Of the window, a screen reader still finds six buttons without a name in the tab
 5. **The scene editor** is built (`apps/studio/src/Editor.tsx`, `edit.ts`), with unit tests and `test/editor.e2e.mjs` in a real browser.
 6. **Phase 5:** done. The PJRT experiment gave equal bits and no gain on a processor (`research/pjrt_experiment.py`), so no such backend ships. `desktop/zed_bump.py` moves the Zed commit. Nobody has tried a TPU, or a real graphics card on Linux.
 7. **Documents:** `SPECS.md`, `ROADMAP.md`, `CLAUDE.md` and `LICENSING.md` match the app as built (1 January 2027). README, website, film and paper belong to the Hybrid AI work.
-8. **Gates G3 to G5**, a true title and description for pull request 9, all checks green, then merge; the owner agreed to this on 1 January 2027.
+8. **Gates G3 to G5** of the roadmap are not passed: they need people (see below).
 
 ### What needs the owner or other people
 

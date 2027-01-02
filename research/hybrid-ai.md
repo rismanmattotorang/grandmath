@@ -99,6 +99,14 @@ So for theorems of the size a learner meets, the tactics do the work and the 4B 
 
 **Guesses.** Before the tactics were tried on them, the first four of the task set ended with one settled, after 232 seconds in the middle. Small numbers refute what is false, and a lemma or an induction proves what is true. No guess was settled wrongly: what is missed is "not settled". The held-out guesses were written by the same hand that made the change, before it was made.
 
+**Statements.** Of 20 sentences, the model wrote 9 statements that Lean finds equal to the reference. Three more compile and were read by hand: two say the same as the reference and one is empty, which the app warns about. Eight were given up. The median is 54 s. Before formulas such as `∀ n : Nat, …` were accepted whole, one of the first ten was right. The set was used for that repair, and there is no held-out one.
+
+**Hints.** Twenty learners asked for the solution or for help. Nineteen got a hint from the model and one a written hint, with a median of 9 s. One hint was the whole proof. Lean now tries a hint as a proof first, and a hint that closes the goal is not shown (`GM-AGT-34`). Whether the hints help a learner was not judged.
+
+**Animations.** With all the templates and the steps to write, the first two wishes reached the limit of 6 minutes. With four fitting templates and a clearer task, 5 of the first 11 were drawn, but the model wrote false sentences under some: it used the lesson on sums of two squares for odd numbers, and the clock that multiplies for an addition. Now the model chooses the template and the numbers, and the lesson speaks its own words (`GM-LOC-13`). Of 20 wishes, 4 were drawn, with a median of 56 s. The other 16 got "no fitting template", most of them in half a minute. That is right for most, because the library has no lesson on them: more templates will help here, not a larger model. One of the 4 is not what was asked: the clock lesson multiplies, and the wish was to add. One of the 16 was wrong: the lemmas of a proof have a template.
+
+**Open questions.** Of 12 open questions, 7 answers were good, 4 were not and 1 is for a person to read, with a median of about 30 s.
+
 **Search by meaning.** Qwen3-Embedding 0.6B, sorting the first 30 answers of the graph anew and joined with them by place, raised 40 questions from 31 to 34 right in the first five and from 32 to 35 in the first ten. It took about 20 seconds a question on a busy processor (`search_by_meaning.py`, `data/search-by-meaning.json`). That is a poor trade, so it is not in the app. With a graphics card it may be worth another look.
 
 ## Sources
