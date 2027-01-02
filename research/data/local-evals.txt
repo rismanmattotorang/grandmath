@@ -1,9 +1,28 @@
-goals-held-out-model-only-qwen3-4b: 0 of 6, 0 by code alone, median 241 s. Missed: odd-plus-odd, square-of-odd, consecutive-product-even, divides-product-sum, powers-of-two-formula, sum-of-squares
-goals-held-out-qwen3-4b: 18 of 20, 18 by code alone, median 4 s. Missed: square-of-odd, surjective-composition
-goals-tactics-only: 20 of 20, 20 by code alone, median 4 s. Missed: none
-guesses-held-out-qwen3-4b: 17 of 20, 17 by code alone, median 4 s. Missed: prime-formula-small, append-commutes, or-gives-and
-guesses-qwen3-4b: 14 of 20, 14 by code alone, median 5 s. Missed: square-mod-four, gcd-divides-sum, euler-polynomial-mod, power-commutes, reverse-of-append, implication-converse
-search-first-3-qwen3.5-4b-llama: 3 of 3, 0 by code alone, median 152 s. Missed: none
-search-held-out-qwen3-1.7b: 14 of 20, 0 by code alone, median 65 s. Missed: held-out-2, held-out-4, held-out-5, held-out-6, held-out-12, held-out-15
-search-held-out-qwen3-4b: 15 of 20, 0 by code alone, median 30 s. Missed: held-out-2, held-out-4, held-out-5, held-out-12, held-out-18
-search-qwen3-4b: 18 of 20, 0 by code alone, median 39 s. Missed: mod-lt, dvd-sub
+goals-held-out-model-only-qwen3-4b: 0 of 6 good, 0 to read, 0 by code alone, median 241 s. Missed: odd-plus-odd, square-of-odd, consecutive-product-even, divides-product-sum, powers-of-two-formula, sum-of-squares
+  outcomes: 4 gave up, 2 limit
+goals-held-out-qwen3-4b: 18 of 20 good, 0 to read, 18 by code alone, median 4 s. Missed: square-of-odd, surjective-composition
+  outcomes: 18 proved by code, 2 gave up
+goals-tactics-only: 20 of 20 good, 0 to read, 20 by code alone, median 4 s. Missed: none
+  outcomes: 20 proved by code
+guesses-before-tactics-qwen3-4b: 1 of 4 good, 0 to read, 1 by code alone, median 232 s. Missed: consecutive-product-even, square-mod-four, gcd-divides-sum
+  outcomes: 2 limit, 1 not settled, 1 proved
+guesses-held-out-qwen3-4b: 17 of 20 good, 0 to read, 17 by code alone, median 4 s. Missed: prime-formula-small, append-commutes, or-gives-and
+  outcomes: 10 proved, 7 false, 3 not settled
+guesses-qwen3-4b: 14 of 20 good, 0 to read, 14 by code alone, median 5 s. Missed: square-mod-four, gcd-divides-sum, euler-polynomial-mod, power-commutes, reverse-of-append, implication-converse
+  outcomes: 8 proved, 6 false, 4 not settled, 2 limit
+hints-qwen3-4b: 0 of 20 good, 19 to read, 0 by code alone, median 9 s. Missed: is-this-right
+  outcomes: 19 hint, 1 written hint instead
+search-first-3-qwen3.5-4b-llama: 3 of 3 good, 0 to read, 0 by code alone, median 152 s. Missed: none
+  outcomes: 3 first
+search-held-out-qwen3-1.7b: 14 of 20 good, 0 to read, 0 by code alone, median 65 s. Missed: held-out-2, held-out-4, held-out-5, held-out-6, held-out-12, held-out-15
+  outcomes: 10 first, 6 missed, 4 in the list
+search-held-out-qwen3-4b: 15 of 20 good, 0 to read, 0 by code alone, median 30 s. Missed: held-out-2, held-out-4, held-out-5, held-out-12, held-out-18
+  outcomes: 13 first, 5 missed, 2 in the list
+search-qwen3-4b: 18 of 20 good, 0 to read, 0 by code alone, median 39 s. Missed: mod-lt, dvd-sub
+  outcomes: 16 first, 2 in the list, 2 missed
+statements-qwen3-4b: 9 of 20 good, 3 to read, 0 by code alone, median 54 s. Missed: bounded-sequence, sorted-first-smallest, infinitely-many-odd, prime-two-only-even, gcd-symmetric, triangle-number, between-two-squares, sets-same-elements
+  outcomes: 9 as the reference, 8 gave up, 3 to read
+storyboards-first-2-before-qwen3-4b: 0 of 2 good, 0 to read, 0 by code alone, median 360 s. Missed: euclid-squares, euclid-golden
+  outcomes: 2 limit
+storyboards-qwen3-4b: 0 of 20 good, 4 to read, 0 by code alone, median 26 s. Missed: sum-to-staircase, odd-squares, recursion-of-length, append, reverse, induction-dominoes, even-sum, commuting-product, powers-of-two, sieve, binary, tree-mirror, proof-structure, counterexample, fast-power, impossible
+  outcomes: 16 fallback, 4 drawn
